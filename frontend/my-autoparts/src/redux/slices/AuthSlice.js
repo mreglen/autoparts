@@ -91,7 +91,7 @@ export const registerSeller = createAsyncThunk(
 
 export const login = createAsyncThunk(
     'auth/login',
-    async ({ login, password }, { rejectWithValue }) => {
+    async ({ login, password }, { rejectWithValue, dispatch }) => {
         try {
             // Создаём объект FormData
             const formData = new FormData();
@@ -107,6 +107,9 @@ export const login = createAsyncThunk(
             if (result.refresh_token) {
                 setRefreshToken(result.refresh_token);
             }
+            if (result.user?.id) {
+                dispatch(connectWebSocket(result.user.id));
+            }
             return result;
         } catch (err) {
             return rejectWithValue(err?.response?.data?.detail || err?.message || 'Ошибка входа');
@@ -116,11 +119,14 @@ export const login = createAsyncThunk(
 
 export const fetchProfile = createAsyncThunk(
     'auth/fetchProfile',
-    async (_, { rejectWithValue }) => {
+    async (_, { rejectWithValue, dispatch }) => {
         const token = localStorage.getItem('token');
         if (!token) return rejectWithValue('Токен отсутствует');
         try {
             const result = await apiRequest('/auth/profile');
+            if (result?.id) {
+                dispatch(connectWebSocket(result.id));
+            }
             return result;
         } catch (err) {
             return rejectWithValue(err?.response?.data?.detail || err?.message || 'Не удалось загрузить профиль');
@@ -377,11 +383,6 @@ const authSlice = createSlice({
                 if (decodedToken && decodedToken.permission_codes) {
                     state.permissionCodes = decodedToken.permission_codes;
                 }
-
-                // Подключаем WebSocket если есть user_id
-                if (action.payload.user?.id) {
-                    action.meta.dispatch(connectWebSocket(action.payload.user.id));
-                }
             })
             .addCase(login.rejected, (state, action) => {
                 state.loading = false;
@@ -395,11 +396,6 @@ const authSlice = createSlice({
             .addCase(fetchProfile.fulfilled, (state, action) => {
                 state.profileLoading = false;
                 state.user = action.payload;
-
-                // Подключаем WebSocket если есть user_id
-                if (action.payload?.id) {
-                    action.meta.dispatch(connectWebSocket(action.payload.id));
-                }
             })
             .addCase(fetchProfile.rejected, (state, action) => {
                 state.profileLoading = false;
