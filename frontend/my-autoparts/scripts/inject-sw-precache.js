@@ -15,9 +15,10 @@ if (!fs.existsSync(assetsDir)) {
   process.exit(1);
 }
 
-const hashed = fs.readdirSync(assetsDir)
-  .filter((name) => !name.endsWith('.map'))
-  .map((name) => `/assets/${name}`);
+const indexHtml = fs.readFileSync(path.join(buildDir, 'index.html'), 'utf8');
+const hashed = [...new Set(
+  [...indexHtml.matchAll(/\/assets\/[^"'\s)]+/g)].map((m) => m[0]),
+)];
 
 const stable = [
   '/',

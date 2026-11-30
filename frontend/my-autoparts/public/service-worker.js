@@ -1,4 +1,4 @@
-const CACHE_NAME = 'autoparts-shell-v3';
+const CACHE_NAME = 'autoparts-shell-v4';
 
 const PRECACHE_ASSETS = /*__PRECACHE__*/[
   '/',

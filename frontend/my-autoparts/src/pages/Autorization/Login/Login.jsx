@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useLocation, useNavigate, Link as RouterLink } from 'react-router-dom';
-import { login as loginThunk, fetchProfile } from '../../../redux/slices/AuthSlice';
+import { login as loginThunk, fetchProfile, clearError } from '../../../redux/slices/AuthSlice';
 import { fetchCart } from '../../../redux/slices/CartSlice';
 import { trackFormField, trackFormSubmit } from '../../../utils/siteAnalytics';
 import MobileFormField from '../../../components/MobileFormField/MobileFormField';
@@ -28,8 +28,12 @@ export default function Login() {
         trackFormSubmit('auth_login', loginValue.trim() ? ['login'] : []);
         dispatch(loginThunk({ login: loginValue, password }))
             .unwrap()
-            .then(() => dispatch(fetchProfile()).unwrap())
-            .then(() => {
+            .then(async () => {
+                try {
+                    await dispatch(fetchProfile()).unwrap();
+                } catch {
+                    dispatch(clearError());
+                }
                 navigate(resolveAuthRedirectPath(location.state?.from), { replace: true });
                 dispatch(fetchCart());
             })
