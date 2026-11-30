@@ -190,7 +190,11 @@ class ConnectionManager:
 
         users = db.query(User).filter(User.organization_id == organization_id).all()
         chat_q = ws_payload.get("avito_chat_id")
-        url_suffix = f"/chats?tab=avito&avitoChatId={chat_q}" if chat_q else "/chats?tab=avito"
+        url_suffix = (
+            f"/chats?source=avito&chatId={chat_q}&avitoChatId={chat_q}"
+            if chat_q
+            else "/chats?source=avito"
+        )
         body_preview = (push_body or "Новое сообщение")[:120]
         for u in users:
             uid = u.id

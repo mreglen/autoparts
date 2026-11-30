@@ -518,7 +518,7 @@ def notify_tariff_application_reviewed(
             event_type=EVENT_AUTOSERVICE_APPLICATION_REVIEWED,
             push_data={
                 "type": "autoservice_application",
-                "url": "/autoservice/tariff",
+                "url": "/settings/organization",
                 "applicationId": application.id,
                 "title": title,
                 "body": body,

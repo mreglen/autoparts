@@ -582,11 +582,11 @@ def reject_product(
             "type": "moderation",
             "title": "Запчасть отклонена",
             "body": f"«{product_name}» не прошла модерацию",
-            "url": "/my-parts?tab=rejected",
+            "url": "/my-parts?tab=pending",
         }
         email_body = (
             f"Запчасть «{product_name}» отклонена модератором.{reason_line}\n\n"
-            f"https://svoygarage.ru/my-parts?tab=rejected\n\n"
+            f"https://svoygarage.ru/my-parts?tab=pending\n\n"
             f"С уважением,\nСвой Гараж"
         )
         dispatch_user_notification(
