@@ -108,15 +108,8 @@ function SectionAddLink({ onClick, label = '+ Добавить' }) {
   );
 }
 
-function swapArrayItems(arr, index, direction) {
-  const target = index + direction;
-  if (target < 0 || target >= arr.length) return arr;
-  const next = arr.slice();
-  const tmp = next[index];
-  next[index] = next[target];
-  next[target] = tmp;
-  return next;
-}
+const LINE_DRAG_BLOCK_SELECTOR =
+  'input, select, textarea, button, a, label, [role="button"], [role="option"], [role="combobox"], [role="listbox"], [contenteditable="true"], [data-line-drag-block]';
 
 function moveArrayItem(arr, from, to) {
   if (from === to || from < 0 || to < 0 || from >= arr.length || to >= arr.length) return arr;
@@ -124,72 +117,6 @@ function moveArrayItem(arr, from, to) {
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item);
   return next;
-}
-
-function LineMoveButtons({ index, count, onMove, onDragStart, onDragEnd }) {
-  const btnClass = (disabled) =>
-    `inline-flex h-6 w-5 shrink-0 items-center justify-center rounded text-ink-muted transition ${
-      disabled ? 'cursor-not-allowed opacity-30' : 'hover:bg-surface-muted hover:text-ink'
-    }`;
-  const canUp = index > 0;
-  const canDown = index < count - 1;
-  return (
-    <span className="inline-flex shrink-0 items-center">
-      {onDragStart ? (
-        <span
-          draggable
-          title="Перетащить позицию"
-          aria-label="Перетащить позицию"
-          className="mr-0.5 inline-flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded text-ink-faint transition hover:bg-surface-muted hover:text-ink active:cursor-grabbing"
-          onDragStart={(e) => {
-            e.stopPropagation();
-            e.dataTransfer.effectAllowed = 'move';
-            onDragStart();
-          }}
-          onDragEnd={onDragEnd}
-        >
-          <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-            <circle cx="9" cy="6" r="1.4" />
-            <circle cx="15" cy="6" r="1.4" />
-            <circle cx="9" cy="12" r="1.4" />
-            <circle cx="15" cy="12" r="1.4" />
-            <circle cx="9" cy="18" r="1.4" />
-            <circle cx="15" cy="18" r="1.4" />
-          </svg>
-        </span>
-      ) : null}
-      <button
-        type="button"
-        className={btnClass(!canUp)}
-        disabled={!canUp}
-        title="Переместить выше"
-        aria-label="Переместить выше"
-        onClick={(e) => {
-          e.stopPropagation();
-          if (canUp) onMove(index, -1);
-        }}
-      >
-        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        className={btnClass(!canDown)}
-        disabled={!canDown}
-        title="Переместить ниже"
-        aria-label="Переместить ниже"
-        onClick={(e) => {
-          e.stopPropagation();
-          if (canDown) onMove(index, 1);
-        }}
-      >
-        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-    </span>
-  );
 }
 
 const btnPrimaryClass =
@@ -1191,16 +1118,6 @@ export default function AutoserviceOrderFormPage() {
     setShopParts(state.shopParts);
   }, []);
 
-  const moveWorkLine = useCallback((index, direction) => {
-    setWorks((prev) => swapArrayItems(prev, index, direction));
-  }, []);
-  const moveClientPartLine = useCallback((index, direction) => {
-    setClientParts((prev) => swapArrayItems(prev, index, direction));
-  }, []);
-  const moveShopPartLine = useCallback((index, direction) => {
-    setShopParts((prev) => swapArrayItems(prev, index, direction));
-  }, []);
-
   const applyOrderMarkup = useCallback((percent) => {
     setOrderMarkup(String(percent));
     setShopParts((prev) => prev.map((part) => ({
@@ -1217,7 +1134,8 @@ export default function AutoserviceOrderFormPage() {
     })));
   }, [clientMarkupPercent]);
 
-  // Drag-and-drop позиций внутри своей группы (десктоп); на тач-устройствах остаются стрелки
+  // Drag-and-drop позиций внутри своей группы: строка перетаскивается за любое
+  // неинтерактивное место — draggable включается на строке при mousedown вне полей/кнопок
   const [lineDrag, setLineDrag] = useState(null);
 
   const moveLineTo = useCallback((group, from, to) => {
@@ -1229,12 +1147,27 @@ export default function AutoserviceOrderFormPage() {
     setter((prev) => moveArrayItem(prev, from, to));
   }, []);
 
-  const lineDragHandlers = useCallback((group, index) => ({
-    onDragStart: () => setLineDrag({ group, index }),
-    onDragEnd: () => setLineDrag(null),
-  }), []);
-
-  const lineDropProps = useCallback((group, index) => ({
+  const lineRowDragProps = useCallback((group, index) => ({
+    onMouseDown: (e) => {
+      if (e.button !== 0) return;
+      const target = e.target instanceof Element ? e.target : null;
+      const blocked = !!target && (
+        !!target.closest(LINE_DRAG_BLOCK_SELECTOR)
+        || window.getComputedStyle(target).cursor === 'pointer'
+      );
+      e.currentTarget.draggable = !blocked;
+    },
+    onMouseUp: (e) => {
+      e.currentTarget.draggable = false;
+    },
+    onDragStart: (e) => {
+      e.dataTransfer.effectAllowed = 'move';
+      setLineDrag({ group, index });
+    },
+    onDragEnd: (e) => {
+      e.currentTarget.draggable = false;
+      setLineDrag(null);
+    },
     onDragOver: (e) => {
       if (lineDrag?.group === group) e.preventDefault();
     },
@@ -2941,8 +2874,8 @@ export default function AutoserviceOrderFormPage() {
                 return (
                 <div
                   key={index}
-                  className={`min-w-0${lineDrag?.group === 'works' && lineDrag.index === index ? ' opacity-50' : ''}`}
-                  {...lineDropProps('works', index)}
+                  className={`min-w-0 cursor-grab${lineDrag?.group === 'works' && lineDrag.index === index ? ' opacity-50' : ''}`}
+                  {...lineRowDragProps('works', index)}
                 >
                   <div className={lineItemRowClass}>
                     <div className={lineItemIdentityClass}>
@@ -2962,12 +2895,6 @@ export default function AutoserviceOrderFormPage() {
                           )}
                         />
                       </div>
-                      <LineMoveButtons
-                        index={index}
-                        count={works.length}
-                        onMove={moveWorkLine}
-                        {...lineDragHandlers('works', index)}
-                      />
                       <button
                         type="button"
                         className={`${lineDeleteBtnCompactClass} lg:order-last`}
@@ -3056,8 +2983,8 @@ export default function AutoserviceOrderFormPage() {
               {clientParts.map((p, index) => (
                 <div
                   key={index}
-                  className={`flex min-w-0 items-center gap-1${lineDrag?.group === 'clientParts' && lineDrag.index === index ? ' opacity-50' : ''}`}
-                  {...lineDropProps('clientParts', index)}
+                  className={`flex min-w-0 cursor-grab items-center gap-1${lineDrag?.group === 'clientParts' && lineDrag.index === index ? ' opacity-50' : ''}`}
+                  {...lineRowDragProps('clientParts', index)}
                 >
                   <span className={lineIndexClass}>
                     {index + 1}
@@ -3097,12 +3024,6 @@ export default function AutoserviceOrderFormPage() {
                   <MoreActionButton
                     title="Детали позиции"
                     onClick={() => setFieldDetailModal({ type: 'clientPart', index })}
-                  />
-                  <LineMoveButtons
-                    index={index}
-                    count={clientParts.length}
-                    onMove={moveClientPartLine}
-                    {...lineDragHandlers('clientParts', index)}
                   />
                   <button
                     type="button"
@@ -3174,8 +3095,8 @@ export default function AutoserviceOrderFormPage() {
                 return (
                   <div
                     key={shopPartRowKey(p, index)}
-                    className={`min-w-0${lineDrag?.group === 'shopParts' && lineDrag.index === index ? ' opacity-50' : ''}`}
-                    {...lineDropProps('shopParts', index)}
+                    className={`min-w-0 cursor-grab${lineDrag?.group === 'shopParts' && lineDrag.index === index ? ' opacity-50' : ''}`}
+                    {...lineRowDragProps('shopParts', index)}
                   >
                     <div className={lineItemRowClass}>
                       <div className={lineItemIdentityClass}>
@@ -3214,12 +3135,6 @@ export default function AutoserviceOrderFormPage() {
                             </span>
                           ) : null}
                         </div>
-                        <LineMoveButtons
-                          index={index}
-                          count={shopParts.length}
-                          onMove={moveShopPartLine}
-                          {...lineDragHandlers('shopParts', index)}
-                        />
                         <button
                           type="button"
                           className={`${lineDeleteBtnCompactClass} disabled:cursor-not-allowed disabled:opacity-50 lg:order-last`}

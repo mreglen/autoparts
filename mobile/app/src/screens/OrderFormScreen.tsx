@@ -267,8 +267,6 @@ function LineRow({
   right,
   onDelete,
   onPress,
-  onMoveUp,
-  onMoveDown,
   onDrag,
   dragging,
 }: {
@@ -277,8 +275,6 @@ function LineRow({
   right?: string;
   onDelete?: () => void;
   onPress?: () => void;
-  onMoveUp?: (() => void) | null;
-  onMoveDown?: (() => void) | null;
   onDrag?: () => void;
   dragging?: boolean;
 }) {
@@ -286,6 +282,7 @@ function LineRow({
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onDrag}
       className="mb-2 flex-row items-center gap-2 rounded-lg p-2.5"
       style={{
         backgroundColor: colors.surface,
@@ -314,41 +311,6 @@ function LineRow({
         <Text className="text-sm tabular-nums" style={{ color: colors.ink }}>
           {right}
         </Text>
-      ) : null}
-      {onMoveUp !== undefined || onMoveDown !== undefined ? (
-        <View className="flex-row items-center gap-1">
-          {onDrag ? (
-            <Pressable onLongPress={onDrag} hitSlop={8}>
-              <Ionicons
-                name="reorder-three-outline"
-                size={18}
-                color={colors.inkFaint}
-              />
-            </Pressable>
-          ) : null}
-          <Pressable
-            onPress={onMoveUp ?? undefined}
-            disabled={!onMoveUp}
-            hitSlop={8}
-          >
-            <Ionicons
-              name="chevron-up"
-              size={18}
-              color={onMoveUp ? colors.inkMuted : colors.inkFaint}
-            />
-          </Pressable>
-          <Pressable
-            onPress={onMoveDown ?? undefined}
-            disabled={!onMoveDown}
-            hitSlop={8}
-          >
-            <Ionicons
-              name="chevron-down"
-              size={18}
-              color={onMoveDown ? colors.inkMuted : colors.inkFaint}
-            />
-          </Pressable>
-        </View>
       ) : null}
       {onDelete ? (
         <Pressable onPress={onDelete} hitSlop={8}>
@@ -797,21 +759,6 @@ export function OrderFormScreen() {
     setMarkupSheet(false);
   };
 
-  const moveLine = (
-    kind: "works" | "clientParts" | "shopParts",
-    index: number,
-    direction: -1 | 1,
-  ) => {
-    const arr = form[kind];
-    const target = index + direction;
-    if (target < 0 || target >= arr.length) return;
-    const next = arr.slice() as typeof arr;
-    const tmp = next[index];
-    next[index] = next[target];
-    next[target] = tmp;
-    patch({ [kind]: next } as Partial<FormState>);
-  };
-
   const editWork = form.works.find((w) => w.key === editWorkKey) ?? null;
 
   // --- Итоги (примерные, сервер пересчитает) ---
@@ -1145,8 +1092,7 @@ export function OrderFormScreen() {
           data={form.works}
           keyExtractor={(w) => String(w.key)}
           onDragEnd={({ data }) => patch({ works: data })}
-          renderItem={({ item: w, drag, isActive, getIndex }) => {
-            const index = getIndex() ?? 0;
+          renderItem={({ item: w, drag, isActive }) => {
             return (
               <LineRow
                 title={w.title}
@@ -1159,12 +1105,6 @@ export function OrderFormScreen() {
                 onPress={isActive ? undefined : () => setEditWorkKey(w.key)}
                 onDrag={drag}
                 dragging={isActive}
-                onMoveUp={index > 0 ? () => moveLine("works", index, -1) : null}
-                onMoveDown={
-                  index < form.works.length - 1
-                    ? () => moveLine("works", index, 1)
-                    : null
-                }
                 onDelete={() => removeWork(w.key)}
               />
             );
@@ -1178,22 +1118,13 @@ export function OrderFormScreen() {
           data={form.clientParts}
           keyExtractor={(p) => String(p.key)}
           onDragEnd={({ data }) => patch({ clientParts: data })}
-          renderItem={({ item: p, drag, isActive, getIndex }) => {
-            const index = getIndex() ?? 0;
+          renderItem={({ item: p, drag, isActive }) => {
             return (
               <LineRow
                 title={p.title}
                 subtitle={`${p.qty} ${p.unit === "pcs" ? "шт" : p.unit}`}
                 onDrag={drag}
                 dragging={isActive}
-                onMoveUp={
-                  index > 0 ? () => moveLine("clientParts", index, -1) : null
-                }
-                onMoveDown={
-                  index < form.clientParts.length - 1
-                    ? () => moveLine("clientParts", index, 1)
-                    : null
-                }
                 onDelete={() => removeLine("clientParts", p.key)}
               />
             );
@@ -1238,8 +1169,7 @@ export function OrderFormScreen() {
           data={form.shopParts}
           keyExtractor={(p) => String(p.key)}
           onDragEnd={({ data }) => patch({ shopParts: data })}
-          renderItem={({ item: p, drag, isActive, getIndex }) => {
-            const index = getIndex() ?? 0;
+          renderItem={({ item: p, drag, isActive }) => {
             return (
               <LineRow
                 title={p.title}
@@ -1251,14 +1181,6 @@ export function OrderFormScreen() {
                 )}
                 onDrag={drag}
                 dragging={isActive}
-                onMoveUp={
-                  index > 0 ? () => moveLine("shopParts", index, -1) : null
-                }
-                onMoveDown={
-                  index < form.shopParts.length - 1
-                    ? () => moveLine("shopParts", index, 1)
-                    : null
-                }
                 onDelete={() => removeLine("shopParts", p.key)}
               />
             );
