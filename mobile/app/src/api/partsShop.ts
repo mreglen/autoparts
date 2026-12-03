@@ -193,10 +193,10 @@ export interface PurchaseUsedOrder {
 }
 
 export function fetchShopSiteConfig() {
-  return apiGet<{ new_parts_markup_percent?: number }>(
-    "/auth/public-site-config",
-    { auth: false },
-  );
+  return apiGet<{
+    new_parts_markup_percent?: number;
+    autoservice_markup_percent?: number;
+  }>("/auth/public-site-config", { auth: false });
 }
 
 export function searchShopParts(text: string) {
@@ -215,15 +215,45 @@ export function addShopPartToCart(payload: AddShopCartItemPayload) {
 }
 
 export function updateShopCartItemQty(itemId: number, quantity: number) {
-  return apiSend<ShopCartItem>(
-    "PUT",
-    `/cart/new-parts/${itemId}/quantity`,
-    { body: { quantity } },
-  );
+  return apiSend<ShopCartItem>("PUT", `/cart/new-parts/${itemId}/quantity`, {
+    body: { quantity },
+  });
 }
 
 export function removeShopCartItem(itemId: number) {
   return apiSend<void>("DELETE", `/cart/new-parts/${itemId}`);
+}
+
+export function createShopBasket(name?: string) {
+  return apiSend<ShopBasket>("POST", "/cart/new-parts/baskets", {
+    body: { name: name ?? null },
+  });
+}
+
+export function renameShopBasket(basketId: number, name: string) {
+  return apiSend<ShopBasket>("PATCH", `/cart/new-parts/baskets/${basketId}`, {
+    body: { name },
+  });
+}
+
+export function deleteShopBasket(basketId: number) {
+  return apiSend<void>("DELETE", `/cart/new-parts/baskets/${basketId}`);
+}
+
+export function moveShopCartItems(itemIds: number[], basketId: number) {
+  return apiSend<ShopCartResponse>("POST", "/cart/new-parts/move", {
+    body: { item_ids: itemIds, basket_id: basketId },
+  });
+}
+
+/** Найти корзину по точному имени или создать новую (как vinCartBasket на сайте). */
+export async function ensureShopBasketByName(
+  name: string,
+): Promise<ShopBasket> {
+  const cart = await fetchShopCart();
+  const existing = (cart.new_parts_baskets ?? []).find((b) => b.name === name);
+  if (existing) return existing;
+  return createShopBasket(name);
 }
 
 export function fetchShopCheckoutConfig() {
@@ -268,8 +298,10 @@ export function createShopUnpaidOrder(payload: ShopOrderPayload) {
 export async function fetchPurchaseNewOrders(): Promise<PurchaseNewOrder[]> {
   const [rows, synced] = await Promise.all([
     apiGet<PurchaseNewOrder[]>("/sales/purchases/new-orders"),
-    apiSend<PurchaseNewOrder[]>("POST", "/sales/purchases/new-orders/sync-supplier-status")
-      .catch(() => null),
+    apiSend<PurchaseNewOrder[]>(
+      "POST",
+      "/sales/purchases/new-orders/sync-supplier-status",
+    ).catch(() => null),
   ]);
   const data = Array.isArray(synced) ? synced : rows;
   return Array.isArray(data) ? data : [];

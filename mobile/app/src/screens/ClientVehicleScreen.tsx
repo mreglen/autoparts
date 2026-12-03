@@ -8,6 +8,7 @@ import { describeError } from "../api/errors";
 import { ConfirmDialog, Screen, useToast } from "../components/ui";
 import { invalidateEntities } from "../offline";
 import type { RootStackParamList } from "../navigation/types";
+import { normalizeVinForLookupOrNull } from "../utils/vehicleLookup";
 import { useTheme } from "../theme/useTheme";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ClientVehicle">;
@@ -40,6 +41,7 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
 
   const title =
     [vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Авто";
+  const lookupVin = normalizeVinForLookupOrNull(vehicle.vin);
 
   const doDelete = async () => {
     setDeleting(true);
@@ -99,6 +101,20 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
       </View>
 
       <View className="mt-6 gap-2">
+        {lookupVin ? (
+          <Pressable
+            onPress={() =>
+              navigation.navigate("ClientVin", { vin: lookupVin })
+            }
+            className="flex-row items-center justify-center gap-2 rounded-xl py-3.5"
+            style={{ backgroundColor: colors.brand }}
+          >
+            <Ionicons name="construct-outline" size={18} color="#fff" />
+            <Text className="text-base font-semibold text-white">
+              Подобрать запчасти по VIN
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={() =>
             navigation.navigate("ClientVehicleForm", {
@@ -107,9 +123,12 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
             })
           }
           className="items-center rounded-xl py-3.5"
-          style={{ backgroundColor: colors.brand }}
+          style={{ borderWidth: 1, borderColor: colors.line }}
         >
-          <Text className="text-base font-semibold text-white">
+          <Text
+            className="text-base font-semibold"
+            style={{ color: colors.ink }}
+          >
             Редактировать
           </Text>
         </Pressable>

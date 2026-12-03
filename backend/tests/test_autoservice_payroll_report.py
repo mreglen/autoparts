@@ -318,6 +318,80 @@ class AutoserviceMonthlyPayrollTests(unittest.TestCase):
         self.assertEqual(by_employee[1].work_id, 501)
         self.assertEqual(by_employee[1].work_title, "Ремонт")
 
+    def test_accrue_order_payroll_skips_fixed_salary_employee(self):
+        fixed_emp = SimpleNamespace(
+            id=1, name="Окладник", salary_type="fixed",
+            salary_amount=Decimal("50000.00"),
+        )
+        percent_emp = SimpleNamespace(
+            id=2, name="Процентник", salary_type="percent_work",
+            salary_amount=Decimal("0.00"),
+        )
+        db = MagicMock()
+        db.query.return_value.filter.return_value.all.return_value = [
+            fixed_emp, percent_emp,
+        ]
+        work = SimpleNamespace(
+            id=501,
+            position=1,
+            title="Ремонт",
+            qty=1,
+            unit_price=Decimal("1000.00"),
+            executors=[
+                SimpleNamespace(employee_id=1, percent=Decimal("50.00")),
+                SimpleNamespace(employee_id=2, percent=Decimal("50.00")),
+            ],
+        )
+        order = SimpleNamespace(id=10, organization_id="ORG1", works=[work])
+
+        accrue_order_payroll(db, order)
+
+        added = [call.args[0] for call in db.add.call_args_list]
+        self.assertEqual(len(added), 1)
+        self.assertEqual(added[0].employee_id, 2)
+        self.assertEqual(added[0].amount, Decimal("500.00"))
+
+    def test_fixed_salary_employee_gets_only_fixed_amount(self):
+        emp = SimpleNamespace(
+            id=1,
+            name="Окладник",
+            is_active=True,
+            organization_id="ORG1",
+            salary_type="fixed",
+            salary_amount=Decimal("30000.00"),
+            work_percent=Decimal("50.00"),
+        )
+        accruals = [
+            SimpleNamespace(
+                employee_id=1,
+                order_id=10,
+                work_id=501,
+                accrual_type="work_percent",
+                amount=Decimal("500.00"),
+                accrued_at=datetime(2026, 8, 15, 12, 0),
+            ),
+        ]
+        works = [
+            SimpleNamespace(
+                id=501,
+                order_id=10,
+                title="Ремонт",
+                qty=1,
+                unit_price=Decimal("1000.00"),
+                position=1,
+                executors=[SimpleNamespace(employee_id=1, percent=Decimal("50.00"))],
+            ),
+        ]
+        db = _mock_db([emp], accruals, [_order(10, "RO-010")], works=works)
+
+        result = compute_org_monthly_payroll(db, "ORG1", 2026, 8)
+
+        self.assertEqual(result["total"], Decimal("30000.00"))
+        row = result["employees"][0]
+        self.assertEqual(row["total"], Decimal("30000.00"))
+        self.assertEqual(row["completed_orders"], 0)
+        self.assertEqual(row["orders"], [])
+
 
 class OrderAccrualTimestampTests(unittest.TestCase):
     def _ts(self, scheduled_end_at, status_completed_at):

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClientProvider } from "@tanstack/react-query";
 
@@ -25,19 +26,21 @@ export default function App() {
   }, []);
 
   return (
-    <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <SessionProvider>
-          <RoleProvider>
-            <ToastProvider>
-              <RootNavigator />
-              <AppUpdatePrompt />
-              <OfflineBanner />
-              <ThemedStatusBar />
-            </ToastProvider>
-          </RoleProvider>
-        </SessionProvider>
-      </QueryClientProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <SessionProvider>
+            <RoleProvider>
+              <ToastProvider>
+                <RootNavigator />
+                <AppUpdatePrompt />
+                <OfflineBanner />
+                <ThemedStatusBar />
+              </ToastProvider>
+            </RoleProvider>
+          </SessionProvider>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

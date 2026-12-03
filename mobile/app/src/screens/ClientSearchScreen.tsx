@@ -30,6 +30,7 @@ import {
   partTitle,
   splitOriginalAndAnalogs,
 } from "../utils/partsShop";
+import { normalizeVinForLookupOrNull } from "../utils/vehicleLookup";
 
 const QUICK_CHIPS = [
   "тормозные колодки",
@@ -147,6 +148,11 @@ export function ClientSearchScreen() {
     return splitOriginalAndAnalogs(deduped, normalizeArticle(query));
   }, [results, query]);
 
+  const detectedVin = useMemo(
+    () => normalizeVinForLookupOrNull(query),
+    [query],
+  );
+
   const allAnalogs = useMemo(
     () => collectAnalogs(dedupeParts(results)),
     [results],
@@ -186,7 +192,7 @@ export function ClientSearchScreen() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Артикул или название запчасти"
+            placeholder="Артикул, название или VIN"
             placeholderTextColor={colors.inkFaint}
             autoCapitalize="none"
             autoCorrect={false}
@@ -201,6 +207,22 @@ export function ClientSearchScreen() {
             </Pressable>
           ) : null}
         </View>
+
+        {detectedVin ? (
+          <Pressable
+            onPress={() =>
+              navigation.navigate("ClientVin", { vin: detectedVin })
+            }
+            className="mb-3 flex-row items-center gap-3 rounded-xl px-4 py-3"
+            style={{ backgroundColor: colors.brand }}
+          >
+            <Ionicons name="car-sport-outline" size={20} color="#fff" />
+            <Text className="flex-1 text-sm font-semibold text-white">
+              Похоже на VIN — подобрать каталог для {detectedVin}
+            </Text>
+            <Ionicons name="chevron-forward" size={16} color="#fff" />
+          </Pressable>
+        ) : null}
 
         {!searched && !loading ? (
           <View className="flex-1">

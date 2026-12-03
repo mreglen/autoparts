@@ -175,6 +175,7 @@ export interface OrderDetail extends OrderListItem {
   status_completed_at?: string | null;
   vat_rate?: number | string;
   discount_percent?: number | string;
+  markup_percent?: number | string | null;
   works_total?: number | string;
   shop_parts_total?: number | string;
   deliveries_total?: number | string;

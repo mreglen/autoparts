@@ -7275,6 +7275,24 @@ def ensure_repair_orders_discount_column() -> None:
     logger.info("Applied repair_orders.discount_percent patch")
 
 
+def ensure_repair_orders_markup_column() -> None:
+    """Наценка конкретного заказ-наряда; NULL = общая (site_settings)."""
+    inspector = inspect(engine)
+    if "repair_orders" not in inspector.get_table_names():
+        return
+    columns = {col["name"] for col in inspector.get_columns("repair_orders")}
+    if "markup_percent" in columns:
+        return
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "ALTER TABLE repair_orders ADD COLUMN markup_percent "
+                "NUMERIC(6,2) NULL"
+            )
+        )
+    logger.info("Applied repair_orders.markup_percent patch")
+
+
 def ensure_autoservice_clients_discount_column() -> None:
     inspector = inspect(engine)
     if "autoservice_clients" not in inspector.get_table_names():

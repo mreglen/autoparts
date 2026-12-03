@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -95,11 +95,17 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
   const [orgId, setOrgId] = useState<string>(
     () => route.params?.organizationId ?? "",
   );
-  const [fields, setFields] = useState<GarageVehicleFormFields>(() =>
-    editing ? fieldsFromVehicle(editing) : EMPTY_FIELDS,
-  );
+  const [fields, setFields] = useState<GarageVehicleFormFields>(() => {
+    if (editing) return fieldsFromVehicle(editing);
+    const prefillVin = sanitizeVinInput(route.params?.prefillVin);
+    const prefillPlate = normalizePlate(route.params?.prefillPlate);
+    if (!prefillVin && !prefillPlate) return EMPTY_FIELDS;
+    return { ...EMPTY_FIELDS, vin: prefillVin, plate: prefillPlate };
+  });
 
-  const [lookupInput, setLookupInput] = useState("");
+  const [lookupInput, setLookupInput] = useState(
+    () => route.params?.prefillVin ?? route.params?.prefillPlate ?? "",
+  );
   const [lookupKind, setLookupKind] = useState<VehicleLookupKind | null>(null);
   const [candidates, setCandidates] = useState<VehicleDecodeCandidate[]>([]);
   const [candidate, setCandidate] = useState<VehicleDecodeCandidate | null>(
@@ -157,15 +163,18 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
       setNotice("Введённые данные похожи на номер, но неполные.");
       return;
     }
+    const carryInputToFields = (vin?: string | null, plate?: string | null) =>
+      setFields((prev) => ({
+        ...prev,
+        vin: vin || prev.vin,
+        plate: plate || prev.plate,
+      }));
+
     setLookupKind(kind);
     setLookupBusy(true);
     try {
       const result = await decodeGarageVehicle(kind, input);
       const list = result.candidates ?? [];
-      if (!result.ok || list.length === 0) {
-        setNotice(noticeFromDecode(result));
-        return;
-      }
       const ctx = {
         vin:
           result.vin ?? (kind === "vin" ? sanitizeVinInput(lookupInput) : null),
@@ -173,6 +182,13 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
           result.plate ??
           (kind === "plate" ? normalizePlate(lookupInput) : null),
       };
+      if (!result.ok || list.length === 0) {
+        // Каталог не ответил/не нашёл — подставляем номер в форму и даём заполнить вручную.
+        carryInputToFields(ctx.vin, ctx.plate);
+        setNotice(noticeFromDecode(result));
+        return;
+      }
+      carryInputToFields(ctx.vin, ctx.plate);
       if (list.length === 1) {
         applyCandidate(list[0], ctx);
       } else {
@@ -180,11 +196,27 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
         setNotice("Найдено несколько вариантов — выберите свой.");
       }
     } catch (e) {
+      carryInputToFields(
+        kind === "vin" ? sanitizeVinInput(lookupInput) : null,
+        kind === "plate" ? normalizePlate(lookupInput) : null,
+      );
       setNotice(describeError(e));
     } finally {
       setLookupBusy(false);
     }
   };
+
+  // Открытие с prefillVin/prefillPlate (например, из VIN-каталога) — сразу декодируем.
+  const autoLookupDone = useRef(false);
+  useEffect(() => {
+    if (isEdit || autoLookupDone.current) return;
+    autoLookupDone.current = true;
+    if (route.params?.prefillVin || route.params?.prefillPlate) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- разовый автозапуск декода
+      void runLookup();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- разовый автозапуск при монтировании
+  }, [isEdit]);
 
   const submit = async () => {
     setError("");
@@ -312,6 +344,8 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
                   autoCapitalize="characters"
                   autoCorrect={false}
                   maxLength={VIN_INPUT_MAX_LENGTH}
+                  returnKeyType="search"
+                  onSubmitEditing={() => void runLookup()}
                   className="flex-1 rounded-xl px-4 py-3 text-base"
                   style={inputStyle}
                 />
@@ -365,6 +399,18 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
                     }
                   />
                 ))}
+                <Pressable
+                  onPress={() => {
+                    setCandidates([]);
+                    setCandidate(null);
+                  }}
+                  className="items-center rounded-xl py-2.5"
+                  style={{ borderWidth: 1, borderColor: colors.line }}
+                >
+                  <Text className="text-sm font-medium" style={{ color: colors.ink }}>
+                    Заполнить вручную
+                  </Text>
+                </Pressable>
               </View>
             ) : null}
 

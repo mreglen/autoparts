@@ -225,6 +225,9 @@ def _preview_order_payroll(
     for work in _sorted_works(order):
         line_total = _line_sum(work.qty, work.unit_price)
         for row in work.executors or []:
+            employee = employees_by_id.get(row.employee_id)
+            if employee is not None and employee.salary_type == "fixed":
+                continue
             amount = _money(line_total * _money(row.percent) / Decimal("100"))
             if amount <= 0:
                 continue
@@ -248,7 +251,14 @@ def _batch_payroll_totals(db: Session, order_ids: list[int]) -> dict[int, Decima
             AutoservicePayrollAccrual.order_id,
             func.coalesce(func.sum(AutoservicePayrollAccrual.amount), 0),
         )
-        .filter(AutoservicePayrollAccrual.order_id.in_(order_ids))
+        .join(
+            AutoserviceServiceEmployee,
+            AutoserviceServiceEmployee.id == AutoservicePayrollAccrual.employee_id,
+        )
+        .filter(
+            AutoservicePayrollAccrual.order_id.in_(order_ids),
+            AutoserviceServiceEmployee.salary_type != "fixed",
+        )
         .group_by(AutoservicePayrollAccrual.order_id)
         .all()
     )

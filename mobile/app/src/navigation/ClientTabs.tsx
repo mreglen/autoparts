@@ -19,8 +19,11 @@ function useShopCartCount(): number {
     queryFn: fetchShopCart,
     staleTime: 15_000,
   });
-  const basket = (data?.new_parts_baskets ?? []).find((b) => b.is_default);
-  return basket?.items?.length ?? data?.new_parts_items?.length ?? 0;
+  const baskets = data?.new_parts_baskets ?? [];
+  if (baskets.length > 0) {
+    return baskets.reduce((sum, b) => sum + (b.item_count ?? b.items?.length ?? 0), 0);
+  }
+  return data?.new_parts_items?.length ?? 0;
 }
 
 export function ClientTabs() {

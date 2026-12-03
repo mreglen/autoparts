@@ -1,4 +1,12 @@
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import {
   useNavigation,
   type NavigationProp,
@@ -8,25 +16,43 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  createShopBasket,
+  deleteShopBasket,
   fetchShopCart,
+  moveShopCartItems,
   removeShopCartItem,
+  renameShopBasket,
   updateShopCartItemQty,
+  type ShopBasket,
   type ShopCartItem,
 } from "../api/partsShop";
 import { describeError } from "../api/errors";
-import { Screen, SkeletonRows, useToast } from "../components/ui";
+import {
+  ConfirmDialog,
+  Screen,
+  Sheet,
+  SkeletonRows,
+  useToast,
+} from "../components/ui";
 import { useTheme } from "../theme/useTheme";
-import { cartTotal, formatDeliveryText, formatMoney, truncateRubles } from "../utils/partsShop";
+import {
+  cartTotal,
+  formatDeliveryText,
+  formatMoney,
+  truncateRubles,
+} from "../utils/partsShop";
 
 function CartRow({
   item,
   onQty,
   onRemove,
+  onMove,
   busy,
 }: {
   item: ShopCartItem;
   onQty: (delta: number) => void;
   onRemove: () => void;
+  onMove: () => void;
   busy: boolean;
 }) {
   const { colors } = useTheme();
@@ -56,9 +82,18 @@ function CartRow({
               .join(" · ")}
           </Text>
         </View>
-        <Pressable onPress={onRemove} disabled={busy} hitSlop={8}>
-          <Ionicons name="trash-outline" size={18} color={colors.danger} />
-        </Pressable>
+        <View className="flex-row items-center gap-4">
+          <Pressable onPress={onMove} disabled={busy} hitSlop={8}>
+            <Ionicons
+              name="file-tray-stacked-outline"
+              size={18}
+              color={colors.inkMuted}
+            />
+          </Pressable>
+          <Pressable onPress={onRemove} disabled={busy} hitSlop={8}>
+            <Ionicons name="trash-outline" size={18} color={colors.danger} />
+          </Pressable>
+        </View>
       </View>
       <View className="mt-3 flex-row items-center justify-between">
         <Text className="text-sm" style={{ color: colors.inkMuted }}>
@@ -108,25 +143,73 @@ export function ClientCartScreen() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const queryClient = useQueryClient();
 
+  const [activeBasketId, setActiveBasketId] = useState<number | null>(null);
+  const [nameSheet, setNameSheet] = useState<
+    { mode: "create" } | { mode: "rename"; basket: ShopBasket } | null
+  >(null);
+  const [nameValue, setNameValue] = useState("");
+  const [moveItem, setMoveItem] = useState<ShopCartItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ShopBasket | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ["shop-cart"],
     queryFn: fetchShopCart,
     staleTime: 15_000,
   });
 
-  const basket = (data?.new_parts_baskets ?? []).find((b) => b.is_default);
-  const items = basket?.items ?? data?.new_parts_items ?? [];
+  const baskets = data?.new_parts_baskets ?? [];
+  const fallbackItems =
+    baskets.length === 0 ? (data?.new_parts_items ?? []) : [];
+
+  const refreshCart = () =>
+    queryClient.invalidateQueries({ queryKey: ["shop-cart"] });
+
+  // Активная корзина: выбранная, иначе дефолтная; исчезнувшая — fallback на дефолтную.
+  const active =
+    baskets.find((b) => b.id === activeBasketId) ??
+    baskets.find((b) => b.is_default) ??
+    baskets[0] ??
+    null;
+
+  const items = active?.items ?? fallbackItems;
 
   const qtyMutation = useMutation({
     mutationFn: ({ id, qty }: { id: number; qty: number }) =>
       updateShopCartItemQty(id, qty),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["shop-cart"] }),
+    onSuccess: refreshCart,
     onError: (e) => show(describeError(e), "error"),
   });
 
   const removeMutation = useMutation({
     mutationFn: (id: number) => removeShopCartItem(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["shop-cart"] }),
+    onSuccess: refreshCart,
+    onError: (e) => show(describeError(e), "error"),
+  });
+
+  const moveMutation = useMutation({
+    mutationFn: ({ ids, basketId }: { ids: number[]; basketId: number }) =>
+      moveShopCartItems(ids, basketId),
+    onSuccess: () => {
+      setMoveItem(null);
+      refreshCart();
+    },
+    onError: (e) => show(describeError(e), "error"),
+  });
+
+  const nameMutation = useMutation({
+    mutationFn: () => {
+      const name = nameValue.trim();
+      if (nameSheet?.mode === "rename") {
+        return renameShopBasket(nameSheet.basket.id, name);
+      }
+      return createShopBasket(name || undefined);
+    },
+    onSuccess: () => {
+      setNameSheet(null);
+      setNameValue("");
+      refreshCart();
+    },
     onError: (e) => show(describeError(e), "error"),
   });
 
@@ -143,6 +226,84 @@ export function ClientCartScreen() {
     qtyMutation.mutate({ id: item.id, qty: Math.min(next, cap) });
   };
 
+  const handleDeleteBasket = async () => {
+    const target = deleteTarget;
+    if (!target || deleting) return;
+    setDeleting(true);
+    try {
+      for (const item of target.items ?? []) {
+        await removeShopCartItem(item.id);
+      }
+      await deleteShopBasket(target.id);
+      if (activeBasketId === target.id) setActiveBasketId(null);
+      setDeleteTarget(null);
+      await refreshCart();
+    } catch (e) {
+      show(describeError(e), "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const moveTargets = baskets.filter(
+    (b) => active && b.id !== active.id,
+  );
+
+  const basketChips = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      className="mb-3"
+      contentContainerStyle={{ gap: 8, paddingRight: 8 }}
+    >
+      {baskets.map((b) => {
+        const selected = active?.id === b.id;
+        return (
+          <Pressable
+            key={b.id}
+            onPress={() => setActiveBasketId(b.id)}
+            onLongPress={() => {
+              if (b.is_default) return;
+              setNameValue(b.name);
+              setNameSheet({ mode: "rename", basket: b });
+            }}
+            className="flex-row items-center gap-1.5 rounded-full px-4 py-2"
+            style={{
+              backgroundColor: selected ? colors.brand : colors.surfaceSubtle,
+            }}
+          >
+            <Text
+              className="text-sm font-medium"
+              style={{ color: selected ? "#fff" : colors.ink }}
+              numberOfLines={1}
+            >
+              {b.name || "Корзина"}
+            </Text>
+            <Text
+              className="text-xs"
+              style={{ color: selected ? "#fff" : colors.inkFaint }}
+            >
+              {b.item_count ?? b.items?.length ?? 0}
+            </Text>
+          </Pressable>
+        );
+      })}
+      <Pressable
+        onPress={() => {
+          setNameValue("");
+          setNameSheet({ mode: "create" });
+        }}
+        className="flex-row items-center gap-1 rounded-full px-4 py-2"
+        style={{ borderWidth: 1, borderColor: colors.line }}
+      >
+        <Ionicons name="add" size={16} color={colors.brand} />
+        <Text className="text-sm font-medium" style={{ color: colors.brand }}>
+          Новая
+        </Text>
+      </Pressable>
+    </ScrollView>
+  );
+
   if (isLoading) {
     return (
       <Screen scroll={false}>
@@ -151,16 +312,46 @@ export function ClientCartScreen() {
     );
   }
 
-  if (items.length === 0) {
-    return (
-      <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
-        <View className="items-center pt-16">
+  return (
+    <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
+      {basketChips}
+
+      {active && !active.is_default ? (
+        <View className="mb-3 flex-row items-center gap-4">
+          <Pressable
+            onPress={() => {
+              setNameValue(active.name);
+              setNameSheet({ mode: "rename", basket: active });
+            }}
+            className="flex-row items-center gap-1"
+            hitSlop={8}
+          >
+            <Ionicons name="pencil-outline" size={14} color={colors.inkMuted} />
+            <Text className="text-xs" style={{ color: colors.inkMuted }}>
+              Переименовать
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setDeleteTarget(active)}
+            className="flex-row items-center gap-1"
+            hitSlop={8}
+          >
+            <Ionicons name="trash-outline" size={14} color={colors.danger} />
+            <Text className="text-xs" style={{ color: colors.danger }}>
+              Удалить корзину
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {items.length === 0 ? (
+        <View className="items-center pt-12">
           <Ionicons name="cart-outline" size={44} color={colors.inkFaint} />
           <Text className="mt-3 text-base font-medium" style={{ color: colors.ink }}>
             Корзина пуста
           </Text>
           <Text className="mt-1 text-center text-sm" style={{ color: colors.inkMuted }}>
-            Найдите запчасть по артикулу — привезём под заказ.
+            Найдите запчасть по артикулу или VIN — привезём под заказ.
           </Text>
           <Pressable
             onPress={() => navigation.navigate("ClientSearch")}
@@ -170,45 +361,141 @@ export function ClientCartScreen() {
             <Text className="font-semibold text-white">Перейти к поиску</Text>
           </Pressable>
         </View>
-      </Screen>
-    );
-  }
+      ) : (
+        <>
+          {items.map((item) => (
+            <CartRow
+              key={item.id}
+              item={item}
+              busy={busy}
+              onQty={(d) => changeQty(item, d)}
+              onRemove={() => removeMutation.mutate(item.id)}
+              onMove={() => setMoveItem(item)}
+            />
+          ))}
 
-  return (
-    <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
-      {items.map((item) => (
-        <CartRow
-          key={item.id}
-          item={item}
-          busy={busy}
-          onQty={(d) => changeQty(item, d)}
-          onRemove={() => removeMutation.mutate(item.id)}
-        />
-      ))}
+          <View
+            className="mt-4 rounded-xl px-4 py-4"
+            style={{ backgroundColor: colors.surfaceSubtle }}
+          >
+            <View className="flex-row items-center justify-between">
+              <Text className="text-base" style={{ color: colors.inkMuted }}>
+                Итого
+              </Text>
+              <Text className="text-xl font-bold" style={{ color: colors.brand }}>
+                {formatMoney(total)}
+              </Text>
+            </View>
+            <Text className="mt-2 text-xs" style={{ color: colors.inkFaint }}>
+              Самовывоз · оплата после подтверждения наличия
+            </Text>
+            <Pressable
+              onPress={() =>
+                navigation.navigate("ClientCheckout", {
+                  basketId: active?.id,
+                })
+              }
+              className="mt-4 items-center rounded-xl py-3.5"
+              style={{ backgroundColor: colors.brand }}
+            >
+              <Text className="text-base font-semibold text-white">
+                {active && !active.is_default
+                  ? `Оформить «${active.name}»`
+                  : "Оформить заказ"}
+              </Text>
+            </Pressable>
+          </View>
+        </>
+      )}
 
-      <View
-        className="mt-4 rounded-xl px-4 py-4"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+      <Sheet
+        visible={moveItem != null}
+        title="Переместить в корзину"
+        onClose={() => setMoveItem(null)}
       >
-        <View className="flex-row items-center justify-between">
-          <Text className="text-base" style={{ color: colors.inkMuted }}>
-            Итого
+        {moveTargets.length === 0 ? (
+          <Text className="py-2 text-sm" style={{ color: colors.inkMuted }}>
+            Нет других корзин — создайте новую кнопкой «+ Новая».
           </Text>
-          <Text className="text-xl font-bold" style={{ color: colors.brand }}>
-            {formatMoney(total)}
-          </Text>
-        </View>
-        <Text className="mt-2 text-xs" style={{ color: colors.inkFaint }}>
-          Самовывоз · оплата после подтверждения наличия
-        </Text>
+        ) : (
+          moveTargets.map((b) => (
+            <Pressable
+              key={b.id}
+              onPress={() => {
+                if (moveItem) {
+                  moveMutation.mutate({
+                    ids: [moveItem.id],
+                    basketId: b.id,
+                  });
+                }
+              }}
+              disabled={moveMutation.isPending}
+              className="mb-1 flex-row items-center gap-3 rounded-xl px-4 py-3"
+              style={{ backgroundColor: colors.surfaceSubtle }}
+            >
+              <Ionicons name="cart-outline" size={18} color={colors.brand} />
+              <Text
+                className="min-w-0 flex-1 text-base"
+                style={{ color: colors.ink }}
+                numberOfLines={1}
+              >
+                {b.name || "Корзина"}
+              </Text>
+              <Text className="text-xs" style={{ color: colors.inkFaint }}>
+                {b.item_count ?? b.items?.length ?? 0} поз.
+              </Text>
+            </Pressable>
+          ))
+        )}
+      </Sheet>
+
+      <Sheet
+        visible={nameSheet != null}
+        title={nameSheet?.mode === "rename" ? "Переименовать корзину" : "Новая корзина"}
+        onClose={() => setNameSheet(null)}
+      >
+        <TextInput
+          value={nameValue}
+          onChangeText={setNameValue}
+          placeholder="Название корзины"
+          placeholderTextColor={colors.inkFaint}
+          autoFocus
+          returnKeyType="done"
+          onSubmitEditing={() => {
+            if (nameValue.trim()) nameMutation.mutate();
+          }}
+          className="rounded-xl px-4 py-3 text-base"
+          style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
+        />
         <Pressable
-          onPress={() => navigation.navigate("ClientCheckout")}
-          className="mt-4 items-center rounded-xl py-3.5"
+          onPress={() => nameMutation.mutate()}
+          disabled={nameMutation.isPending}
+          className="mt-3 items-center rounded-xl py-3.5"
           style={{ backgroundColor: colors.brand }}
         >
-          <Text className="text-base font-semibold text-white">Оформить заказ</Text>
+          {nameMutation.isPending ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text className="font-semibold text-white">
+              {nameSheet?.mode === "rename" ? "Сохранить" : "Создать"}
+            </Text>
+          )}
         </Pressable>
-      </View>
+      </Sheet>
+
+      <ConfirmDialog
+        visible={deleteTarget != null}
+        title={`Удалить корзину «${deleteTarget?.name ?? ""}»?`}
+        message={
+          (deleteTarget?.items?.length ?? 0) > 0
+            ? "Все позиции из неё будут удалены."
+            : undefined
+        }
+        confirmLabel={deleting ? "Удаление…" : "Удалить"}
+        destructive
+        onConfirm={() => void handleDeleteBasket()}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </Screen>
   );
 }

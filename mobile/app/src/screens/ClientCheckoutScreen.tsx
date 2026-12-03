@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -53,6 +53,8 @@ export function ClientCheckoutScreen() {
   const { show } = useToast();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, "ClientCheckout">>();
+  const basketId = route.params?.basketId;
   const queryClient = useQueryClient();
 
   const [fullNameEdit, setFullNameEdit] = useState<string | null>(null);
@@ -96,8 +98,11 @@ export function ClientCheckoutScreen() {
     retry: 1,
   });
 
-  const basket = (cart?.new_parts_baskets ?? []).find((b) => b.is_default);
-  const items = basket?.items ?? cart?.new_parts_items ?? [];
+  const baskets = cart?.new_parts_baskets ?? [];
+  const basket =
+    baskets.find((b) => b.id === basketId) ??
+    baskets.find((b) => b.is_default);
+  const items = basket?.items ?? (baskets.length ? [] : (cart?.new_parts_items ?? []));
   const total = cartTotal(items);
 
   const profileName = profile
@@ -129,6 +134,7 @@ export function ClientCheckoutScreen() {
     recipient_phone: phone,
     recipient_email: normalizeEmail(email) || undefined,
     deliver_in_parts: deliverInParts,
+    basket_id: basket?.id ?? basketId ?? undefined,
     delivery_type: "pickup",
     pickup_address: pickupAddress || null,
     delivery_region_id: pickupOption?.region_id ?? null,
@@ -252,7 +258,8 @@ export function ClientCheckoutScreen() {
   return (
     <Screen>
       <Text className="mb-2 text-xs font-semibold uppercase" style={{ color: colors.inkFaint }}>
-        Состав заказа · {items.length} поз.
+        {basket && !basket.is_default ? `«${basket.name}» · ` : "Состав заказа · "}
+        {items.length} поз.
       </Text>
       <View className="mb-4 rounded-xl px-4 py-3" style={{ backgroundColor: colors.surfaceSubtle }}>
         {items.map((item) => (

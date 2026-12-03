@@ -59,6 +59,20 @@ def accrue_order_payroll(
 ) -> None:
     clear_order_accruals(db, order.id)
     works = sorted(order.works or [], key=lambda w: (w.position, w.id))
+    executor_ids = {
+        row.employee_id
+        for work in works
+        for row in (work.executors or [])
+        if row.employee_id is not None
+    }
+    employees_by_id: dict[int, AutoserviceServiceEmployee] = {}
+    if executor_ids:
+        employees_by_id = {
+            employee.id: employee
+            for employee in db.query(AutoserviceServiceEmployee)
+            .filter(AutoserviceServiceEmployee.id.in_(executor_ids))
+            .all()
+        }
     daily_employees: set[int] = set()
 
     for work in works:
@@ -69,6 +83,9 @@ def accrue_order_payroll(
                     "payroll skip: order %s work %s executor %s has no employee_id",
                     order.id, work.id, row.id,
                 )
+                continue
+            employee = employees_by_id.get(row.employee_id)
+            if getattr(employee, "salary_type", None) == "fixed":
                 continue
             amount = _money(line_total * _money(row.percent) / Decimal("100"))
             if amount <= 0:
@@ -90,13 +107,9 @@ def accrue_order_payroll(
     if not daily_employees:
         return
 
-    employees = (
-        db.query(AutoserviceServiceEmployee)
-        .filter(AutoserviceServiceEmployee.id.in_(daily_employees))
-        .all()
-    )
-    for employee in employees:
-        if employee.salary_type != "daily_rate":
+    for employee_id in daily_employees:
+        employee = employees_by_id.get(employee_id)
+        if employee is None or employee.salary_type != "daily_rate":
             continue
         rate = _money(employee.salary_amount)
         if rate <= 0:
@@ -127,16 +140,18 @@ def compute_employee_stats(
         start, end = month_bounds(year, month)
     else:
         start, end = _period_bounds(period)
-    accruals = (
-        db.query(AutoservicePayrollAccrual)
-        .filter(
-            AutoservicePayrollAccrual.organization_id == org_id,
-            AutoservicePayrollAccrual.employee_id == employee.id,
-            AutoservicePayrollAccrual.accrued_at >= start,
-            AutoservicePayrollAccrual.accrued_at < end,
+    accruals: list[AutoservicePayrollAccrual] = []
+    if employee.salary_type != "fixed":
+        accruals = (
+            db.query(AutoservicePayrollAccrual)
+            .filter(
+                AutoservicePayrollAccrual.organization_id == org_id,
+                AutoservicePayrollAccrual.employee_id == employee.id,
+                AutoservicePayrollAccrual.accrued_at >= start,
+                AutoservicePayrollAccrual.accrued_at < end,
+            )
+            .all()
         )
-        .all()
-    )
     from_works = sum(
         (_money(a.amount) for a in accruals if a.accrual_type == "work_percent"),
         Decimal("0.00"),
@@ -340,9 +355,11 @@ def compute_org_monthly_payroll(db: Session, org_id: str, year: int, month: int)
     all_order_ids: set[int] = set()
     all_work_ids: set[int] = set()
     for accrual in accruals:
+        emp = employees_by_id.get(accrual.employee_id)
+        if getattr(emp, "salary_type", None) == "fixed":
+            continue
         bucket = by_emp.get(accrual.employee_id)
         if bucket is None:
-            emp = employees_by_id.get(accrual.employee_id)
             bucket = {
                 "employee_id": accrual.employee_id,
                 "name": emp.name if emp else f"#{accrual.employee_id}",

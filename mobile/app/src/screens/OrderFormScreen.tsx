@@ -2,6 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
+import {
+  NestableDraggableFlatList,
+  NestableScrollContainer,
+} from "react-native-draggable-flatlist";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { fetchBookings, type InspectionBooking } from "../api/bookings";
@@ -24,6 +28,7 @@ import {
   type ServiceEmployeeOption,
 } from "../api/orderForm";
 import { describeError } from "../api/errors";
+import { fetchShopSiteConfig } from "../api/partsShop";
 import {
   ConfirmDialog,
   DateField,
@@ -109,6 +114,8 @@ interface FormState {
   clientParts: ClientPartLine[];
   shopParts: ShopPartLine[];
   deliveries: DeliveryLine[];
+  // null = общая наценка из настроек, строка — своя наценка заказ-наряда
+  orderMarkup: string | null;
 }
 
 const EMPTY_FORM: FormState = {
@@ -135,6 +142,7 @@ const EMPTY_FORM: FormState = {
   clientParts: [],
   shopParts: [],
   deliveries: [],
+  orderMarkup: null,
 };
 
 let lineKey = 1;
@@ -259,19 +267,30 @@ function LineRow({
   right,
   onDelete,
   onPress,
+  onMoveUp,
+  onMoveDown,
+  onDrag,
+  dragging,
 }: {
   title: string;
   subtitle?: string;
   right?: string;
   onDelete?: () => void;
   onPress?: () => void;
+  onMoveUp?: (() => void) | null;
+  onMoveDown?: (() => void) | null;
+  onDrag?: () => void;
+  dragging?: boolean;
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       className="mb-2 flex-row items-center gap-2 rounded-lg p-2.5"
-      style={{ backgroundColor: colors.surface }}
+      style={{
+        backgroundColor: colors.surface,
+        opacity: dragging ? 0.7 : 1,
+      }}
     >
       <View className="min-w-0 flex-1">
         <Text
@@ -295,6 +314,41 @@ function LineRow({
         <Text className="text-sm tabular-nums" style={{ color: colors.ink }}>
           {right}
         </Text>
+      ) : null}
+      {onMoveUp !== undefined || onMoveDown !== undefined ? (
+        <View className="flex-row items-center gap-1">
+          {onDrag ? (
+            <Pressable onLongPress={onDrag} hitSlop={8}>
+              <Ionicons
+                name="reorder-three-outline"
+                size={18}
+                color={colors.inkFaint}
+              />
+            </Pressable>
+          ) : null}
+          <Pressable
+            onPress={onMoveUp ?? undefined}
+            disabled={!onMoveUp}
+            hitSlop={8}
+          >
+            <Ionicons
+              name="chevron-up"
+              size={18}
+              color={onMoveUp ? colors.inkMuted : colors.inkFaint}
+            />
+          </Pressable>
+          <Pressable
+            onPress={onMoveDown ?? undefined}
+            disabled={!onMoveDown}
+            hitSlop={8}
+          >
+            <Ionicons
+              name="chevron-down"
+              size={18}
+              color={onMoveDown ? colors.inkMuted : colors.inkFaint}
+            />
+          </Pressable>
+        </View>
       ) : null}
       {onDelete ? (
         <Pressable onPress={onDelete} hitSlop={8}>
@@ -404,6 +458,9 @@ export function OrderFormScreen() {
     price: "",
     markup: "",
   });
+  const [markupSheet, setMarkupSheet] = useState(false);
+  const [markupDraft, setMarkupDraft] = useState("");
+  const [siteMarkup, setSiteMarkup] = useState(0);
 
   const patch = useCallback(
     (p: Partial<FormState>) => setForm((prev) => ({ ...prev, ...p })),
@@ -504,6 +561,8 @@ export function OrderFormScreen() {
               price: String(p.unit_price),
               markup: p.markup_percent != null ? String(p.markup_percent) : "",
             })),
+            orderMarkup:
+              o.markup_percent != null ? String(o.markup_percent) : null,
             deliveries: (o.deliveries ?? []).map((d) => ({
               key: nextKey(),
               title: d.title,
@@ -558,6 +617,9 @@ export function OrderFormScreen() {
     void fetchContractorOptions()
       .then((r) => setContractors(r.data))
       .catch(() => setContractors([]));
+    void fetchShopSiteConfig()
+      .then((c) => setSiteMarkup(Number(c.autoservice_markup_percent) || 0))
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -711,6 +773,45 @@ export function OrderFormScreen() {
     else patch({ deliveries: form.deliveries.filter((l) => l.key !== key) });
   };
 
+  // Эффективная наценка заказ-наряда: своя, если задана, иначе общая
+  const effectiveMarkup =
+    form.orderMarkup != null && form.orderMarkup !== ""
+      ? num(form.orderMarkup)
+      : siteMarkup;
+
+  const applyOrderMarkup = (percent: number) => {
+    const v = String(percent);
+    patch({
+      orderMarkup: v,
+      shopParts: form.shopParts.map((p) => ({ ...p, markup: v })),
+    });
+    setMarkupSheet(false);
+  };
+
+  const resetOrderMarkup = () => {
+    const v = String(siteMarkup);
+    patch({
+      orderMarkup: null,
+      shopParts: form.shopParts.map((p) => ({ ...p, markup: v })),
+    });
+    setMarkupSheet(false);
+  };
+
+  const moveLine = (
+    kind: "works" | "clientParts" | "shopParts",
+    index: number,
+    direction: -1 | 1,
+  ) => {
+    const arr = form[kind];
+    const target = index + direction;
+    if (target < 0 || target >= arr.length) return;
+    const next = arr.slice() as typeof arr;
+    const tmp = next[index];
+    next[index] = next[target];
+    next[target] = tmp;
+    patch({ [kind]: next } as Partial<FormState>);
+  };
+
   const editWork = form.works.find((w) => w.key === editWorkKey) ?? null;
 
   // --- Итоги (примерные, сервер пересчитает) ---
@@ -775,6 +876,10 @@ export function OrderFormScreen() {
         staff_comment: form.staffComment.trim() || null,
         work_zone_id: form.zoneId,
         discount_percent: form.discount.trim() ? num(form.discount) : null,
+        markup_percent:
+          form.orderMarkup != null && form.orderMarkup !== ""
+            ? num(form.orderMarkup)
+            : null,
         works: form.works.map((w) => ({
           title: w.title.trim(),
           catalog_work_id: w.catalog_work_id ?? null,
@@ -840,850 +945,985 @@ export function OrderFormScreen() {
     "Не выбран";
 
   return (
-    <Screen>
-      {/* Клиент */}
-      <SectionTitle>Клиент</SectionTitle>
-      <Pressable
-        onPress={() => setClientSheet(true)}
-        className="mb-3 flex-row items-center justify-between rounded-xl p-3"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+    <Screen scroll={false}>
+      <NestableScrollContainer
+        className="-m-4 flex-1"
+        contentContainerStyle={{ padding: 16, paddingBottom: 32 }}
+        keyboardShouldPersistTaps="handled"
       >
-        <View className="min-w-0 flex-1">
-          <Text
-            className="text-sm font-medium"
-            style={{ color: colors.ink }}
-            numberOfLines={1}
-          >
-            {clientTitle}
-          </Text>
-          {form.clientPhone ? (
-            <Text className="text-xs" style={{ color: colors.inkMuted }}>
-              {form.clientPhone}
-            </Text>
-          ) : null}
-        </View>
-        <Ionicons name="chevron-forward" size={16} color={colors.inkFaint} />
-      </Pressable>
-      {!form.clientId ? (
-        <View className="mb-3 gap-3">
-          <TextField
-            label="Имя клиента"
-            value={form.clientName}
-            onChangeText={(v) => patch({ clientName: v })}
-            placeholder="Иван Иванов"
-          />
-          <TextField
-            label="Телефон"
-            value={form.clientPhone}
-            onChangeText={(v) => patch({ clientPhone: v })}
-            placeholder="+7 …"
-            keyboardType="phone-pad"
-          />
-        </View>
-      ) : null}
-
-      {/* Автомобиль */}
-      <SectionTitle>Автомобиль</SectionTitle>
-      {form.clientId ? (
+        {/* Клиент */}
+        <SectionTitle>Клиент</SectionTitle>
         <Pressable
-          onPress={() => setVehicleSheet(true)}
+          onPress={() => setClientSheet(true)}
           className="mb-3 flex-row items-center justify-between rounded-xl p-3"
           style={{ backgroundColor: colors.surfaceSubtle }}
         >
-          <Text
-            className="flex-1 text-sm font-medium"
-            style={{ color: colors.ink }}
-            numberOfLines={1}
-          >
-            {vehicleTitle}
-          </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.inkFaint} />
-        </Pressable>
-      ) : (
-        <View className="mb-3 gap-3">
-          <TextField
-            label="Марка"
-            value={form.vehicleMake}
-            onChangeText={(v) => patch({ vehicleMake: v })}
-            placeholder="Toyota"
-          />
-          <TextField
-            label="Модель"
-            value={form.vehicleModel}
-            onChangeText={(v) => patch({ vehicleModel: v })}
-            placeholder="Camry"
-          />
-        </View>
-      )}
-
-      {/* Даты и зона */}
-      <SectionTitle>Даты и зона</SectionTitle>
-      <View className="mb-3 gap-3">
-        <View className="flex-row gap-2">
-          <View className="flex-1">
-            <DateField
-              label="Дата начала"
-              value={form.scheduledDate}
-              onChangeText={(v) => patch({ scheduledDate: v })}
-            />
-          </View>
-          <View className="w-28">
-            <FieldLabel>Время</FieldLabel>
-            <TextInput
-              value={form.scheduledTime}
-              onChangeText={(v) => patch({ scheduledTime: v })}
-              placeholder="09:00"
-              placeholderTextColor={colors.inkFaint}
-              keyboardType="numbers-and-punctuation"
-              className="rounded-xl px-3 py-3 text-base"
-              style={{
-                backgroundColor: colors.surfaceSubtle,
-                color: colors.ink,
-              }}
-            />
-          </View>
-        </View>
-        <View className="flex-row gap-2">
-          <View className="flex-1">
-            <DateField
-              label="Дата конца (необяз.)"
-              value={form.endDate}
-              onChangeText={(v) => patch({ endDate: v })}
-            />
-          </View>
-          <View className="w-28">
-            <FieldLabel>Время</FieldLabel>
-            <TextInput
-              value={form.endTime}
-              onChangeText={(v) => patch({ endTime: v })}
-              placeholder="18:00"
-              placeholderTextColor={colors.inkFaint}
-              keyboardType="numbers-and-punctuation"
-              className="rounded-xl px-3 py-3 text-base"
-              style={{
-                backgroundColor: colors.surfaceSubtle,
-                color: colors.ink,
-              }}
-            />
-          </View>
-        </View>
-        <View className="flex-row gap-2">
-          <View className="flex-1">
-            <DateField
-              label="Дата записи на осмотр (необяз.)"
-              value={form.inspectionDate}
-              onChangeText={(v) => patch({ inspectionDate: v })}
-            />
-          </View>
-          <View className="w-28">
-            <FieldLabel>Время</FieldLabel>
-            <TextInput
-              value={form.inspectionTime}
-              onChangeText={(v) => patch({ inspectionTime: v })}
-              placeholder="14:00"
-              placeholderTextColor={colors.inkFaint}
-              keyboardType="numbers-and-punctuation"
-              className="rounded-xl px-3 py-3 text-base"
-              style={{
-                backgroundColor: colors.surfaceSubtle,
-                color: colors.ink,
-              }}
-            />
-          </View>
-        </View>
-        <TextField
-          label="Пробег, км"
-          value={form.mileage}
-          onChangeText={(v) => patch({ mileage: v })}
-          keyboardType="numeric"
-        />
-        <FieldLabel>Рабочая зона</FieldLabel>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
-        >
-          <Chip
-            label="Не назначено"
-            active={form.zoneId === null}
-            onPress={() => patch({ zoneId: null })}
-          />
-          {zones.map((z) => (
-            <Chip
-              key={z.id}
-              label={z.name}
-              active={form.zoneId === z.id}
-              onPress={() => patch({ zoneId: z.id })}
-            />
-          ))}
-        </ScrollView>
-        <TextField
-          label={`Скидка, % (НДС ${vatRate}%)`}
-          value={form.discount}
-          onChangeText={(v) => patch({ discount: v })}
-          keyboardType="numeric"
-        />
-      </View>
-
-      {/* Работы */}
-      <SectionTitle>Работы · {formatMoney(totals.works)}</SectionTitle>
-      {form.works.map((w) => (
-        <LineRow
-          key={w.key}
-          title={w.title}
-          subtitle={`${w.qty} × ${formatMoney(num(w.price))}${
-            w.executors.length || w.contractors.length
-              ? ` · ${w.executors.length} исп., ${w.contractors.length} подп.`
-              : ""
-          }`}
-          right={formatMoney(num(w.qty) * num(w.price))}
-          onPress={() => setEditWorkKey(w.key)}
-          onDelete={() => removeWork(w.key)}
-        />
-      ))}
-      <AddButton label="Добавить работу" onPress={() => setWorkSheet(true)} />
-
-      {/* Запчасти клиента */}
-      <SectionTitle>Запчасти клиента</SectionTitle>
-      {form.clientParts.map((p) => (
-        <LineRow
-          key={p.key}
-          title={p.title}
-          subtitle={`${p.qty} ${p.unit === "pcs" ? "шт" : p.unit}`}
-          onDelete={() => removeLine("clientParts", p.key)}
-        />
-      ))}
-      <AddButton
-        label="Добавить запчасть клиента"
-        onPress={() => {
-          setPartForm({
-            title: "",
-            qty: "1",
-            unit: "pcs",
-            price: "",
-            markup: "",
-          });
-          setPartSheet("client");
-        }}
-      />
-
-      {/* Запчасти исполнителя */}
-      <SectionTitle>
-        Запчасти исполнителя · {formatMoney(totals.parts)}
-      </SectionTitle>
-      {form.shopParts.map((p) => (
-        <LineRow
-          key={p.key}
-          title={p.title}
-          subtitle={`${p.qty} ${p.unit === "pcs" ? "шт" : p.unit} × ${formatMoney(num(p.price))}`}
-          right={formatMoney(
-            num(p.qty) *
-              num(p.price) *
-              (1 + (num(p.markup) > 0 ? num(p.markup) : 5) / 100),
-          )}
-          onDelete={() => removeLine("shopParts", p.key)}
-        />
-      ))}
-      <AddButton
-        label="Добавить запчасть исполнителя"
-        onPress={() => {
-          setPartForm({
-            title: "",
-            qty: "1",
-            unit: "pcs",
-            price: "",
-            markup: "",
-          });
-          setPartSheet("shop");
-        }}
-      />
-
-      {/* Доставки */}
-      <SectionTitle>Доставки · {formatMoney(totals.deliveries)}</SectionTitle>
-      {form.deliveries.map((d) => (
-        <LineRow
-          key={d.key}
-          title={d.title}
-          right={formatMoney(num(d.price))}
-          onDelete={() => removeLine("deliveries", d.key)}
-        />
-      ))}
-      <AddButton
-        label="Добавить доставку"
-        onPress={() => {
-          setPartForm({
-            title: "",
-            qty: "1",
-            unit: "pcs",
-            price: "",
-            markup: "",
-          });
-          setPartSheet("delivery");
-        }}
-      />
-
-      {/* Комментарии */}
-      <SectionTitle>Комментарии</SectionTitle>
-      <TextField
-        label="Комментарий клиента"
-        value={form.clientComment}
-        onChangeText={(v) => patch({ clientComment: v })}
-        multiline
-      />
-      <TextField
-        label="Внутренний комментарий"
-        value={form.staffComment}
-        onChangeText={(v) => patch({ staffComment: v })}
-        multiline
-      />
-
-      {/* Итог и кнопка */}
-      <View
-        className="mt-2 flex-row items-center justify-between rounded-xl p-4"
-        style={{ backgroundColor: colors.surfaceSubtle }}
-      >
-        <Text className="text-sm" style={{ color: colors.inkMuted }}>
-          Примерная сумма
-        </Text>
-        <Text className="text-lg font-bold" style={{ color: colors.ink }}>
-          {formatMoney(totals.sum)}
-        </Text>
-      </View>
-      <Pressable
-        onPress={() => void submit()}
-        disabled={saving}
-        className="mt-3 items-center rounded-xl py-4"
-        style={{ backgroundColor: colors.brand, opacity: saving ? 0.6 : 1 }}
-      >
-        <Text className="text-base font-semibold text-white">
-          {saving
-            ? "Сохранение…"
-            : isEdit
-              ? "Сохранить изменения"
-              : "Создать заказ-наряд"}
-        </Text>
-      </Pressable>
-      <View className="h-8" />
-
-      {/* Шторка: клиент */}
-      <PickerSheet
-        visible={clientSheet}
-        title="Выбор клиента"
-        onClose={() => setClientSheet(false)}
-      >
-        <TextInput
-          value={clientQuery}
-          onChangeText={setClientQuery}
-          placeholder="Поиск по имени или телефону"
-          placeholderTextColor={colors.inkFaint}
-          className="mb-3 rounded-xl px-4 py-3 text-base"
-          style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
-        />
-        {clients.map((c) => (
-          <Pressable
-            key={c.id}
-            onPress={() => selectClient(c)}
-            className="mb-2 rounded-xl p-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <Text className="text-sm font-medium" style={{ color: colors.ink }}>
-              {c.name}
-            </Text>
-            <Text className="text-xs" style={{ color: colors.inkMuted }}>
-              {c.phone || "—"}
-            </Text>
-          </Pressable>
-        ))}
-        <View className="mt-2 gap-2">
-          <TextField
-            label="Или новый клиент"
-            value={newClientName}
-            onChangeText={setNewClientName}
-            placeholder="Имя"
-          />
-          <TextField
-            value={newClientPhone}
-            onChangeText={setNewClientPhone}
-            placeholder="Телефон"
-            keyboardType="phone-pad"
-          />
-          <Pressable
-            disabled={creatingClient || newClientName.trim().length < 2}
-            onPress={() => {
-              setCreatingClient(true);
-              void createClient({
-                name: newClientName.trim(),
-                phone: newClientPhone.trim() || undefined,
-              })
-                .then((c) => {
-                  selectClient(c);
-                  setNewClientName("");
-                  setNewClientPhone("");
-                })
-                .catch((e) => show(describeError(e), "error"))
-                .finally(() => setCreatingClient(false));
-            }}
-            className="items-center rounded-xl py-3"
-            style={{
-              backgroundColor:
-                newClientName.trim().length >= 2 ? colors.brand : colors.line,
-            }}
-          >
-            <Text className="text-sm font-semibold text-white">
-              {creatingClient ? "Создание…" : "Создать клиента"}
-            </Text>
-          </Pressable>
-        </View>
-      </PickerSheet>
-
-      {/* Шторка: автомобиль */}
-      <PickerSheet
-        visible={vehicleSheet}
-        title="Выбор автомобиля"
-        onClose={() => setVehicleSheet(false)}
-      >
-        {vehicles.map((v) => (
-          <Pressable
-            key={v.id}
-            onPress={() => selectVehicle(v)}
-            className="mb-2 rounded-xl p-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <Text className="text-sm font-medium" style={{ color: colors.ink }}>
-              {[v.make, v.model].filter(Boolean).join(" ")}
-              {v.plate ? ` · ${v.plate}` : ""}
-            </Text>
-            {v.year ? (
-              <Text className="text-xs" style={{ color: colors.inkMuted }}>
-                {v.year}
-                {v.vin ? ` · VIN ${v.vin}` : ""}
-              </Text>
-            ) : null}
-          </Pressable>
-        ))}
-        <View className="mt-2 gap-2">
-          <Text
-            className="text-xs font-semibold uppercase"
-            style={{ color: colors.inkMuted }}
-          >
-            Новый автомобиль
-          </Text>
-          <TextField
-            label="Марка"
-            value={newVehicle.make}
-            onChangeText={(v) => setNewVehicle((p) => ({ ...p, make: v }))}
-            placeholder="Toyota"
-          />
-          <TextField
-            label="Модель"
-            value={newVehicle.model}
-            onChangeText={(v) => setNewVehicle((p) => ({ ...p, model: v }))}
-            placeholder="Camry"
-          />
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <TextField
-                label="Год"
-                value={newVehicle.year}
-                onChangeText={(v) => setNewVehicle((p) => ({ ...p, year: v }))}
-                keyboardType="numeric"
-              />
-            </View>
-            <View className="flex-1">
-              <TextField
-                label="Госномер"
-                value={newVehicle.plate}
-                onChangeText={(v) => setNewVehicle((p) => ({ ...p, plate: v }))}
-                placeholder="А123БВ77"
-              />
-            </View>
-          </View>
-          <Pressable
-            disabled={
-              creatingVehicle || !newVehicle.make.trim() || !form.clientId
-            }
-            onPress={() => {
-              if (!form.clientId) return;
-              setCreatingVehicle(true);
-              void createVehicle({
-                client_id: form.clientId,
-                make: newVehicle.make.trim(),
-                model: newVehicle.model.trim() || undefined,
-                year: newVehicle.year.trim() ? num(newVehicle.year) : null,
-                plate: newVehicle.plate.trim() || undefined,
-              })
-                .then((v) => {
-                  selectVehicle(v);
-                  setNewVehicle({ make: "", model: "", year: "", plate: "" });
-                })
-                .catch((e) => show(describeError(e), "error"))
-                .finally(() => setCreatingVehicle(false));
-            }}
-            className="items-center rounded-xl py-3"
-            style={{
-              backgroundColor: newVehicle.make.trim()
-                ? colors.brand
-                : colors.line,
-            }}
-          >
-            <Text className="text-sm font-semibold text-white">
-              {creatingVehicle ? "Создание…" : "Добавить автомобиль"}
-            </Text>
-          </Pressable>
-        </View>
-      </PickerSheet>
-
-      {/* Шторка: работа */}
-      <PickerSheet
-        visible={workSheet}
-        title="Добавить работу"
-        onClose={() => setWorkSheet(false)}
-      >
-        <TextInput
-          value={workQuery}
-          onChangeText={setWorkQuery}
-          placeholder="Поиск по каталогу работ"
-          placeholderTextColor={colors.inkFaint}
-          className="mb-3 rounded-xl px-4 py-3 text-base"
-          style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
-        />
-        {catalogWorks.map((w) => (
-          <Pressable
-            key={w.id}
-            onPress={() => addCatalogWork(w)}
-            className="mb-2 flex-row items-center justify-between rounded-xl p-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
+          <View className="min-w-0 flex-1">
             <Text
-              className="flex-1 text-sm"
+              className="text-sm font-medium"
               style={{ color: colors.ink }}
               numberOfLines={1}
             >
-              {w.name}
+              {clientTitle}
             </Text>
-            <Text className="ml-2 text-xs" style={{ color: colors.inkMuted }}>
-              {formatMoney(w.default_unit_price)}
-            </Text>
-          </Pressable>
-        ))}
-        <View className="mt-2 gap-2">
-          <Text
-            className="text-xs font-semibold uppercase"
-            style={{ color: colors.inkMuted }}
+            {form.clientPhone ? (
+              <Text className="text-xs" style={{ color: colors.inkMuted }}>
+                {form.clientPhone}
+              </Text>
+            ) : null}
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={colors.inkFaint} />
+        </Pressable>
+        {!form.clientId ? (
+          <View className="mb-3 gap-3">
+            <TextField
+              label="Имя клиента"
+              value={form.clientName}
+              onChangeText={(v) => patch({ clientName: v })}
+              placeholder="Иван Иванов"
+            />
+            <TextField
+              label="Телефон"
+              value={form.clientPhone}
+              onChangeText={(v) => patch({ clientPhone: v })}
+              placeholder="+7 …"
+              keyboardType="phone-pad"
+            />
+          </View>
+        ) : null}
+
+        {/* Автомобиль */}
+        <SectionTitle>Автомобиль</SectionTitle>
+        {form.clientId ? (
+          <Pressable
+            onPress={() => setVehicleSheet(true)}
+            className="mb-3 flex-row items-center justify-between rounded-xl p-3"
+            style={{ backgroundColor: colors.surfaceSubtle }}
           >
-            Своя работа
-          </Text>
+            <Text
+              className="flex-1 text-sm font-medium"
+              style={{ color: colors.ink }}
+              numberOfLines={1}
+            >
+              {vehicleTitle}
+            </Text>
+            <Ionicons
+              name="chevron-forward"
+              size={16}
+              color={colors.inkFaint}
+            />
+          </Pressable>
+        ) : (
+          <View className="mb-3 gap-3">
+            <TextField
+              label="Марка"
+              value={form.vehicleMake}
+              onChangeText={(v) => patch({ vehicleMake: v })}
+              placeholder="Toyota"
+            />
+            <TextField
+              label="Модель"
+              value={form.vehicleModel}
+              onChangeText={(v) => patch({ vehicleModel: v })}
+              placeholder="Camry"
+            />
+          </View>
+        )}
+
+        {/* Даты и зона */}
+        <SectionTitle>Даты и зона</SectionTitle>
+        <View className="mb-3 gap-3">
+          <View className="flex-row gap-2">
+            <View className="flex-1">
+              <DateField
+                label="Дата начала"
+                value={form.scheduledDate}
+                onChangeText={(v) => patch({ scheduledDate: v })}
+              />
+            </View>
+            <View className="w-28">
+              <FieldLabel>Время</FieldLabel>
+              <TextInput
+                value={form.scheduledTime}
+                onChangeText={(v) => patch({ scheduledTime: v })}
+                placeholder="09:00"
+                placeholderTextColor={colors.inkFaint}
+                keyboardType="numbers-and-punctuation"
+                className="rounded-xl px-3 py-3 text-base"
+                style={{
+                  backgroundColor: colors.surfaceSubtle,
+                  color: colors.ink,
+                }}
+              />
+            </View>
+          </View>
+          <View className="flex-row gap-2">
+            <View className="flex-1">
+              <DateField
+                label="Дата конца (необяз.)"
+                value={form.endDate}
+                onChangeText={(v) => patch({ endDate: v })}
+              />
+            </View>
+            <View className="w-28">
+              <FieldLabel>Время</FieldLabel>
+              <TextInput
+                value={form.endTime}
+                onChangeText={(v) => patch({ endTime: v })}
+                placeholder="18:00"
+                placeholderTextColor={colors.inkFaint}
+                keyboardType="numbers-and-punctuation"
+                className="rounded-xl px-3 py-3 text-base"
+                style={{
+                  backgroundColor: colors.surfaceSubtle,
+                  color: colors.ink,
+                }}
+              />
+            </View>
+          </View>
+          <View className="flex-row gap-2">
+            <View className="flex-1">
+              <DateField
+                label="Дата записи на осмотр (необяз.)"
+                value={form.inspectionDate}
+                onChangeText={(v) => patch({ inspectionDate: v })}
+              />
+            </View>
+            <View className="w-28">
+              <FieldLabel>Время</FieldLabel>
+              <TextInput
+                value={form.inspectionTime}
+                onChangeText={(v) => patch({ inspectionTime: v })}
+                placeholder="14:00"
+                placeholderTextColor={colors.inkFaint}
+                keyboardType="numbers-and-punctuation"
+                className="rounded-xl px-3 py-3 text-base"
+                style={{
+                  backgroundColor: colors.surfaceSubtle,
+                  color: colors.ink,
+                }}
+              />
+            </View>
+          </View>
           <TextField
-            label="Название"
-            value={manualWork.title}
-            onChangeText={(v) => setManualWork((p) => ({ ...p, title: v }))}
-            placeholder="Замена детали"
-          />
-          <TextField
-            label="Цена"
-            value={manualWork.price}
-            onChangeText={(v) => setManualWork((p) => ({ ...p, price: v }))}
+            label="Пробег, км"
+            value={form.mileage}
+            onChangeText={(v) => patch({ mileage: v })}
             keyboardType="numeric"
           />
+          <FieldLabel>Рабочая зона</FieldLabel>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
+          >
+            <Chip
+              label="Не назначено"
+              active={form.zoneId === null}
+              onPress={() => patch({ zoneId: null })}
+            />
+            {zones.map((z) => (
+              <Chip
+                key={z.id}
+                label={z.name}
+                active={form.zoneId === z.id}
+                onPress={() => patch({ zoneId: z.id })}
+              />
+            ))}
+          </ScrollView>
+          <TextField
+            label={`Скидка, % (НДС ${vatRate}%)`}
+            value={form.discount}
+            onChangeText={(v) => patch({ discount: v })}
+            keyboardType="numeric"
+          />
+        </View>
+
+        {/* Работы */}
+        <SectionTitle>Работы · {formatMoney(totals.works)}</SectionTitle>
+        <NestableDraggableFlatList
+          data={form.works}
+          keyExtractor={(w) => String(w.key)}
+          onDragEnd={({ data }) => patch({ works: data })}
+          renderItem={({ item: w, drag, isActive, getIndex }) => {
+            const index = getIndex() ?? 0;
+            return (
+              <LineRow
+                title={w.title}
+                subtitle={`${w.qty} × ${formatMoney(num(w.price))}${
+                  w.executors.length || w.contractors.length
+                    ? ` · ${w.executors.length} исп., ${w.contractors.length} подп.`
+                    : ""
+                }`}
+                right={formatMoney(num(w.qty) * num(w.price))}
+                onPress={isActive ? undefined : () => setEditWorkKey(w.key)}
+                onDrag={drag}
+                dragging={isActive}
+                onMoveUp={index > 0 ? () => moveLine("works", index, -1) : null}
+                onMoveDown={
+                  index < form.works.length - 1
+                    ? () => moveLine("works", index, 1)
+                    : null
+                }
+                onDelete={() => removeWork(w.key)}
+              />
+            );
+          }}
+        />
+        <AddButton label="Добавить работу" onPress={() => setWorkSheet(true)} />
+
+        {/* Запчасти клиента */}
+        <SectionTitle>Запчасти клиента</SectionTitle>
+        <NestableDraggableFlatList
+          data={form.clientParts}
+          keyExtractor={(p) => String(p.key)}
+          onDragEnd={({ data }) => patch({ clientParts: data })}
+          renderItem={({ item: p, drag, isActive, getIndex }) => {
+            const index = getIndex() ?? 0;
+            return (
+              <LineRow
+                title={p.title}
+                subtitle={`${p.qty} ${p.unit === "pcs" ? "шт" : p.unit}`}
+                onDrag={drag}
+                dragging={isActive}
+                onMoveUp={
+                  index > 0 ? () => moveLine("clientParts", index, -1) : null
+                }
+                onMoveDown={
+                  index < form.clientParts.length - 1
+                    ? () => moveLine("clientParts", index, 1)
+                    : null
+                }
+                onDelete={() => removeLine("clientParts", p.key)}
+              />
+            );
+          }}
+        />
+        <AddButton
+          label="Добавить запчасть клиента"
+          onPress={() => {
+            setPartForm({
+              title: "",
+              qty: "1",
+              unit: "pcs",
+              price: "",
+              markup: "",
+            });
+            setPartSheet("client");
+          }}
+        />
+
+        {/* Запчасти исполнителя */}
+        <View className="flex-row items-center justify-between">
+          <SectionTitle>
+            Запчасти исполнителя · {formatMoney(totals.parts)}
+          </SectionTitle>
           <Pressable
-            disabled={!manualWork.title.trim()}
-            onPress={addManualWork}
+            onPress={() => {
+              setMarkupDraft(String(effectiveMarkup));
+              setMarkupSheet(true);
+            }}
+            hitSlop={8}
+            className="mb-2 mt-1"
+          >
+            <Text
+              className="text-xs font-semibold"
+              style={{ color: colors.brand }}
+            >
+              Наценка {effectiveMarkup}%
+            </Text>
+          </Pressable>
+        </View>
+        <NestableDraggableFlatList
+          data={form.shopParts}
+          keyExtractor={(p) => String(p.key)}
+          onDragEnd={({ data }) => patch({ shopParts: data })}
+          renderItem={({ item: p, drag, isActive, getIndex }) => {
+            const index = getIndex() ?? 0;
+            return (
+              <LineRow
+                title={p.title}
+                subtitle={`${p.qty} ${p.unit === "pcs" ? "шт" : p.unit} × ${formatMoney(num(p.price))}`}
+                right={formatMoney(
+                  num(p.qty) *
+                    num(p.price) *
+                    (1 + (num(p.markup) > 0 ? num(p.markup) : 5) / 100),
+                )}
+                onDrag={drag}
+                dragging={isActive}
+                onMoveUp={
+                  index > 0 ? () => moveLine("shopParts", index, -1) : null
+                }
+                onMoveDown={
+                  index < form.shopParts.length - 1
+                    ? () => moveLine("shopParts", index, 1)
+                    : null
+                }
+                onDelete={() => removeLine("shopParts", p.key)}
+              />
+            );
+          }}
+        />
+        <AddButton
+          label="Добавить запчасть исполнителя"
+          onPress={() => {
+            setPartForm({
+              title: "",
+              qty: "1",
+              unit: "pcs",
+              price: "",
+              markup: String(effectiveMarkup),
+            });
+            setPartSheet("shop");
+          }}
+        />
+
+        {/* Доставки */}
+        <SectionTitle>Доставки · {formatMoney(totals.deliveries)}</SectionTitle>
+        {form.deliveries.map((d) => (
+          <LineRow
+            key={d.key}
+            title={d.title}
+            right={formatMoney(num(d.price))}
+            onDelete={() => removeLine("deliveries", d.key)}
+          />
+        ))}
+        <AddButton
+          label="Добавить доставку"
+          onPress={() => {
+            setPartForm({
+              title: "",
+              qty: "1",
+              unit: "pcs",
+              price: "",
+              markup: "",
+            });
+            setPartSheet("delivery");
+          }}
+        />
+
+        {/* Комментарии */}
+        <SectionTitle>Комментарии</SectionTitle>
+        <TextField
+          label="Комментарий клиента"
+          value={form.clientComment}
+          onChangeText={(v) => patch({ clientComment: v })}
+          multiline
+        />
+        <TextField
+          label="Внутренний комментарий"
+          value={form.staffComment}
+          onChangeText={(v) => patch({ staffComment: v })}
+          multiline
+        />
+
+        {/* Итог и кнопка */}
+        <View
+          className="mt-2 flex-row items-center justify-between rounded-xl p-4"
+          style={{ backgroundColor: colors.surfaceSubtle }}
+        >
+          <Text className="text-sm" style={{ color: colors.inkMuted }}>
+            Примерная сумма
+          </Text>
+          <Text className="text-lg font-bold" style={{ color: colors.ink }}>
+            {formatMoney(totals.sum)}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => void submit()}
+          disabled={saving}
+          className="mt-3 items-center rounded-xl py-4"
+          style={{ backgroundColor: colors.brand, opacity: saving ? 0.6 : 1 }}
+        >
+          <Text className="text-base font-semibold text-white">
+            {saving
+              ? "Сохранение…"
+              : isEdit
+                ? "Сохранить изменения"
+                : "Создать заказ-наряд"}
+          </Text>
+        </Pressable>
+        <View className="h-8" />
+
+        {/* Шторка: клиент */}
+        <PickerSheet
+          visible={clientSheet}
+          title="Выбор клиента"
+          onClose={() => setClientSheet(false)}
+        >
+          <TextInput
+            value={clientQuery}
+            onChangeText={setClientQuery}
+            placeholder="Поиск по имени или телефону"
+            placeholderTextColor={colors.inkFaint}
+            className="mb-3 rounded-xl px-4 py-3 text-base"
+            style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
+          />
+          {clients.map((c) => (
+            <Pressable
+              key={c.id}
+              onPress={() => selectClient(c)}
+              className="mb-2 rounded-xl p-3"
+              style={{ backgroundColor: colors.surfaceSubtle }}
+            >
+              <Text
+                className="text-sm font-medium"
+                style={{ color: colors.ink }}
+              >
+                {c.name}
+              </Text>
+              <Text className="text-xs" style={{ color: colors.inkMuted }}>
+                {c.phone || "—"}
+              </Text>
+            </Pressable>
+          ))}
+          <View className="mt-2 gap-2">
+            <TextField
+              label="Или новый клиент"
+              value={newClientName}
+              onChangeText={setNewClientName}
+              placeholder="Имя"
+            />
+            <TextField
+              value={newClientPhone}
+              onChangeText={setNewClientPhone}
+              placeholder="Телефон"
+              keyboardType="phone-pad"
+            />
+            <Pressable
+              disabled={creatingClient || newClientName.trim().length < 2}
+              onPress={() => {
+                setCreatingClient(true);
+                void createClient({
+                  name: newClientName.trim(),
+                  phone: newClientPhone.trim() || undefined,
+                })
+                  .then((c) => {
+                    selectClient(c);
+                    setNewClientName("");
+                    setNewClientPhone("");
+                  })
+                  .catch((e) => show(describeError(e), "error"))
+                  .finally(() => setCreatingClient(false));
+              }}
+              className="items-center rounded-xl py-3"
+              style={{
+                backgroundColor:
+                  newClientName.trim().length >= 2 ? colors.brand : colors.line,
+              }}
+            >
+              <Text className="text-sm font-semibold text-white">
+                {creatingClient ? "Создание…" : "Создать клиента"}
+              </Text>
+            </Pressable>
+          </View>
+        </PickerSheet>
+
+        {/* Шторка: автомобиль */}
+        <PickerSheet
+          visible={vehicleSheet}
+          title="Выбор автомобиля"
+          onClose={() => setVehicleSheet(false)}
+        >
+          {vehicles.map((v) => (
+            <Pressable
+              key={v.id}
+              onPress={() => selectVehicle(v)}
+              className="mb-2 rounded-xl p-3"
+              style={{ backgroundColor: colors.surfaceSubtle }}
+            >
+              <Text
+                className="text-sm font-medium"
+                style={{ color: colors.ink }}
+              >
+                {[v.make, v.model].filter(Boolean).join(" ")}
+                {v.plate ? ` · ${v.plate}` : ""}
+              </Text>
+              {v.year ? (
+                <Text className="text-xs" style={{ color: colors.inkMuted }}>
+                  {v.year}
+                  {v.vin ? ` · VIN ${v.vin}` : ""}
+                </Text>
+              ) : null}
+            </Pressable>
+          ))}
+          <View className="mt-2 gap-2">
+            <Text
+              className="text-xs font-semibold uppercase"
+              style={{ color: colors.inkMuted }}
+            >
+              Новый автомобиль
+            </Text>
+            <TextField
+              label="Марка"
+              value={newVehicle.make}
+              onChangeText={(v) => setNewVehicle((p) => ({ ...p, make: v }))}
+              placeholder="Toyota"
+            />
+            <TextField
+              label="Модель"
+              value={newVehicle.model}
+              onChangeText={(v) => setNewVehicle((p) => ({ ...p, model: v }))}
+              placeholder="Camry"
+            />
+            <View className="flex-row gap-2">
+              <View className="flex-1">
+                <TextField
+                  label="Год"
+                  value={newVehicle.year}
+                  onChangeText={(v) =>
+                    setNewVehicle((p) => ({ ...p, year: v }))
+                  }
+                  keyboardType="numeric"
+                />
+              </View>
+              <View className="flex-1">
+                <TextField
+                  label="Госномер"
+                  value={newVehicle.plate}
+                  onChangeText={(v) =>
+                    setNewVehicle((p) => ({ ...p, plate: v }))
+                  }
+                  placeholder="А123БВ77"
+                />
+              </View>
+            </View>
+            <Pressable
+              disabled={
+                creatingVehicle || !newVehicle.make.trim() || !form.clientId
+              }
+              onPress={() => {
+                if (!form.clientId) return;
+                setCreatingVehicle(true);
+                void createVehicle({
+                  client_id: form.clientId,
+                  make: newVehicle.make.trim(),
+                  model: newVehicle.model.trim() || undefined,
+                  year: newVehicle.year.trim() ? num(newVehicle.year) : null,
+                  plate: newVehicle.plate.trim() || undefined,
+                })
+                  .then((v) => {
+                    selectVehicle(v);
+                    setNewVehicle({ make: "", model: "", year: "", plate: "" });
+                  })
+                  .catch((e) => show(describeError(e), "error"))
+                  .finally(() => setCreatingVehicle(false));
+              }}
+              className="items-center rounded-xl py-3"
+              style={{
+                backgroundColor: newVehicle.make.trim()
+                  ? colors.brand
+                  : colors.line,
+              }}
+            >
+              <Text className="text-sm font-semibold text-white">
+                {creatingVehicle ? "Создание…" : "Добавить автомобиль"}
+              </Text>
+            </Pressable>
+          </View>
+        </PickerSheet>
+
+        {/* Шторка: работа */}
+        <PickerSheet
+          visible={workSheet}
+          title="Добавить работу"
+          onClose={() => setWorkSheet(false)}
+        >
+          <TextInput
+            value={workQuery}
+            onChangeText={setWorkQuery}
+            placeholder="Поиск по каталогу работ"
+            placeholderTextColor={colors.inkFaint}
+            className="mb-3 rounded-xl px-4 py-3 text-base"
+            style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
+          />
+          {catalogWorks.map((w) => (
+            <Pressable
+              key={w.id}
+              onPress={() => addCatalogWork(w)}
+              className="mb-2 flex-row items-center justify-between rounded-xl p-3"
+              style={{ backgroundColor: colors.surfaceSubtle }}
+            >
+              <Text
+                className="flex-1 text-sm"
+                style={{ color: colors.ink }}
+                numberOfLines={1}
+              >
+                {w.name}
+              </Text>
+              <Text className="ml-2 text-xs" style={{ color: colors.inkMuted }}>
+                {formatMoney(w.default_unit_price)}
+              </Text>
+            </Pressable>
+          ))}
+          <View className="mt-2 gap-2">
+            <Text
+              className="text-xs font-semibold uppercase"
+              style={{ color: colors.inkMuted }}
+            >
+              Своя работа
+            </Text>
+            <TextField
+              label="Название"
+              value={manualWork.title}
+              onChangeText={(v) => setManualWork((p) => ({ ...p, title: v }))}
+              placeholder="Замена детали"
+            />
+            <TextField
+              label="Цена"
+              value={manualWork.price}
+              onChangeText={(v) => setManualWork((p) => ({ ...p, price: v }))}
+              keyboardType="numeric"
+            />
+            <Pressable
+              disabled={!manualWork.title.trim()}
+              onPress={addManualWork}
+              className="items-center rounded-xl py-3"
+              style={{
+                backgroundColor: manualWork.title.trim()
+                  ? colors.brand
+                  : colors.line,
+              }}
+            >
+              <Text className="text-sm font-semibold text-white">Добавить</Text>
+            </Pressable>
+          </View>
+        </PickerSheet>
+
+        {/* Шторка: редактирование работы (исполнители/подрядчики) */}
+        <PickerSheet
+          visible={editWork != null}
+          title={editWork?.title ?? "Работа"}
+          onClose={() => setEditWorkKey(null)}
+        >
+          {editWork ? (
+            <View>
+              <View className="mb-3 flex-row gap-2">
+                <View className="flex-1">
+                  <TextField
+                    label="Кол-во"
+                    value={editWork.qty}
+                    onChangeText={(v) => updateWork(editWork.key, { qty: v })}
+                    keyboardType="numeric"
+                  />
+                </View>
+                <View className="flex-1">
+                  <TextField
+                    label="Цена"
+                    value={editWork.price}
+                    onChangeText={(v) => updateWork(editWork.key, { price: v })}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
+              <Text
+                className="mb-1 text-xs font-semibold uppercase"
+                style={{ color: colors.inkMuted }}
+              >
+                Исполнители (процент от суммы работы)
+              </Text>
+              {employees.map((emp) => {
+                const ex = editWork.executors.find(
+                  (e) => e.employee_id === emp.id,
+                );
+                return (
+                  <View
+                    key={emp.id}
+                    className="mb-2 flex-row items-center gap-2 rounded-lg p-2.5"
+                    style={{ backgroundColor: colors.surfaceSubtle }}
+                  >
+                    <Pressable
+                      onPress={() =>
+                        updateWork(editWork.key, {
+                          executors: ex
+                            ? editWork.executors.filter(
+                                (e) => e.employee_id !== emp.id,
+                              )
+                            : [
+                                ...editWork.executors,
+                                {
+                                  employee_id: emp.id,
+                                  percent: String(emp.work_percent ?? ""),
+                                },
+                              ],
+                        })
+                      }
+                      className="h-5 w-5 items-center justify-center rounded"
+                      style={{
+                        backgroundColor: ex ? colors.brand : colors.surface,
+                        borderWidth: 1,
+                        borderColor: colors.line,
+                      }}
+                    >
+                      {ex ? (
+                        <Ionicons name="checkmark" size={14} color="#fff" />
+                      ) : null}
+                    </Pressable>
+                    <Text
+                      className="flex-1 text-sm"
+                      style={{ color: colors.ink }}
+                      numberOfLines={1}
+                    >
+                      {emp.name}
+                    </Text>
+                    {ex ? (
+                      <TextInput
+                        value={ex.percent}
+                        onChangeText={(v) =>
+                          updateWork(editWork.key, {
+                            executors: editWork.executors.map((e) =>
+                              e.employee_id === emp.id
+                                ? { ...e, percent: v }
+                                : e,
+                            ),
+                          })
+                        }
+                        keyboardType="numeric"
+                        className="w-16 rounded-lg px-2 py-1.5 text-right text-sm"
+                        style={{
+                          backgroundColor: colors.surface,
+                          color: colors.ink,
+                        }}
+                      />
+                    ) : null}
+                    {ex ? (
+                      <Text
+                        className="text-xs"
+                        style={{ color: colors.inkMuted }}
+                      >
+                        %
+                      </Text>
+                    ) : null}
+                  </View>
+                );
+              })}
+
+              <Text
+                className="mb-1 mt-3 text-xs font-semibold uppercase"
+                style={{ color: colors.inkMuted }}
+              >
+                Подрядчики (фикс. сумма)
+              </Text>
+              {contractors.map((c) => {
+                const ct = editWork.contractors.find(
+                  (x) => x.contractor_id === c.id,
+                );
+                return (
+                  <View
+                    key={c.id}
+                    className="mb-2 flex-row items-center gap-2 rounded-lg p-2.5"
+                    style={{ backgroundColor: colors.surfaceSubtle }}
+                  >
+                    <Pressable
+                      onPress={() =>
+                        updateWork(editWork.key, {
+                          contractors: ct
+                            ? editWork.contractors.filter(
+                                (x) => x.contractor_id !== c.id,
+                              )
+                            : [
+                                ...editWork.contractors,
+                                { contractor_id: c.id, amount: "" },
+                              ],
+                        })
+                      }
+                      className="h-5 w-5 items-center justify-center rounded"
+                      style={{
+                        backgroundColor: ct ? colors.brand : colors.surface,
+                        borderWidth: 1,
+                        borderColor: colors.line,
+                      }}
+                    >
+                      {ct ? (
+                        <Ionicons name="checkmark" size={14} color="#fff" />
+                      ) : null}
+                    </Pressable>
+                    <Text
+                      className="flex-1 text-sm"
+                      style={{ color: colors.ink }}
+                      numberOfLines={1}
+                    >
+                      {c.name}
+                    </Text>
+                    {ct ? (
+                      <TextInput
+                        value={ct.amount}
+                        onChangeText={(v) =>
+                          updateWork(editWork.key, {
+                            contractors: editWork.contractors.map((x) =>
+                              x.contractor_id === c.id
+                                ? { ...x, amount: v }
+                                : x,
+                            ),
+                          })
+                        }
+                        keyboardType="numeric"
+                        placeholder="0"
+                        placeholderTextColor={colors.inkFaint}
+                        className="w-20 rounded-lg px-2 py-1.5 text-right text-sm"
+                        style={{
+                          backgroundColor: colors.surface,
+                          color: colors.ink,
+                        }}
+                      />
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+        </PickerSheet>
+
+        {/* Шторка: добавление позиции */}
+        <PickerSheet
+          visible={partSheet != null}
+          title={
+            partSheet === "client"
+              ? "Запчасть клиента"
+              : partSheet === "shop"
+                ? "Запчасть исполнителя"
+                : "Доставка"
+          }
+          onClose={() => setPartSheet(null)}
+        >
+          <TextField
+            label="Название"
+            value={partForm.title}
+            onChangeText={(v) => setPartForm((p) => ({ ...p, title: v }))}
+            placeholder="Фильтр масляный"
+          />
+          {partSheet !== "delivery" ? (
+            <View className="mb-3 flex-row gap-2">
+              <View className="flex-1">
+                <TextField
+                  label="Кол-во"
+                  value={partForm.qty}
+                  onChangeText={(v) => setPartForm((p) => ({ ...p, qty: v }))}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View className="flex-1">
+                <FieldLabel>Ед.</FieldLabel>
+                <View className="flex-row gap-1">
+                  {(["pcs", "l", "kg"] as const).map((u) => (
+                    <View key={u} className="flex-1">
+                      <Chip
+                        label={u === "pcs" ? "шт" : u}
+                        active={partForm.unit === u}
+                        onPress={() => setPartForm((p) => ({ ...p, unit: u }))}
+                      />
+                    </View>
+                  ))}
+                </View>
+              </View>
+            </View>
+          ) : null}
+          {partSheet !== "client" ? (
+            <>
+              <TextField
+                label={partSheet === "shop" ? "Цена закупки" : "Стоимость"}
+                value={partForm.price}
+                onChangeText={(v) => setPartForm((p) => ({ ...p, price: v }))}
+                keyboardType="numeric"
+              />
+              {partSheet === "shop" ? (
+                <TextField
+                  label="Наценка, % (пусто = 5%)"
+                  value={partForm.markup}
+                  onChangeText={(v) =>
+                    setPartForm((p) => ({ ...p, markup: v }))
+                  }
+                  keyboardType="numeric"
+                />
+              ) : null}
+            </>
+          ) : null}
+          <Pressable
+            disabled={!partForm.title.trim()}
+            onPress={() =>
+              addNamedLine(
+                partSheet === "client"
+                  ? "clientParts"
+                  : partSheet === "shop"
+                    ? "shopParts"
+                    : "deliveries",
+              )
+            }
             className="items-center rounded-xl py-3"
             style={{
-              backgroundColor: manualWork.title.trim()
+              backgroundColor: partForm.title.trim()
                 ? colors.brand
                 : colors.line,
             }}
           >
             <Text className="text-sm font-semibold text-white">Добавить</Text>
           </Pressable>
-        </View>
-      </PickerSheet>
+        </PickerSheet>
 
-      {/* Шторка: редактирование работы (исполнители/подрядчики) */}
-      <PickerSheet
-        visible={editWork != null}
-        title={editWork?.title ?? "Работа"}
-        onClose={() => setEditWorkKey(null)}
-      >
-        {editWork ? (
-          <View>
-            <View className="mb-3 flex-row gap-2">
-              <View className="flex-1">
-                <TextField
-                  label="Кол-во"
-                  value={editWork.qty}
-                  onChangeText={(v) => updateWork(editWork.key, { qty: v })}
-                  keyboardType="numeric"
-                />
-              </View>
-              <View className="flex-1">
-                <TextField
-                  label="Цена"
-                  value={editWork.price}
-                  onChangeText={(v) => updateWork(editWork.key, { price: v })}
-                  keyboardType="numeric"
-                />
-              </View>
-            </View>
-
-            <Text
-              className="mb-1 text-xs font-semibold uppercase"
-              style={{ color: colors.inkMuted }}
-            >
-              Исполнители (процент от суммы работы)
-            </Text>
-            {employees.map((emp) => {
-              const ex = editWork.executors.find(
-                (e) => e.employee_id === emp.id,
-              );
-              return (
-                <View
-                  key={emp.id}
-                  className="mb-2 flex-row items-center gap-2 rounded-lg p-2.5"
-                  style={{ backgroundColor: colors.surfaceSubtle }}
-                >
-                  <Pressable
-                    onPress={() =>
-                      updateWork(editWork.key, {
-                        executors: ex
-                          ? editWork.executors.filter(
-                              (e) => e.employee_id !== emp.id,
-                            )
-                          : [
-                              ...editWork.executors,
-                              {
-                                employee_id: emp.id,
-                                percent: String(emp.work_percent ?? ""),
-                              },
-                            ],
-                      })
-                    }
-                    className="h-5 w-5 items-center justify-center rounded"
-                    style={{
-                      backgroundColor: ex ? colors.brand : colors.surface,
-                      borderWidth: 1,
-                      borderColor: colors.line,
-                    }}
-                  >
-                    {ex ? (
-                      <Ionicons name="checkmark" size={14} color="#fff" />
-                    ) : null}
-                  </Pressable>
-                  <Text
-                    className="flex-1 text-sm"
-                    style={{ color: colors.ink }}
-                    numberOfLines={1}
-                  >
-                    {emp.name}
-                  </Text>
-                  {ex ? (
-                    <TextInput
-                      value={ex.percent}
-                      onChangeText={(v) =>
-                        updateWork(editWork.key, {
-                          executors: editWork.executors.map((e) =>
-                            e.employee_id === emp.id ? { ...e, percent: v } : e,
-                          ),
-                        })
-                      }
-                      keyboardType="numeric"
-                      className="w-16 rounded-lg px-2 py-1.5 text-right text-sm"
-                      style={{
-                        backgroundColor: colors.surface,
-                        color: colors.ink,
-                      }}
-                    />
-                  ) : null}
-                  {ex ? (
-                    <Text
-                      className="text-xs"
-                      style={{ color: colors.inkMuted }}
-                    >
-                      %
-                    </Text>
-                  ) : null}
-                </View>
-              );
-            })}
-
-            <Text
-              className="mb-1 mt-3 text-xs font-semibold uppercase"
-              style={{ color: colors.inkMuted }}
-            >
-              Подрядчики (фикс. сумма)
-            </Text>
-            {contractors.map((c) => {
-              const ct = editWork.contractors.find(
-                (x) => x.contractor_id === c.id,
-              );
-              return (
-                <View
-                  key={c.id}
-                  className="mb-2 flex-row items-center gap-2 rounded-lg p-2.5"
-                  style={{ backgroundColor: colors.surfaceSubtle }}
-                >
-                  <Pressable
-                    onPress={() =>
-                      updateWork(editWork.key, {
-                        contractors: ct
-                          ? editWork.contractors.filter(
-                              (x) => x.contractor_id !== c.id,
-                            )
-                          : [
-                              ...editWork.contractors,
-                              { contractor_id: c.id, amount: "" },
-                            ],
-                      })
-                    }
-                    className="h-5 w-5 items-center justify-center rounded"
-                    style={{
-                      backgroundColor: ct ? colors.brand : colors.surface,
-                      borderWidth: 1,
-                      borderColor: colors.line,
-                    }}
-                  >
-                    {ct ? (
-                      <Ionicons name="checkmark" size={14} color="#fff" />
-                    ) : null}
-                  </Pressable>
-                  <Text
-                    className="flex-1 text-sm"
-                    style={{ color: colors.ink }}
-                    numberOfLines={1}
-                  >
-                    {c.name}
-                  </Text>
-                  {ct ? (
-                    <TextInput
-                      value={ct.amount}
-                      onChangeText={(v) =>
-                        updateWork(editWork.key, {
-                          contractors: editWork.contractors.map((x) =>
-                            x.contractor_id === c.id ? { ...x, amount: v } : x,
-                          ),
-                        })
-                      }
-                      keyboardType="numeric"
-                      placeholder="0"
-                      placeholderTextColor={colors.inkFaint}
-                      className="w-20 rounded-lg px-2 py-1.5 text-right text-sm"
-                      style={{
-                        backgroundColor: colors.surface,
-                        color: colors.ink,
-                      }}
-                    />
-                  ) : null}
-                </View>
-              );
-            })}
-          </View>
-        ) : null}
-      </PickerSheet>
-
-      {/* Шторка: добавление позиции */}
-      <PickerSheet
-        visible={partSheet != null}
-        title={
-          partSheet === "client"
-            ? "Запчасть клиента"
-            : partSheet === "shop"
-              ? "Запчасть исполнителя"
-              : "Доставка"
-        }
-        onClose={() => setPartSheet(null)}
-      >
-        <TextField
-          label="Название"
-          value={partForm.title}
-          onChangeText={(v) => setPartForm((p) => ({ ...p, title: v }))}
-          placeholder="Фильтр масляный"
-        />
-        {partSheet !== "delivery" ? (
-          <View className="mb-3 flex-row gap-2">
-            <View className="flex-1">
-              <TextField
-                label="Кол-во"
-                value={partForm.qty}
-                onChangeText={(v) => setPartForm((p) => ({ ...p, qty: v }))}
-                keyboardType="numeric"
-              />
-            </View>
-            <View className="flex-1">
-              <FieldLabel>Ед.</FieldLabel>
-              <View className="flex-row gap-1">
-                {(["pcs", "l", "kg"] as const).map((u) => (
-                  <View key={u} className="flex-1">
-                    <Chip
-                      label={u === "pcs" ? "шт" : u}
-                      active={partForm.unit === u}
-                      onPress={() => setPartForm((p) => ({ ...p, unit: u }))}
-                    />
-                  </View>
-                ))}
-              </View>
-            </View>
-          </View>
-        ) : null}
-        {partSheet !== "client" ? (
-          <>
-            <TextField
-              label={partSheet === "shop" ? "Цена закупки" : "Стоимость"}
-              value={partForm.price}
-              onChangeText={(v) => setPartForm((p) => ({ ...p, price: v }))}
-              keyboardType="numeric"
-            />
-            {partSheet === "shop" ? (
-              <TextField
-                label="Наценка, % (пусто = 5%)"
-                value={partForm.markup}
-                onChangeText={(v) => setPartForm((p) => ({ ...p, markup: v }))}
-                keyboardType="numeric"
-              />
-            ) : null}
-          </>
-        ) : null}
-        <Pressable
-          disabled={!partForm.title.trim()}
-          onPress={() =>
-            addNamedLine(
-              partSheet === "client"
-                ? "clientParts"
-                : partSheet === "shop"
-                  ? "shopParts"
-                  : "deliveries",
-            )
-          }
-          className="items-center rounded-xl py-3"
-          style={{
-            backgroundColor: partForm.title.trim() ? colors.brand : colors.line,
-          }}
+        <PickerSheet
+          visible={markupSheet}
+          title="Наценка заказ-наряда"
+          onClose={() => setMarkupSheet(false)}
         >
-          <Text className="text-sm font-semibold text-white">Добавить</Text>
-        </Pressable>
-      </PickerSheet>
+          <Text className="mb-2 text-xs" style={{ color: colors.inkMuted }}>
+            {form.orderMarkup != null
+              ? `Своя наценка · общая ${siteMarkup}%`
+              : `Общая наценка ${siteMarkup}%`}
+          </Text>
+          <TextField
+            label="Наценка, %"
+            value={markupDraft}
+            onChangeText={setMarkupDraft}
+            keyboardType="numeric"
+          />
+          <Pressable
+            onPress={() => applyOrderMarkup(Math.max(0, num(markupDraft)))}
+            className="items-center rounded-xl py-3"
+            style={{ backgroundColor: colors.brand }}
+          >
+            <Text className="text-sm font-semibold text-white">
+              Применить к позициям
+            </Text>
+          </Pressable>
+          {form.orderMarkup != null ? (
+            <Pressable
+              onPress={resetOrderMarkup}
+              className="mt-2 items-center rounded-xl py-3"
+              style={{ backgroundColor: colors.surfaceSubtle }}
+            >
+              <Text
+                className="text-sm font-semibold"
+                style={{ color: colors.ink }}
+              >
+                Общая ({siteMarkup}%)
+              </Text>
+            </Pressable>
+          ) : null}
+        </PickerSheet>
 
-      <ConfirmDialog
-        visible={conflicts != null}
-        title="Конфликт в планировщике"
-        message={
-          conflicts && conflicts.length > 0
-            ? `В это время в выбранной зоне уже есть записи:\n${conflicts
-                .slice(0, 5)
-                .map(
-                  (c) =>
-                    `• ${c.client_name}${c.order_number ? ` (№${c.order_number})` : ""} — ${formatTime(c.scheduled_at)}`,
-                )
-                .join("\n")}\n\nСохранить всё равно?`
-            : ""
-        }
-        confirmLabel="Сохранить"
-        onConfirm={() => {
-          setConflicts(null);
-          void submit(true);
-        }}
-        onCancel={() => setConflicts(null)}
-      />
+        <ConfirmDialog
+          visible={conflicts != null}
+          title="Конфликт в планировщике"
+          message={
+            conflicts && conflicts.length > 0
+              ? `В это время в выбранной зоне уже есть записи:\n${conflicts
+                  .slice(0, 5)
+                  .map(
+                    (c) =>
+                      `• ${c.client_name}${c.order_number ? ` (№${c.order_number})` : ""} — ${formatTime(c.scheduled_at)}`,
+                  )
+                  .join("\n")}\n\nСохранить всё равно?`
+              : ""
+          }
+          confirmLabel="Сохранить"
+          onConfirm={() => {
+            setConflicts(null);
+            void submit(true);
+          }}
+          onCancel={() => setConflicts(null)}
+        />
+      </NestableScrollContainer>
     </Screen>
   );
 }

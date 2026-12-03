@@ -1,4 +1,5 @@
 import type { GarageVehicle } from "../api/clientAccount";
+import type { LaximoCategory, VinVehicle } from "../api/laximo";
 import type { ShopPart } from "../api/partsShop";
 import type { SectionRouteParams } from "../screens/SectionScreen";
 
@@ -28,10 +29,25 @@ export type RootStackParamList = {
   ClientProfile: undefined;
   ClientVehicle: { vehicle: GarageVehicle; orgName?: string | null };
   ClientVehicleForm:
-    | { vehicle?: GarageVehicle; organizationId?: string }
+    | {
+        vehicle?: GarageVehicle;
+        organizationId?: string;
+        prefillVin?: string;
+        prefillPlate?: string;
+      }
     | undefined;
-  ClientPartDetail: { part: ShopPart };
-  ClientCheckout: undefined;
+  ClientPartDetail: { part: ShopPart; basketName?: string };
+  ClientVin: { vin: string };
+  ClientVinCatalog: { vehicle: VinVehicle };
+  ClientVinCategory: { vehicle: VinVehicle; category: LaximoCategory };
+  ClientVinDetails: {
+    vehicle: VinVehicle;
+    unitId?: string;
+    quickGroupId?: string;
+    title: string;
+  };
+  ClientVinOffers: { vehicle?: VinVehicle; oem: string; name?: string };
+  ClientCheckout: { basketId?: number } | undefined;
   ClientPayment: { sessionId: string };
   ClientPurchases: undefined;
   Employees: undefined;

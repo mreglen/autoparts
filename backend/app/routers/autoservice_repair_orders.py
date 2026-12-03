@@ -168,6 +168,14 @@ _THREEPLACES = Decimal("0.001")
 PAYMENT_STATUSES = ("unpaid", "partial", "paid")
 
 
+def _log_autoservice_safe(db: Session, **kwargs) -> None:
+    """Audit-log wrapper for post-commit paths: must not fail an already applied operation."""
+    try:
+        log_autoservice(db, **kwargs)
+    except Exception:
+        logger.exception("post-commit audit log failed: %s", kwargs.get("event_type"))
+
+
 def _money(value: Decimal | int | float | str) -> Decimal:
     return Decimal(str(value)).quantize(_TWOPLACES, rounding=ROUND_HALF_UP)
 
@@ -510,6 +518,9 @@ def _to_staff_view(
         deliveries=deliveries,
         vat_rate=row.vat_rate if row.vat_rate is not None else DEFAULT_VAT_RATE,
         discount_percent=_money(getattr(row, "discount_percent", None) or 0),
+        markup_percent=(
+            _money(row.markup_percent) if row.markup_percent is not None else None
+        ),
         works_total=works_total,
         shop_parts_total=shop_total,
         deliveries_total=deliveries_total,
@@ -575,6 +586,9 @@ def _order_query(db: Session):
 
 
 def _get_org_order_or_404(db: Session, org_id: str, order_id: int) -> RepairOrder:
+    # expire_on_commit=False оставляет в сессии устаревшие коллекции
+    # (например, удалённую позицию заказ-наряда) — сбрасываем их перед выборкой.
+    db.expire_all()
     row = (
         _order_query(db)
         .filter(RepairOrder.id == order_id, RepairOrder.organization_id == org_id)
@@ -1990,6 +2004,11 @@ def create_repair_order(
         status=initial_status,
         vat_rate=get_org_vat_rate(db, org_id),
         discount_percent=_money(discount_percent),
+        markup_percent=(
+            _money(payload.markup_percent)
+            if payload.markup_percent is not None
+            else None
+        ),
     )
     record_repair_order_status_timestamp(row, initial_status)
     row.assignees = assignees
@@ -2123,6 +2142,13 @@ def update_repair_order(
     if not is_own and "discount_percent" in payload.model_fields_set:
         row.discount_percent = _money(payload.discount_percent or 0)
 
+    if not is_own and "markup_percent" in payload.model_fields_set:
+        row.markup_percent = (
+            _money(payload.markup_percent)
+            if payload.markup_percent is not None
+            else None
+        )
+
     if not is_own and payload.assignee_user_ids is not None:
         row.assignees = _resolve_assignees(db, org_id, payload.assignee_user_ids)
 
@@ -2253,7 +2279,7 @@ def detach_imported_repair_order_shop_part(
     )
     db.commit()
     row = _get_org_order_or_404(db, org_id, order_id)
-    log_autoservice(
+    _log_autoservice_safe(
         db,
         event_type="repair_order_part_updated",
         summary=f"Изменена запчасть заказ-наряда {repair_order_label(row)}: убрана импортная позиция",
@@ -2290,7 +2316,7 @@ def return_repair_order_shop_part_endpoint(
     )
     db.commit()
     row = _get_org_order_or_404(db, org_id, order_id)
-    log_autoservice(
+    _log_autoservice_safe(
         db,
         event_type="repair_order_part_updated",
         summary=f"Изменена запчасть заказ-наряда {repair_order_label(row)}: возврат позиции",

@@ -143,6 +143,7 @@ export interface OrderFormPayload {
   staff_comment?: string | null;
   work_zone_id?: number | null;
   discount_percent?: number | null;
+  markup_percent?: number | null;
   works: WorkLinePayload[];
   client_parts: ClientPartLinePayload[];
   shop_parts: ShopPartLinePayload[];

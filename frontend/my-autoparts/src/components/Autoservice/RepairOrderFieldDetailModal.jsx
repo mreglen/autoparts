@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import Modal from '../UI/Modal';
 import {
   formatShopPartUnit,
@@ -93,6 +93,23 @@ function WorkDetail({ work, contractorOptions }) {
           </ul>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function ClientPartDetail({ part }) {
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Наименование</p>
+        <p className="text-sm font-medium text-ink">{part?.title || '—'}</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">Количество</p>
+          <p className="text-sm text-ink">{part?.qty ?? '—'} {formatShopPartUnit(part?.unit || 'pcs')}</p>
+        </div>
+      </div>
     </div>
   );
 }
@@ -193,6 +210,49 @@ function ExecutorsDetail({ work, employees, contractors }) {
   );
 }
 
+function navArrowClass(disabled) {
+  return `inline-flex h-7 w-7 items-center justify-center rounded-full transition ${
+    disabled
+      ? 'cursor-not-allowed text-ink-faint opacity-50'
+      : 'text-ink-muted hover:bg-surface-muted hover:text-ink'
+  }`;
+}
+
+function DetailNavArrows({ nav }) {
+  if (!nav || !nav.total) return null;
+  return (
+    <div className="flex items-center gap-1">
+      <span className="mr-0.5 text-xs tabular-nums text-ink-muted">
+        {nav.position}/{nav.total}
+      </span>
+      <button
+        type="button"
+        className={navArrowClass(!nav.canPrev)}
+        disabled={!nav.canPrev}
+        onClick={nav.onPrev}
+        title="Предыдущая позиция (↑)"
+        aria-label="Предыдущая позиция"
+      >
+        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className={navArrowClass(!nav.canNext)}
+        disabled={!nav.canNext}
+        onClick={nav.onNext}
+        title="Следующая позиция (↓)"
+        aria-label="Следующая позиция"
+      >
+        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 export default function RepairOrderFieldDetailModal({
   open,
   item,
@@ -203,12 +263,35 @@ export default function RepairOrderFieldDetailModal({
   onClose,
   onClientSaved,
   onVehicleSaved,
+  nav,
 }) {
   const [clientVehicles, setClientVehicles] = useState(vehicles || []);
 
   useEffect(() => {
     setClientVehicles(vehicles || []);
   }, [vehicles]);
+
+  const canNavigate = Boolean(open && nav && nav.total > 0);
+  const navRef = useRef(nav);
+  navRef.current = nav;
+  useEffect(() => {
+    if (!canNavigate) return undefined;
+    const handler = (event) => {
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      const target = event.target;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      const current = navRef.current;
+      if (!current) return;
+      event.preventDefault();
+      if (event.key === 'ArrowUp') {
+        if (current.canPrev) current.onPrev?.();
+      } else if (current.canNext) {
+        current.onNext?.();
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [canNavigate]);
 
   const { type, data } = item || {};
 
@@ -265,13 +348,21 @@ export default function RepairOrderFieldDetailModal({
 
   const titleByType = {
     work: 'Работа',
-    shopPart: 'Запчасть',
+    clientPart: 'Запчасть клиента',
+    shopPart: 'Запчасть исполнителя',
     executors: 'Исполнители по работе',
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={titleByType[type] || 'Детали'} size="sm">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={titleByType[type] || 'Детали'}
+      size="sm"
+      headerActions={<DetailNavArrows nav={nav} />}
+    >
       {type === 'work' ? <WorkDetail work={data?.work} contractorOptions={serviceContractors} /> : null}
+      {type === 'clientPart' ? <ClientPartDetail part={data?.part} /> : null}
       {type === 'shopPart' ? <ShopPartDetail part={data?.part} /> : null}
       {type === 'executors' ? (
         <ExecutorsDetail

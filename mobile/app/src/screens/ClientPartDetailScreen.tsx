@@ -1,21 +1,30 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   addShopPartToCart,
+  createShopBasket,
   DEFAULT_BUYER_MARKUP_PERCENT,
+  ensureShopBasketByName,
   fetchShopCart,
   fetchShopSiteConfig,
   removeShopCartItem,
   updateShopCartItemQty,
   type AddShopCartItemPayload,
+  type ShopBasket,
   type ShopCartItem,
 } from "../api/partsShop";
 import { describeError } from "../api/errors";
-import { Screen, useToast } from "../components/ui";
+import { Screen, Sheet, useToast } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import {
@@ -57,18 +66,24 @@ export function ClientPartDetailScreen() {
   const { colors } = useTheme();
   const { show } = useToast();
   const route = useRoute<DetailRoute>();
-  const { part } = route.params;
+  const { part, basketName } = route.params;
   const queryClient = useQueryClient();
   const markup = useBuyerMarkup();
   const [busy, setBusy] = useState<string | null>(null);
+  const [pickerFor, setPickerFor] = useState<ShopStockData | null>(null);
+  const [newBasketName, setNewBasketName] = useState("");
 
   const { data: cart } = useQuery({
     queryKey: ["shop-cart"],
     queryFn: fetchShopCart,
     staleTime: 15_000,
   });
-  const basket = (cart?.new_parts_baskets ?? []).find((b) => b.is_default);
-  const cartItems = basket?.items ?? cart?.new_parts_items ?? [];
+  const baskets = cart?.new_parts_baskets ?? [];
+  // Позиция может лежать в любой корзине — степпер ищет её по всем.
+  const cartItems =
+    baskets.length > 0
+      ? baskets.flatMap((b) => b.items ?? [])
+      : (cart?.new_parts_items ?? []);
 
   const stocks = useMemo(() => {
     const mapped = inStockStocks(part);
@@ -100,6 +115,30 @@ export function ClientPartDetailScreen() {
     delivery_end: stock.delivery_end ?? undefined,
   });
 
+  const addToBasket = async (
+    stock: ShopStockData,
+    basket: ShopBasket | null,
+  ) => {
+    setBusy(stock.stock_id);
+    try {
+      await addShopPartToCart({
+        ...buildPayload(stock),
+        basket_id: basket && !basket.is_default ? basket.id : undefined,
+      });
+      await refreshCart();
+      show(
+        basket && !basket.is_default
+          ? `Добавлено в корзину «${basket.name}»`
+          : "Добавлено в корзину",
+        "success",
+      );
+    } catch (e) {
+      show(describeError(e), "error");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const changeQty = async (stock: ShopStockData, delta: number) => {
     const existing = cartQtyFor(cartItems, stock.stock_id);
     const key = stock.stock_id;
@@ -107,14 +146,19 @@ export function ClientPartDetailScreen() {
     try {
       if (!existing) {
         if (delta <= 0) return;
-        await addShopPartToCart(buildPayload(stock));
+        // Из VIN-каталога — в корзину под этот автомобиль (как на сайте).
+        const target = basketName
+          ? await ensureShopBasketByName(basketName)
+          : null;
+        setBusy(null);
+        await addToBasket(stock, target);
+        return;
+      }
+      const next = existing.quantity + delta;
+      if (next <= 0) {
+        await removeShopCartItem(existing.id);
       } else {
-        const next = existing.quantity + delta;
-        if (next <= 0) {
-          await removeShopCartItem(existing.id);
-        } else {
-          await updateShopCartItemQty(existing.id, Math.min(next, stock.available_count));
-        }
+        await updateShopCartItemQty(existing.id, Math.min(next, stock.available_count));
       }
       await refreshCart();
     } catch (e) {
@@ -122,6 +166,24 @@ export function ClientPartDetailScreen() {
     } finally {
       setBusy(null);
     }
+  };
+
+  const addToNewBasket = async (stock: ShopStockData, name: string) => {
+    try {
+      const basket = await createShopBasket(name);
+      await refreshCart();
+      await addToBasket(stock, basket);
+    } catch (e) {
+      show(describeError(e), "error");
+    }
+  };
+
+  const submitNewBasket = () => {
+    const stock = pickerFor;
+    const name = newBasketName.trim();
+    if (!stock || !name) return;
+    setPickerFor(null);
+    void addToNewBasket(stock, name);
   };
 
   const minBuyerPrice = stocks.length
@@ -208,18 +270,35 @@ export function ClientPartDetailScreen() {
                     </Pressable>
                   </View>
                 ) : (
-                  <Pressable
-                    onPress={() => void changeQty(stock, 1)}
-                    disabled={isBusy}
-                    className="rounded-lg px-4 py-2"
-                    style={{ backgroundColor: colors.brand }}
-                  >
-                    {isBusy ? (
-                      <ActivityIndicator size="small" color="#fff" />
-                    ) : (
-                      <Text className="font-semibold text-white">В корзину</Text>
-                    )}
-                  </Pressable>
+                  <View className="flex-row items-center gap-2">
+                    <Pressable
+                      onPress={() => void changeQty(stock, 1)}
+                      disabled={isBusy}
+                      className="rounded-lg px-4 py-2"
+                      style={{ backgroundColor: colors.brand }}
+                    >
+                      {isBusy ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                      ) : (
+                        <Text className="font-semibold text-white">В корзину</Text>
+                      )}
+                    </Pressable>
+                    <Pressable
+                      onPress={() => {
+                        setNewBasketName("");
+                        setPickerFor(stock);
+                      }}
+                      disabled={isBusy}
+                      className="h-9 w-9 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: colors.line }}
+                    >
+                      <Ionicons
+                        name="file-tray-stacked-outline"
+                        size={18}
+                        color={colors.ink}
+                      />
+                    </Pressable>
+                  </View>
                 )}
               </View>
             </View>
@@ -258,6 +337,64 @@ export function ClientPartDetailScreen() {
           })}
         </>
       ) : null}
+
+      <Sheet
+        visible={pickerFor != null}
+        title="В какую корзину добавить?"
+        onClose={() => setPickerFor(null)}
+      >
+        {baskets.map((b) => (
+          <Pressable
+            key={b.id}
+            onPress={() => {
+              const stock = pickerFor;
+              setPickerFor(null);
+              if (stock) void addToBasket(stock, b);
+            }}
+            className="mb-1 flex-row items-center gap-3 rounded-xl px-4 py-3"
+            style={{ backgroundColor: colors.surfaceSubtle }}
+          >
+            <Ionicons name="cart-outline" size={18} color={colors.brand} />
+            <Text
+              className="min-w-0 flex-1 text-base"
+              style={{ color: colors.ink }}
+              numberOfLines={1}
+            >
+              {b.name || "Корзина"}
+            </Text>
+            <Text className="text-xs" style={{ color: colors.inkFaint }}>
+              {b.item_count ?? b.items?.length ?? 0} поз.
+            </Text>
+          </Pressable>
+        ))}
+        <View
+          className="mt-2 flex-row items-center gap-2 rounded-xl px-4"
+          style={{ backgroundColor: colors.surfaceSubtle }}
+        >
+          <Ionicons name="add" size={20} color={colors.inkMuted} />
+          <TextInput
+            value={newBasketName}
+            onChangeText={setNewBasketName}
+            placeholder="Новая корзина"
+            placeholderTextColor={colors.inkFaint}
+            returnKeyType="done"
+            onSubmitEditing={submitNewBasket}
+            className="flex-1 py-3 text-base"
+            style={{ color: colors.ink }}
+          />
+          <Pressable
+            onPress={submitNewBasket}
+            disabled={!newBasketName.trim()}
+            hitSlop={8}
+          >
+            <Ionicons
+              name="checkmark-circle"
+              size={24}
+              color={newBasketName.trim() ? colors.brand : colors.inkFaint}
+            />
+          </Pressable>
+        </View>
+      </Sheet>
     </Screen>
   );
 }

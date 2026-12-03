@@ -27,6 +27,11 @@ import { ClientOrderScreen } from "../screens/ClientOrderScreen";
 import { ClientVehicleScreen } from "../screens/ClientVehicleScreen";
 import { ClientVehicleFormScreen } from "../screens/ClientVehicleFormScreen";
 import { ClientPartDetailScreen } from "../screens/ClientPartDetailScreen";
+import { ClientVinScreen } from "../screens/ClientVinScreen";
+import { ClientVinCatalogScreen } from "../screens/ClientVinCatalogScreen";
+import { ClientVinCategoryScreen } from "../screens/ClientVinCategoryScreen";
+import { ClientVinDetailsScreen } from "../screens/ClientVinDetailsScreen";
+import { ClientVinOffersScreen } from "../screens/ClientVinOffersScreen";
 import { ClientCheckoutScreen } from "../screens/ClientCheckoutScreen";
 import { ClientPaymentScreen } from "../screens/ClientPaymentScreen";
 import { ClientPurchasesScreen } from "../screens/ClientPurchasesScreen";
@@ -374,6 +379,31 @@ export function RootNavigator() {
                 name="ClientPartDetail"
                 component={ClientPartDetailScreen}
                 options={{ title: "Запчасть" }}
+              />
+              <Stack.Screen
+                name="ClientVin"
+                component={ClientVinScreen}
+                options={{ title: "Поиск по VIN" }}
+              />
+              <Stack.Screen
+                name="ClientVinCatalog"
+                component={ClientVinCatalogScreen}
+                options={{ title: "Каталог запчастей" }}
+              />
+              <Stack.Screen
+                name="ClientVinCategory"
+                component={ClientVinCategoryScreen}
+                options={{ title: "Каталог" }}
+              />
+              <Stack.Screen
+                name="ClientVinDetails"
+                component={ClientVinDetailsScreen}
+                options={({ route }) => ({ title: route.params.title })}
+              />
+              <Stack.Screen
+                name="ClientVinOffers"
+                component={ClientVinOffersScreen}
+                options={{ title: "Предложения" }}
               />
               <Stack.Screen
                 name="ClientCheckout"

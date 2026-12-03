@@ -21,7 +21,7 @@ import RepairOrderStockPickerModal from '../../components/Autoservice/RepairOrde
 import RepairOrderFieldDetailModal from '../../components/Autoservice/RepairOrderFieldDetailModal';
 import RepairOrderDeliveryModal from '../../components/Autoservice/RepairOrderDeliveryModal';
 import AutoserviceWarehouseAddModal from '../../components/Autoservice/AutoserviceWarehouseAddModal';
-import ClientMarkupPopover from '../../components/NewParts/ClientMarkupPopover';
+import ShopPartMarkupPopover from '../../components/Autoservice/ShopPartMarkupPopover';
 import Modal, { ConfirmDialog } from '../../components/UI/Modal';
 import Button from '../../components/UI/Button';
 import { Z_MOBILE_STICKY_FOOTER } from '../../constants/mobileTokens';
@@ -105,6 +105,90 @@ function SectionAddLink({ onClick, label = '+ Добавить' }) {
     >
       {label}
     </button>
+  );
+}
+
+function swapArrayItems(arr, index, direction) {
+  const target = index + direction;
+  if (target < 0 || target >= arr.length) return arr;
+  const next = arr.slice();
+  const tmp = next[index];
+  next[index] = next[target];
+  next[target] = tmp;
+  return next;
+}
+
+function moveArrayItem(arr, from, to) {
+  if (from === to || from < 0 || to < 0 || from >= arr.length || to >= arr.length) return arr;
+  const next = arr.slice();
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+function LineMoveButtons({ index, count, onMove, onDragStart, onDragEnd }) {
+  const btnClass = (disabled) =>
+    `inline-flex h-6 w-5 shrink-0 items-center justify-center rounded text-ink-muted transition ${
+      disabled ? 'cursor-not-allowed opacity-30' : 'hover:bg-surface-muted hover:text-ink'
+    }`;
+  const canUp = index > 0;
+  const canDown = index < count - 1;
+  return (
+    <span className="inline-flex shrink-0 items-center">
+      {onDragStart ? (
+        <span
+          draggable
+          title="Перетащить позицию"
+          aria-label="Перетащить позицию"
+          className="mr-0.5 inline-flex h-6 w-4 shrink-0 cursor-grab items-center justify-center rounded text-ink-faint transition hover:bg-surface-muted hover:text-ink active:cursor-grabbing"
+          onDragStart={(e) => {
+            e.stopPropagation();
+            e.dataTransfer.effectAllowed = 'move';
+            onDragStart();
+          }}
+          onDragEnd={onDragEnd}
+        >
+          <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
+            <circle cx="9" cy="6" r="1.4" />
+            <circle cx="15" cy="6" r="1.4" />
+            <circle cx="9" cy="12" r="1.4" />
+            <circle cx="15" cy="12" r="1.4" />
+            <circle cx="9" cy="18" r="1.4" />
+            <circle cx="15" cy="18" r="1.4" />
+          </svg>
+        </span>
+      ) : null}
+      <button
+        type="button"
+        className={btnClass(!canUp)}
+        disabled={!canUp}
+        title="Переместить выше"
+        aria-label="Переместить выше"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (canUp) onMove(index, -1);
+        }}
+      >
+        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        className={btnClass(!canDown)}
+        disabled={!canDown}
+        title="Переместить ниже"
+        aria-label="Переместить ниже"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (canDown) onMove(index, 1);
+        }}
+      >
+        <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+    </span>
   );
 }
 
@@ -881,6 +965,7 @@ function mapOrderToFormState(order) {
     staffComment: order?.staff_comment || '',
     workZoneId: order?.work_zone_id != null ? String(order.work_zone_id) : '',
     discountPercent: Number(order?.discount_percent) || 0,
+    orderMarkup: order?.markup_percent != null ? String(order.markup_percent) : null,
     scheduledEndAt: order?.scheduled_end_at
       ? toLocalInputValue(order.scheduled_end_at)
       : '',
@@ -968,9 +1053,15 @@ export default function AutoserviceOrderFormPage() {
   const clientMarkupEnabled = canUseClientMarkup(user);
   const clientMarkupPercent = clientMarkupEnabled ? storedClientMarkupPercent : 0;
   const canEditMarkupSettings = canEditClientMarkupSettings(user, permissionCodes || []);
+  // null = общая наценка (clientMarkup), строка — своя наценка заказ-наряда
+  const [orderMarkup, setOrderMarkup] = useState(null);
+  // Эффективная наценка заказ-наряда: своя, если задана, иначе общая клиентская
+  const effectiveMarkupPercent = orderMarkup != null && orderMarkup !== ''
+    ? Number(orderMarkup)
+    : clientMarkupPercent;
   const makeEmptyShopPart = useCallback(
-    (overrides = {}) => emptyShopPart(overrides, clientMarkupPercent),
-    [clientMarkupPercent]
+    (overrides = {}) => emptyShopPart(overrides, effectiveMarkupPercent),
+    [effectiveMarkupPercent]
   );
 
   const isCreate = location.pathname.endsWith('/new');
@@ -1091,6 +1182,7 @@ export default function AutoserviceOrderFormPage() {
     if (state.discountPercent != null) {
       setDiscountPercent(Number(state.discountPercent) || 0);
     }
+    setOrderMarkup(state.orderMarkup ?? null);
     setWorks((state.works || []).map((w) => ({
       ...w,
       unit_price: workUnitPriceFromApi(w.unit_price),
@@ -1098,6 +1190,118 @@ export default function AutoserviceOrderFormPage() {
     setClientParts(state.clientParts);
     setShopParts(state.shopParts);
   }, []);
+
+  const moveWorkLine = useCallback((index, direction) => {
+    setWorks((prev) => swapArrayItems(prev, index, direction));
+  }, []);
+  const moveClientPartLine = useCallback((index, direction) => {
+    setClientParts((prev) => swapArrayItems(prev, index, direction));
+  }, []);
+  const moveShopPartLine = useCallback((index, direction) => {
+    setShopParts((prev) => swapArrayItems(prev, index, direction));
+  }, []);
+
+  const applyOrderMarkup = useCallback((percent) => {
+    setOrderMarkup(String(percent));
+    setShopParts((prev) => prev.map((part) => ({
+      ...part,
+      markup_percent: String(percent),
+    })));
+  }, []);
+
+  const resetOrderMarkup = useCallback(() => {
+    setOrderMarkup(null);
+    setShopParts((prev) => prev.map((part) => ({
+      ...part,
+      markup_percent: String(clientMarkupPercent),
+    })));
+  }, [clientMarkupPercent]);
+
+  // Drag-and-drop позиций внутри своей группы (десктоп); на тач-устройствах остаются стрелки
+  const [lineDrag, setLineDrag] = useState(null);
+
+  const moveLineTo = useCallback((group, from, to) => {
+    const setter = group === 'works'
+      ? setWorks
+      : group === 'clientParts'
+        ? setClientParts
+        : setShopParts;
+    setter((prev) => moveArrayItem(prev, from, to));
+  }, []);
+
+  const lineDragHandlers = useCallback((group, index) => ({
+    onDragStart: () => setLineDrag({ group, index }),
+    onDragEnd: () => setLineDrag(null),
+  }), []);
+
+  const lineDropProps = useCallback((group, index) => ({
+    onDragOver: (e) => {
+      if (lineDrag?.group === group) e.preventDefault();
+    },
+    onDrop: (e) => {
+      e.preventDefault();
+      if (lineDrag?.group === group) moveLineTo(group, lineDrag.index, index);
+      setLineDrag(null);
+    },
+  }), [lineDrag, moveLineTo]);
+
+  // Сквозная навигация стрелками в detail-модалке: работы → запчасти клиента → запчасти исполнителя
+  const lineNavSequence = useMemo(() => ([
+    ...works.map((_, index) => ({ type: 'work', index })),
+    ...clientParts.map((_, index) => ({ type: 'clientPart', index })),
+    ...shopParts.map((_, index) => ({ type: 'shopPart', index })),
+  ]), [works, clientParts, shopParts]);
+
+  const fieldDetailNavPos = useMemo(() => {
+    if (!fieldDetailModal) return -1;
+    const lookupType = fieldDetailModal.type === 'executors' ? 'work' : fieldDetailModal.type;
+    return lineNavSequence.findIndex(
+      (entry) => entry.type === lookupType && entry.index === fieldDetailModal.index,
+    );
+  }, [fieldDetailModal, lineNavSequence]);
+
+  const navigateFieldDetail = useCallback((direction) => {
+    setFieldDetailModal((prev) => {
+      if (!prev) return prev;
+      const lookupType = prev.type === 'executors' ? 'work' : prev.type;
+      const pos = lineNavSequence.findIndex(
+        (entry) => entry.type === lookupType && entry.index === prev.index,
+      );
+      const nextPos = pos + direction;
+      if (pos < 0 || nextPos < 0 || nextPos >= lineNavSequence.length) return prev;
+      return lineNavSequence[nextPos];
+    });
+  }, [lineNavSequence]);
+
+  const fieldDetailNav = useMemo(() => {
+    if (!fieldDetailModal || fieldDetailNavPos < 0) return null;
+    return {
+      position: fieldDetailNavPos + 1,
+      total: lineNavSequence.length,
+      canPrev: fieldDetailNavPos > 0,
+      canNext: fieldDetailNavPos < lineNavSequence.length - 1,
+      onPrev: () => navigateFieldDetail(-1),
+      onNext: () => navigateFieldDetail(1),
+    };
+  }, [fieldDetailModal, fieldDetailNavPos, lineNavSequence.length, navigateFieldDetail]);
+
+  const fieldDetailItem = useMemo(() => {
+    if (!fieldDetailModal) return null;
+    const { type, index } = fieldDetailModal;
+    if (type === 'work' || type === 'executors') {
+      const work = works[index];
+      return work ? { type, data: { work } } : null;
+    }
+    if (type === 'clientPart') {
+      const part = clientParts[index];
+      return part ? { type, data: { part } } : null;
+    }
+    if (type === 'shopPart') {
+      const part = shopParts[index];
+      return part ? { type, data: { part } } : null;
+    }
+    return fieldDetailModal;
+  }, [fieldDetailModal, works, clientParts, shopParts]);
 
   const captureFormSnapshot = useCallback(() => {
     const selectedClient = clientId
@@ -1137,6 +1341,7 @@ export default function AutoserviceOrderFormPage() {
       mileageKm,
       deliveries,
       discountPercent,
+      orderMarkup,
       works,
       clientParts,
       shopParts,
@@ -1161,6 +1366,7 @@ export default function AutoserviceOrderFormPage() {
     mileageKm,
     deliveries,
     discountPercent,
+    orderMarkup,
     works,
     clientParts,
     shopParts,
@@ -1322,11 +1528,11 @@ export default function AutoserviceOrderFormPage() {
     if (purchaseDraft?.groups?.length) {
       setPendingPurchaseGroups(purchaseDraft.groups);
       initial.shopParts = purchaseDraft.groups.flatMap((group) => (
-        mapPurchaseItemsToShopParts(group.items, clientMarkupPercent)
+        mapPurchaseItemsToShopParts(group.items, effectiveMarkupPercent)
       ));
     } else if (cartDraft?.items?.length) {
       setPendingCartItems(cartDraft.items);
-      initial.shopParts = mapCartItemsToShopParts(cartDraft.items, clientMarkupPercent);
+      initial.shopParts = mapCartItemsToShopParts(cartDraft.items, effectiveMarkupPercent);
     }
     const formDraft = readRepairOrderFormDraft('create', null, createSlotRef.current);
     if (!prefill.inspectionBookingId && formDraft?.form && repairOrderFormSnapshotHasContent(formDraft.form)) {
@@ -1341,7 +1547,7 @@ export default function AutoserviceOrderFormPage() {
     applyFormState(initial);
     pauseAutoSave();
     setFormInitialized(true);
-  }, [isReady, isAuthenticated, isCreate, location, applyFormState, clientMarkupPercent, pauseAutoSave]);
+  }, [isReady, isAuthenticated, isCreate, location, applyFormState, effectiveMarkupPercent, pauseAutoSave]);
 
   useEffect(() => {
     if (!formInitialized || (!isCreate && !isEdit)) return undefined;
@@ -1779,14 +1985,16 @@ export default function AutoserviceOrderFormPage() {
     });
   }, [shopPartRemoveConfirm]);
 
+  const returnShopPartInFlightRef = useRef(false);
   const confirmReturnShopPart = useCallback(async () => {
     const form = shopPartReturnForm;
-    if (!form?.part?.id || !orderId) return;
+    if (!form?.part?.id || !orderId || returnShopPartInFlightRef.current) return;
     const partQty = Number(form.part.qty) || 0;
     const qty = Math.max(
       1,
       Math.min(Math.round(Number(form.qty) || 1), Math.max(1, Math.ceil(partQty))),
     );
+    returnShopPartInFlightRef.current = true;
     setReturningShopPartId(form.part.id);
     setError('');
     try {
@@ -1810,8 +2018,29 @@ export default function AutoserviceOrderFormPage() {
           : 'Возврат позиции оформлен',
       );
     } catch (err) {
-      setError(err?.message || 'Не удалось оформить возврат');
+      // Возврат мог быть применён на сервере, несмотря на ошибку ответа
+      // (таймаут, повторный запрос, сбой после фиксации) — перечитываем заказ,
+      // чтобы форма не расходилась с фактическим состоянием.
+      try {
+        const fresh = await apiRequest(`/autoservice/repair-orders/${orderId}`);
+        applyFormState(mapOrderToFormState(fresh));
+        setShopPartReturnForm(null);
+        setShopPartRemoveConfirm(null);
+        const stillThere = (fresh?.shop_parts || []).some((p) => p.id === form.part.id);
+        if (stillThere) {
+          setError(err?.message || 'Не удалось оформить возврат');
+        } else {
+          setSuccessNotice(
+            form.part.return_kind === 'rossko'
+              ? 'Возврат поставщику оформлен'
+              : 'Возврат позиции оформлен',
+          );
+        }
+      } catch {
+        setError(err?.message || 'Не удалось оформить возврат');
+      }
     } finally {
+      returnShopPartInFlightRef.current = false;
       setReturningShopPartId(null);
     }
   }, [shopPartReturnForm, orderId, applyFormState]);
@@ -1860,7 +2089,7 @@ export default function AutoserviceOrderFormPage() {
         );
         setShopParts((prev) => prev.map((p, i) => (
           i === shopPartEditIndex
-            ? mapShopPartFromApiView(updated, clientMarkupPercent)
+            ? mapShopPartFromApiView(updated, effectiveMarkupPercent)
             : p
         )));
         setShopPartEditIndex(null);
@@ -1925,13 +2154,6 @@ export default function AutoserviceOrderFormPage() {
     });
   };
 
-  const applyShopPartsMarkup = (percent) => {
-    setShopParts((prev) => prev.map((part) => ({
-      ...part,
-      markup_percent: String(percent),
-    })));
-  };
-
   const handlePurchaseGroupsConfirm = async (groups) => {
     if (!groups?.length) return;
     if (isEdit && orderId) {
@@ -1941,7 +2163,7 @@ export default function AutoserviceOrderFormPage() {
           apiRequest,
           orderId,
           groups,
-          clientMarkupPercent,
+          effectiveMarkupPercent,
         );
         applyFormState(mapOrderToFormState(updated));
         saveLinkedRepairOrder(updated);
@@ -1973,7 +2195,7 @@ export default function AutoserviceOrderFormPage() {
       return merged;
     });
     const previewParts = groups.flatMap((group) => (
-      mapPurchaseItemsToShopParts(group.items, clientMarkupPercent)
+      mapPurchaseItemsToShopParts(group.items, effectiveMarkupPercent)
     ));
     setShopParts((prev) => [...prev, ...previewParts]);
   };
@@ -2011,6 +2233,9 @@ export default function AutoserviceOrderFormPage() {
       staff_comment: staffComment.trim() || null,
       work_zone_id: workZoneId ? Number(workZoneId) : null,
       discount_percent: discountPercent > 0 ? discountPercent : null,
+      markup_percent: orderMarkup != null && orderMarkup !== ''
+        ? Number(orderMarkup)
+        : null,
       assignee_user_ids: [],
       works: worksSource.map((w) => ({
         title: w.title.trim(),
@@ -2239,7 +2464,7 @@ export default function AutoserviceOrderFormPage() {
               apiRequest,
               created.id,
               groupsToImport,
-              clientMarkupPercent,
+              effectiveMarkupPercent,
               itemPriceOverrides,
             );
             saved = updated || created;
@@ -2252,7 +2477,7 @@ export default function AutoserviceOrderFormPage() {
                 id: item.id,
                 type: item.itemType,
               })),
-              clientMarkupPercent,
+              effectiveMarkupPercent,
             );
             saved = updated || saved;
           }
@@ -2714,7 +2939,11 @@ export default function AutoserviceOrderFormPage() {
                   },
                 );
                 return (
-                <div key={index} className="min-w-0">
+                <div
+                  key={index}
+                  className={`min-w-0${lineDrag?.group === 'works' && lineDrag.index === index ? ' opacity-50' : ''}`}
+                  {...lineDropProps('works', index)}
+                >
                   <div className={lineItemRowClass}>
                     <div className={lineItemIdentityClass}>
                       <span className={lineIndexClass}>{index + 1}</span>
@@ -2727,12 +2956,18 @@ export default function AutoserviceOrderFormPage() {
                           onCreate={ownMode ? undefined : (name) => createCatalogWork(name, index)}
                           action={(
                             <MoreActionButton
-                              onClick={() => setFieldDetailModal({ type: 'work', data: { work: w } })}
+                              onClick={() => setFieldDetailModal({ type: 'work', index })}
                               title="Детали работы"
                             />
                           )}
                         />
                       </div>
+                      <LineMoveButtons
+                        index={index}
+                        count={works.length}
+                        onMove={moveWorkLine}
+                        {...lineDragHandlers('works', index)}
+                      />
                       <button
                         type="button"
                         className={`${lineDeleteBtnCompactClass} lg:order-last`}
@@ -2782,7 +3017,7 @@ export default function AutoserviceOrderFormPage() {
                         type="button"
                         className={workExecutorActionBtnClass}
                         title="Исполнители"
-                        onClick={() => setFieldDetailModal({ type: 'executors', data: { work: w } })}
+                        onClick={() => setFieldDetailModal({ type: 'executors', index })}
                       >
                         <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path
@@ -2819,7 +3054,11 @@ export default function AutoserviceOrderFormPage() {
           ) : (
             <div className="space-y-1">
               {clientParts.map((p, index) => (
-                <div key={index} className="flex min-w-0 items-center gap-1">
+                <div
+                  key={index}
+                  className={`flex min-w-0 items-center gap-1${lineDrag?.group === 'clientParts' && lineDrag.index === index ? ' opacity-50' : ''}`}
+                  {...lineDropProps('clientParts', index)}
+                >
                   <span className={lineIndexClass}>
                     {index + 1}
                   </span>
@@ -2855,6 +3094,16 @@ export default function AutoserviceOrderFormPage() {
                     <option value="l">л</option>
                     <option value="kg">кг</option>
                   </select>
+                  <MoreActionButton
+                    title="Детали позиции"
+                    onClick={() => setFieldDetailModal({ type: 'clientPart', index })}
+                  />
+                  <LineMoveButtons
+                    index={index}
+                    count={clientParts.length}
+                    onMove={moveClientPartLine}
+                    {...lineDragHandlers('clientParts', index)}
+                  />
                   <button
                     type="button"
                     className={`${lineDeleteBtnCompactClass} shrink-0`}
@@ -2881,10 +3130,19 @@ export default function AutoserviceOrderFormPage() {
               {clientMarkupEnabled ? (
                 <div className="flex items-center gap-1.5 text-sm text-ink-muted">
                   <span>Наценка</span>
-                  <ClientMarkupPopover
-                    onApply={applyShopPartsMarkup}
-                    bottomInset={72}
+                  <ShopPartMarkupPopover
+                    value={effectiveMarkupPercent}
+                    onApply={applyOrderMarkup}
+                    title="Наценка заказ-наряда, %"
+                    hint={
+                      orderMarkup != null
+                        ? `своя наценка · общая ${clientMarkupPercent}%`
+                        : `общая наценка ${clientMarkupPercent}%`
+                    }
+                    onReset={orderMarkup != null ? resetOrderMarkup : null}
+                    resetLabel={`Общая (${clientMarkupPercent}%)`}
                     readOnly={!canEditMarkupSettings}
+                    buttonText={`${effectiveMarkupPercent}%`}
                   />
                 </div>
               ) : null}
@@ -2914,7 +3172,11 @@ export default function AutoserviceOrderFormPage() {
                   : p.qty;
 
                 return (
-                  <div key={shopPartRowKey(p, index)} className="min-w-0">
+                  <div
+                    key={shopPartRowKey(p, index)}
+                    className={`min-w-0${lineDrag?.group === 'shopParts' && lineDrag.index === index ? ' opacity-50' : ''}`}
+                    {...lineDropProps('shopParts', index)}
+                  >
                     <div className={lineItemRowClass}>
                       <div className={lineItemIdentityClass}>
                         <span className={lineIndexClass}>
@@ -2939,7 +3201,7 @@ export default function AutoserviceOrderFormPage() {
                                   if (isManualEditable) {
                                     setShopPartEditIndex(index);
                                   } else {
-                                    setFieldDetailModal({ type: 'shopPart', data: { part: p } });
+                                    setFieldDetailModal({ type: 'shopPart', index });
                                   }
                                 }}
                                 title={isManualEditable ? 'Редактировать запчасть' : 'Детали запчасти'}
@@ -2952,6 +3214,12 @@ export default function AutoserviceOrderFormPage() {
                             </span>
                           ) : null}
                         </div>
+                        <LineMoveButtons
+                          index={index}
+                          count={shopParts.length}
+                          onMove={moveShopPartLine}
+                          {...lineDragHandlers('shopParts', index)}
+                        />
                         <button
                           type="button"
                           className={`${lineDeleteBtnCompactClass} disabled:cursor-not-allowed disabled:opacity-50 lg:order-last`}
@@ -3255,12 +3523,13 @@ export default function AutoserviceOrderFormPage() {
       </Modal>
 
       <RepairOrderFieldDetailModal
-        open={Boolean(fieldDetailModal)}
-        item={fieldDetailModal}
+        open={Boolean(fieldDetailModal) && Boolean(fieldDetailItem)}
+        item={fieldDetailItem}
         clients={clients}
         vehicles={vehicles}
         serviceEmployees={serviceEmployees}
         serviceContractors={serviceContractors}
+        nav={fieldDetailNav}
         onClose={() => setFieldDetailModal(null)}
         onClientSaved={(updated) => {
           if (!updated?.id) return;
