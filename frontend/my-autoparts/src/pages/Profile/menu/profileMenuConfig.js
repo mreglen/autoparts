@@ -3,6 +3,7 @@ import {
 } from '../../../utils/autoservicePublic';
 import {
     AUTOSERVICE_MENU_ITEMS,
+    AUTOSERVICE_PERMISSION,
     canAccessAutoserviceSettingsPermission,
     getAutoserviceShopEmployeeWorkMenuItems,
     hasAutoservicePermission,
@@ -269,6 +270,10 @@ const buildSellerTabs = (user, hasPermission, options) => {
         },
     ];
 
+    if (user.is_seller || user.is_admin) {
+        tabs.push({ id: 'chats', label: 'Сообщения' });
+    }
+
     const salesSubmenu = buildSalesSubmenu(user, hasPermission);
     if (salesSubmenu.length > 0) {
         tabs.push({ id: 'sales', label: 'Продажи', submenu: salesSubmenu });
@@ -285,10 +290,6 @@ const buildSellerTabs = (user, hasPermission, options) => {
     const warehouseSubmenu = buildWarehouseSubmenu(user, hasPermission, showWarehouseInventory);
     if (warehouseSubmenu.length > 0) {
         tabs.push({ id: 'warehouse', label: 'Склад', submenu: warehouseSubmenu });
-    }
-
-    if (user.is_seller || user.is_admin) {
-        tabs.push({ id: 'chats', label: 'Сообщения' });
     }
 
     tabs.push(buildGlobalSettingsTab(user, hasPermission));
@@ -309,6 +310,9 @@ const buildAutoserviceTabs = (user, hasPermission, options) => {
             submenu: buildPurchasesSubmenu(),
         },
     ];
+    if (hasAutoservicePermission(user, options.permissionCodes || [], AUTOSERVICE_PERMISSION.chat)) {
+        tabs.push({ id: 'chats', label: 'Сообщения' });
+    }
     if (staffTab) {
         tabs.push(staffTab);
     }

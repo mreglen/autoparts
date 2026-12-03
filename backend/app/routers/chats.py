@@ -260,12 +260,13 @@ def create_or_get_chat_with_user(
 def get_user_chats(
     skip: int = 0,
     limit: int = 50,
+    scope: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """Получить все чаты пользователя"""
     
-    chats_query = get_user_chats_query(db, current_user.id).order_by(desc(Chat.updated_at))
+    chats_query = get_user_chats_query(db, current_user.id, scope=scope).order_by(desc(Chat.updated_at))
     
     total = chats_query.count()
     chats = chats_query.offset(skip).limit(limit).all()
@@ -539,6 +540,7 @@ def send_message(
 
 @router.get("/unread/count")
 def get_unread_count(
+    scope: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -546,7 +548,7 @@ def get_unread_count(
     
     accessible_chat_ids = [
         row[0]
-        for row in get_user_chats_query(db, current_user.id).with_entities(Chat.id).all()
+        for row in get_user_chats_query(db, current_user.id, scope=scope).with_entities(Chat.id).all()
     ]
     if not accessible_chat_ids:
         return {"unread_count": 0}

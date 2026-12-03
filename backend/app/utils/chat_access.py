@@ -6,8 +6,17 @@ from app.models.chat import Chat, ChatMessageRead, ChatParticipant, Message
 from app.models.user import User
 from app.services.organization_chat_service import (
     CHAT_TYPE_AUTOSERVICE,
+    CHAT_TYPE_CUSTOM,
     CHAT_TYPE_DIRECT,
+    CHAT_TYPE_ORGANIZATION,
+    CHAT_TYPE_SELLERS,
 )
+
+CHAT_SCOPE_SELLER = "seller"
+CHAT_SCOPE_AUTOSERVICE = "autoservice"
+CHAT_SCOPE_BUYER = "buyer"
+
+_LEGACY_DIRECTORS_CHAT_TYPE = "directors"
 
 
 def get_chat_type(chat: Chat) -> str:
@@ -82,21 +91,67 @@ def _autoservice_org_ids_with_chat_permission(db: Session, user_id: int) -> list
     return [user.organization_id]
 
 
-def get_user_chats_query(db: Session, user_id: int) -> Query:
+def get_user_chats_query(db: Session, user_id: int, scope: str | None = None) -> Query:
+    """Чаты пользователя. scope=None — все пространства; seller/autoservice/buyer —
+    строгое разделение по пространствам (личные чаты видны в рабочих scope, рабочие
+    чаты не протекают в buyer).
+    """
     participant_chat_ids = (
         db.query(ChatParticipant.chat_id)
         .filter(ChatParticipant.user_id == user_id)
         .scalar_subquery()
     )
-    conditions = [
-        Chat.id.in_(participant_chat_ids),
-        and_(
-            or_(Chat.chat_type == CHAT_TYPE_DIRECT, Chat.chat_type.is_(None)),
-            or_(Chat.buyer_id == user_id, Chat.seller_id == user_id),
-        ),
-    ]
+    if scope not in (CHAT_SCOPE_SELLER, CHAT_SCOPE_AUTOSERVICE, CHAT_SCOPE_BUYER):
+        scope = None
+    if scope is None:
+        conditions = [
+            Chat.id.in_(participant_chat_ids),
+            and_(
+                or_(Chat.chat_type == CHAT_TYPE_DIRECT, Chat.chat_type.is_(None)),
+                or_(Chat.buyer_id == user_id, Chat.seller_id == user_id),
+            ),
+        ]
+    else:
+        participant_types = {
+            CHAT_SCOPE_SELLER: (
+                CHAT_TYPE_ORGANIZATION,
+                CHAT_TYPE_SELLERS,
+                CHAT_TYPE_CUSTOM,
+                _LEGACY_DIRECTORS_CHAT_TYPE,
+            ),
+            CHAT_SCOPE_AUTOSERVICE: (
+                CHAT_TYPE_ORGANIZATION,
+                CHAT_TYPE_CUSTOM,
+                CHAT_TYPE_AUTOSERVICE,
+            ),
+            CHAT_SCOPE_BUYER: (CHAT_TYPE_CUSTOM,),
+        }[scope]
+        conditions = [
+            and_(
+                Chat.id.in_(participant_chat_ids),
+                Chat.chat_type.in_(participant_types),
+            ),
+        ]
+        if scope == CHAT_SCOPE_SELLER:
+            conditions.append(
+                and_(
+                    or_(Chat.chat_type == CHAT_TYPE_DIRECT, Chat.chat_type.is_(None)),
+                    or_(Chat.buyer_id == user_id, Chat.seller_id == user_id),
+                )
+            )
+        else:
+            conditions.append(
+                and_(
+                    or_(
+                        Chat.chat_type == CHAT_TYPE_DIRECT,
+                        Chat.chat_type.is_(None),
+                        Chat.chat_type == CHAT_TYPE_AUTOSERVICE,
+                    ),
+                    Chat.buyer_id == user_id,
+                )
+            )
     autoservice_org_ids = _autoservice_org_ids_with_chat_permission(db, user_id)
-    if autoservice_org_ids:
+    if autoservice_org_ids and scope in (None, CHAT_SCOPE_AUTOSERVICE):
         conditions.append(
             and_(
                 Chat.chat_type == CHAT_TYPE_AUTOSERVICE,

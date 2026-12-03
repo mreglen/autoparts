@@ -5,6 +5,7 @@ import { logout } from '../../redux/slices/AuthSlice';
 import { selectCartSummary } from '../../redux/slices/CartSlice';
 import { fetchAdminOrganizationPhone } from '../../redux/slices/PublicInfoSlice';
 import { fetchUnreadCount } from '../../redux/slices/ChatSlice';
+import { getChatScope } from '../../utils/chatScope';
 import { selectTotalUnreadCount } from '../../utils/chatUnread';
 import Search from './Search/Search';
 import { useShowSiteReviews } from '../../utils/siteReviewsPublic';
@@ -56,6 +57,7 @@ export default function Navigation() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { user, token } = useSelector((state) => state.auth);
+  const autoserviceOrganizationId = useSelector((state) => state.publicInfo?.autoserviceOrganizationId || null);
   const cartData = useSelector(selectCartSummary);
   const { adminOrganizationPhone } = useSelector((state) => state.publicInfo);
   const totalUnreadCount = useSelector(selectTotalUnreadCount);
@@ -78,8 +80,11 @@ export default function Navigation() {
 
   useEffect(() => {
     dispatch(fetchAdminOrganizationPhone());
-    if (token) dispatch(fetchUnreadCount());
-  }, [dispatch, token]);
+    if (token) {
+      const scope = getChatScope(user, { autoserviceOrganizationId });
+      dispatch(fetchUnreadCount({ scope: scope === 'all' ? null : scope }));
+    }
+  }, [dispatch, token, user, autoserviceOrganizationId]);
 
   const handleLogout = () => {
     dispatch(logout());

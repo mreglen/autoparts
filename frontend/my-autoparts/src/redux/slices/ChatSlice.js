@@ -33,9 +33,11 @@ const mergeMessageWithTempReply = (serverMessage, tempMessage) => {
 // Получить список чатов пользователя
 export const fetchUserChats = createAsyncThunk(
     'chats/fetchUserChats',
-    async ({ skip = 0, limit = 50 }, { rejectWithValue }) => {
+    async ({ skip = 0, limit = 50, scope = null } = {}, { rejectWithValue }) => {
         try {
-            const response = await apiRequest(`/chats/?skip=${skip}&limit=${limit}`);
+            const params = new URLSearchParams({ skip: String(skip), limit: String(limit) });
+            if (scope) params.set('scope', scope);
+            const response = await apiRequest(`/chats/?${params.toString()}`);
             return response;
         } catch (err) {
             return rejectWithValue(err?.response?.data?.detail || err?.message || 'Ошибка загрузки чатов');
@@ -124,10 +126,10 @@ export const createCustomGroupChat = createAsyncThunk(
 
 export const deleteCustomChat = createAsyncThunk(
     'chats/deleteCustomChat',
-    async (chatId, { rejectWithValue, dispatch }) => {
+    async (chatId, { rejectWithValue, dispatch, getState }) => {
         try {
             await apiRequest(`/chats/${chatId}`, { method: 'DELETE' });
-            dispatch(fetchUserChats({}));
+            dispatch(fetchUserChats({ scope: getState().chats.chatsScope }));
             return chatId;
         } catch (err) {
             return rejectWithValue(err?.response?.data?.detail || err?.message || 'Ошибка удаления чата');
@@ -234,9 +236,10 @@ export const sendChatMedia = createAsyncThunk(
 // Получить количество непрочитанных сообщений
 export const fetchUnreadCount = createAsyncThunk(
     'chats/fetchUnreadCount',
-    async (_, { rejectWithValue }) => {
+    async ({ scope = null } = {}, { rejectWithValue }) => {
         try {
-            const response = await apiRequest('/chats/unread/count');
+            const qs = scope ? `?scope=${encodeURIComponent(scope)}` : '';
+            const response = await apiRequest(`/chats/unread/count${qs}`);
             return response.unread_count;
         } catch (err) {
             return rejectWithValue(err?.response?.data?.detail || err?.message || 'Ошибка загрузки непрочитанных');
@@ -298,6 +301,8 @@ const initialState = {
     unreadCount: 0,
     wsConnected: false,
     totalChats: 0,
+    /** scope последней загрузки списка чатов (для refresh-повторов). */
+    chatsScope: null,
     replyToMessage: null,
     typingByChatId: {},
     incomingChatAlert: null,
@@ -502,6 +507,7 @@ const chatSlice = createSlice({
                 state.loading = false;
                 state.chats = action.payload.chats;
                 state.totalChats = action.payload.total;
+                state.chatsScope = action.meta?.arg?.scope ?? null;
             })
             .addCase(fetchUserChats.rejected, (state, action) => {
                 state.loading = false;
