@@ -21,6 +21,8 @@ class AutoserviceChatVehicleBrief(BaseModel):
     plate: Optional[str] = None
     vin: Optional[str] = None
 
+    model_config = {"from_attributes": True}
+
 
 class AutoserviceChatBookingBrief(BaseModel):
     id: int
