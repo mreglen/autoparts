@@ -822,19 +822,26 @@ def get_employee_payroll_info(
     last_day = monthrange(year, month)[1]
     end_of_month = datetime(year, month, last_day, 23, 59, 59)
 
+    paid_filters = [
+        AutoserviceExpense.organization_id == org_id,
+        AutoserviceExpense.employee_id == employee_id,
+        AutoserviceExpense.type == "salary",
+        AutoserviceExpense.expense_date <= end_of_month,
+        AutoserviceExpense.is_deleted == False,
+    ]
     if employee.salary_type == "fixed":
         total_accrued = (
             employee.salary_amount or Decimal("0.00")
             if employee.is_active
             else Decimal("0.00")
         )
+        paid_filters.append(AutoserviceExpense.expense_date >= start_of_month)
     else:
         total_accrued = (
             db.query(AutoservicePayrollAccrual)
             .filter(
                 AutoservicePayrollAccrual.organization_id == org_id,
                 AutoservicePayrollAccrual.employee_id == employee_id,
-                AutoservicePayrollAccrual.accrued_at >= start_of_month,
                 AutoservicePayrollAccrual.accrued_at <= end_of_month,
             )
             .with_entities(func.sum(AutoservicePayrollAccrual.amount))
@@ -844,14 +851,7 @@ def get_employee_payroll_info(
 
     total_paid = (
         db.query(AutoserviceExpense)
-        .filter(
-            AutoserviceExpense.organization_id == org_id,
-            AutoserviceExpense.employee_id == employee_id,
-            AutoserviceExpense.type == "salary",
-            AutoserviceExpense.expense_date >= start_of_month,
-            AutoserviceExpense.expense_date <= end_of_month,
-            AutoserviceExpense.is_deleted == False,
-        )
+        .filter(*paid_filters)
         .with_entities(func.sum(AutoserviceExpense.amount))
         .scalar()
         or Decimal("0.00")
