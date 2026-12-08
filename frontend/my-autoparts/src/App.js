@@ -129,6 +129,7 @@ const RepairOrderPaymentReceiptPrintPage = lazy(() => import('./pages/Autoservic
 const AutoserviceWelcomePage = lazy(() => import('./pages/Autoservice/AutoserviceWelcomePage'));
 const AutoserviceRepairBookingPage = lazy(() => import('./pages/Autoservice/AutoserviceRepairBookingPage'));
 const AutoservicePlannerPage = lazy(() => import('./pages/Autoservice/AutoservicePlannerPage'));
+const AutoservicePlannerTVPage = lazy(() => import('./pages/Autoservice/AutoservicePlannerTVPage'));
 const AutoserviceFinancePage = lazy(() => import('./pages/Autoservice/AutoserviceFinancePage'));
 const AutoserviceExpenseFormPage = lazy(() => import('./pages/Autoservice/AutoserviceExpenseFormPage'));
 const AutoserviceMyPayrollPage = lazy(() => import('./pages/Autoservice/AutoserviceMyPayrollPage'));
@@ -1139,6 +1140,16 @@ function App() {
           <Route
             path="/autoservice/planner"
             element={<AutoserviceStaffRoute section="planner" />}
+          />
+          <Route
+            path="/autoservice/planner-tv"
+            element={
+              <RequireAuth>
+                <LazyRoute>
+                  <AutoservicePlannerTVPage />
+                </LazyRoute>
+              </RequireAuth>
+            }
           />
           <Route
             path="/autoservice/clients"
