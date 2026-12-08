@@ -16,6 +16,7 @@ function readConsentSettled() {
 export default function CookieBanner() {
   const location = useLocation();
   const isAuthRoute = location.pathname.startsWith('/auth');
+  const isTvRoute = location.pathname.startsWith('/autoservice/planner-tv');
   const [visible, setVisible] = useState(() => !readConsentSettled());
 
   const saveConsent = useCallback((value) => {
@@ -30,7 +31,7 @@ export default function CookieBanner() {
   const handleAccept = useCallback(() => saveConsent('1'), [saveConsent]);
   const handleReject = useCallback(() => saveConsent('0'), [saveConsent]);
 
-  if (!visible) {
+  if (!visible || isTvRoute) {
     return null;
   }
 

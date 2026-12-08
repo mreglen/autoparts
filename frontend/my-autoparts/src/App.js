@@ -522,6 +522,16 @@ function App() {
       <Routes>
         <Route path="/auth" element={<Authorization />} />
         <Route path="/auth/password-reset" element={<PasswordReset />} />
+        <Route
+          path="/autoservice/planner-tv"
+          element={
+            <RequireAuth>
+              <LazyRoute>
+                <AutoservicePlannerTVPage />
+              </LazyRoute>
+            </RequireAuth>
+          }
+        />
 
         <Route path="/" element={<MainLayout />}>
           <Route index element={<PwaHomeRedirect />} />
@@ -1140,16 +1150,6 @@ function App() {
           <Route
             path="/autoservice/planner"
             element={<AutoserviceStaffRoute section="planner" />}
-          />
-          <Route
-            path="/autoservice/planner-tv"
-            element={
-              <RequireAuth>
-                <LazyRoute>
-                  <AutoservicePlannerTVPage />
-                </LazyRoute>
-              </RequireAuth>
-            }
           />
           <Route
             path="/autoservice/clients"
