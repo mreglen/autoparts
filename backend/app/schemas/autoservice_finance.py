@@ -160,6 +160,7 @@ class AutoserviceOrderEconomicsRow(BaseModel):
     client_phone: str = ""
     vehicle: Optional[AutoserviceOrderEconomicsVehicle] = None
     scheduled_at: datetime
+    report_date: Optional[datetime] = None
     grand_total: Decimal = Decimal("0.00")
     parts_cost: Decimal = Decimal("0.00")
     payroll_total: Decimal = Decimal("0.00")

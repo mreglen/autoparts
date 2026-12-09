@@ -13,6 +13,7 @@ from app.services.autoservice_order_economics import (
     _money,
     _order_grand_total,
     _order_parts_cost,
+    _order_report_date,
     _payment_status,
     _preview_order_payroll,
     build_order_economics_report,
@@ -223,6 +224,26 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
         self.assertTrue(row["is_preliminary"])
         self.assertEqual(row["client_name"], "Иванов И.")
         self.assertEqual(row["vehicle"]["plate"], "A123BC")
+
+    def test_report_date_uses_closing_date(self):
+        order = _order(status="completed", scheduled_at=datetime(2026, 10, 28, 10, 0))
+        order.status_completed_at = datetime(2026, 11, 3, 15, 30)
+        order.scheduled_end_at = datetime(2026, 10, 30, 18, 0)
+        self.assertEqual(_order_report_date(order), datetime(2026, 11, 3, 15, 30))
+
+    def test_report_date_fallbacks(self):
+        open_order = _order(status="in_progress", scheduled_at=datetime(2026, 10, 28, 10, 0))
+        self.assertEqual(_order_report_date(open_order), datetime(2026, 10, 28, 10, 0))
+
+        open_order.scheduled_end_at = datetime(2026, 11, 2, 18, 0)
+        self.assertEqual(_order_report_date(open_order), datetime(2026, 11, 2, 18, 0))
+
+        open_order.status_completed_at = datetime(2026, 10, 29, 9, 0)
+        self.assertEqual(_order_report_date(open_order), datetime(2026, 11, 2, 18, 0))
+
+        cancelled = _order(status="cancelled", scheduled_at=datetime(2026, 10, 28, 10, 0))
+        cancelled.status_cancelled_at = datetime(2026, 11, 5, 12, 0)
+        self.assertEqual(_order_report_date(cancelled), datetime(2026, 11, 5, 12, 0))
 
     def test_labels(self):
         self.assertEqual(order_economics_status_label("completed"), "Закрыт")

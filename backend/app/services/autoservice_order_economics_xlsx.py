@@ -83,7 +83,7 @@ def _sheet_orders(wb: Workbook, items: list[dict]) -> None:
         "Заказ-наряд",
         "Клиент",
         "Автомобиль",
-        "Дата записи",
+        "Дата закрытия",
         "Сумма заказа",
         "Себестоимость запчастей",
         "Зарплата",
@@ -99,7 +99,7 @@ def _sheet_orders(wb: Workbook, items: list[dict]) -> None:
         ws.cell(row=index, column=1, value=row["order_number"])
         ws.cell(row=index, column=2, value=row["client_name"])
         ws.cell(row=index, column=3, value=_vehicle_label(row.get("vehicle")))
-        ws.cell(row=index, column=4, value=naive_datetime(row["scheduled_at"]))
+        ws.cell(row=index, column=4, value=naive_datetime(row.get("report_date") or row["scheduled_at"]))
         ws.cell(row=index, column=5, value=row["grand_total"])
         ws.cell(row=index, column=6, value=row["parts_cost"])
         ws.cell(row=index, column=7, value=row["payroll_total"])

@@ -1093,7 +1093,7 @@ export default function AutoserviceReportsPage() {
             ) : null}
 
             <p className="text-sm text-ink-muted">
-              {economicsSummary.count ?? 0} заказ-наряд{economicsSummary.count === 1 ? '' : economicsSummary.count >= 2 && economicsSummary.count <= 4 ? 'а' : 'ов'} за период
+              {economicsSummary.count ?? 0} заказ-наряд{economicsSummary.count === 1 ? '' : economicsSummary.count >= 2 && economicsSummary.count <= 4 ? 'а' : 'ов'} за период по дате закрытия
             </p>
           </div>
 
@@ -1179,7 +1179,7 @@ export default function AutoserviceReportsPage() {
                             <span className="text-ink-muted">{vehicleLabel(row.vehicle)}</span>
                             <span className="mx-1 text-ink-muted">·</span>
                             <span className="text-ink-faint">
-                              {row.scheduled_at ? formatWallClockDateTime(row.scheduled_at) : '—'}
+                              {(row.report_date || row.scheduled_at) ? formatWallClockDateTime(row.report_date || row.scheduled_at) : '—'}
                             </span>
                           </p>
                         </div>
@@ -1264,7 +1264,7 @@ export default function AutoserviceReportsPage() {
                               <div className="w-0 min-w-full truncate text-ink-muted">{vehicleLabel(row.vehicle)}</div>
                             </td>
                             <td className={`w-28 whitespace-nowrap ${autoserviceListTdClass} tabular-nums text-ink-muted`}>
-                              {row.scheduled_at ? formatWallClockDateTime(row.scheduled_at) : '—'}
+                              {(row.report_date || row.scheduled_at) ? formatWallClockDateTime(row.report_date || row.scheduled_at) : '—'}
                             </td>
                             <td className={`w-28 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums font-semibold`}>
                               {formatFinanceCurrency(row.grand_total)}

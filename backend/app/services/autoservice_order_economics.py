@@ -5,7 +5,7 @@ from datetime import date, datetime, time
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.autoservice_client import AutoserviceClient
@@ -265,6 +265,19 @@ def _batch_payroll_totals(db: Session, order_ids: list[int]) -> dict[int, Decima
     return {order_id: _money(amount) for order_id, amount in rows}
 
 
+def _order_report_date(order: RepairOrder) -> datetime:
+    status = _normalize_status(order.status)
+    if status == "completed":
+        moment = getattr(order, "status_completed_at", None)
+        if moment:
+            return moment
+    if status == "cancelled":
+        moment = getattr(order, "status_cancelled_at", None)
+        if moment:
+            return moment
+    return getattr(order, "scheduled_end_at", None) or order.scheduled_at
+
+
 def _vehicle_brief(vehicle: GarageVehicle | None) -> dict | None:
     if vehicle is None:
         return None
@@ -300,6 +313,7 @@ def _build_order_row(
         "client_phone": display_client_phone(client.phone) if client else "",
         "vehicle": _vehicle_brief(order.vehicle),
         "scheduled_at": order.scheduled_at,
+        "report_date": _order_report_date(order),
         "grand_total": grand_total,
         "parts_cost": parts_cost,
         "payroll_total": payroll,
@@ -335,16 +349,35 @@ def build_order_economics_report(
     filters: OrderEconomicsFilters,
 ) -> dict:
     start, end = _period_bounds(filters.date_from, filters.date_to)
+    report_date = case(
+        (
+            RepairOrder.status.in_(tuple(_COMPLETED_STATUSES)),
+            func.coalesce(
+                RepairOrder.status_completed_at,
+                RepairOrder.scheduled_end_at,
+                RepairOrder.scheduled_at,
+            ),
+        ),
+        (
+            RepairOrder.status == "cancelled",
+            func.coalesce(
+                RepairOrder.status_cancelled_at,
+                RepairOrder.scheduled_end_at,
+                RepairOrder.scheduled_at,
+            ),
+        ),
+        else_=func.coalesce(RepairOrder.scheduled_end_at, RepairOrder.scheduled_at),
+    )
     query = (
         _order_economics_query(db)
         .filter(
             RepairOrder.organization_id == org_id,
-            RepairOrder.scheduled_at >= start,
-            RepairOrder.scheduled_at <= end,
+            report_date >= start,
+            report_date <= end,
         )
     )
     query = _apply_search_filter(query, filters.q)
-    orders = query.order_by(RepairOrder.scheduled_at.desc(), RepairOrder.id.desc()).all()
+    orders = query.order_by(report_date.desc(), RepairOrder.id.desc()).all()
 
     order_ids = [order.id for order in orders]
     paid_map = batch_paid_amounts(db, order_ids)
