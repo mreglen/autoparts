@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Планировщик — Свой Гараж</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+    --page-bg: #0a0a0a; --page-fg: #fff;
+    --header-range: #a3a3a3; --loading-hint: #737373;
+    --clock-main: #fff; --clock-sub: #a3a3a3;
+    --error-bg: rgba(127,29,29,.6); --error-border: #7f1d1d; --error-fg: #fca5a5;
+    --grid-bg: #171717; --grid-border: #262626;
+    --zone-head-bg: #171717; --zone-head-fg: #737373;
+    --day-text: #a3a3a3; --day-date: #e5e5e5; --day-date-today: #fff; --day-today-text: #93c5fd;
+    --day-today-bg: rgba(30,58,138,.7); --day-weekend-bg: rgba(127,29,29,.3);
+    --zone-label-bg: #171717; --zone-label-fg: #f5f5f5;
+    --row-border: rgba(38,38,38,.7); --cell-border: rgba(38,38,38,.6);
+    --cell-today-bg: rgba(30,58,138,.4); --cell-weekend-bg: rgba(127,29,29,.2);
+    --focus-ring: #fff;
+    --empty-fg: #737373; --footer-fg: #737373;
+    --overlay-bg: rgba(0,0,0,.8);
+    --modal-bg: #171717; --modal-border: #404040;
+    --modal-title: #fff; --modal-sub: #a3a3a3;
+    --modal-close: #a3a3a3; --modal-close-hover-bg: #262626; --modal-close-hover-fg: #fff;
+    --card-bg: rgba(38,38,38,.7); --card-label: #737373; --card-main: #fff; --card-sub: #d4d4d4;
+    --section-title: #a3a3a3; --row-divider: #262626;
+    --row-text: #f5f5f5; --row-text-dim: #a3a3a3; --row-sum: #fff;
+    --comment-text: #e5e5e5; --modal-hint: #737373;
+    --theme-btn-bg: #262626; --theme-btn-fg: #e5e5e5; --theme-btn-hover: #404040;
+    --login-bg: rgba(0,0,0,.85); --input-bg: #262626; --input-fg: #fff; --input-border: #404040;
+    --login-btn-bg: #3b82f6; --login-btn-fg: #fff; --login-error: #fca5a5;
+    background: var(--page-bg); color: var(--page-fg);
+  }
+  body.light {
+    --page-bg: #f5f5f5; --page-fg: #171717;
+    --header-range: #737373; --loading-hint: #a3a3a3;
+    --clock-main: #171717; --clock-sub: #737373;
+    --error-bg: #fef2f2; --error-border: #fca5a5; --error-fg: #b91c1c;
+    --grid-bg: #fff; --grid-border: #d4d4d4;
+    --zone-head-bg: #fafafa; --zone-head-fg: #737373;
+    --day-text: #737373; --day-date: #262626; --day-date-today: #1e3a8a; --day-today-text: #1d4ed8;
+    --day-today-bg: #dbeafe; --day-weekend-bg: #fef2f2;
+    --zone-label-bg: #fff; --zone-label-fg: #171717;
+    --row-border: #e5e5e5; --cell-border: #e5e5e5;
+    --cell-today-bg: #eff6ff; --cell-weekend-bg: rgba(254,242,242,.6);
+    --focus-ring: #2563eb;
+    --empty-fg: #a3a3a3; --footer-fg: #a3a3a3;
+    --overlay-bg: rgba(0,0,0,.6);
+    --modal-bg: #fff; --modal-border: #d4d4d4;
+    --modal-title: #171717; --modal-sub: #737373;
+    --modal-close: #a3a3a3; --modal-close-hover-bg: #f5f5f5; --modal-close-hover-fg: #171717;
+    --card-bg: #f5f5f5; --card-label: #737373; --card-main: #171717; --card-sub: #525252;
+    --section-title: #737373; --row-divider: #e5e5e5;
+    --row-text: #171717; --row-text-dim: #737373; --row-sum: #171717;
+    --comment-text: #262626; --modal-hint: #a3a3a3;
+    --theme-btn-bg: #fff; --theme-btn-fg: #404040; --theme-btn-hover: #e5e5e5;
+    --login-bg: rgba(0,0,0,.6); --input-bg: #fff; --input-fg: #171717; --input-border: #d4d4d4;
+    --login-btn-bg: #2563eb; --login-btn-fg: #fff; --login-error: #b91c1c;
+  }
+
+  header.tv-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 24px; padding: 16px 32px; flex-shrink: 0;
+  }
+  .tv-title-row { display: flex; align-items: baseline; gap: 20px; min-width: 0; }
+  .tv-title { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 0; white-space: nowrap; }
+  .tv-range { font-size: 20px; font-weight: 500; color: var(--header-range); white-space: nowrap; }
+  .tv-loading-hint { font-size: 14px; color: var(--loading-hint); white-space: nowrap; }
+  .tv-header-right { display: flex; align-items: center; gap: 24px; }
+  .tv-clock { text-align: right; line-height: 1.15; }
+  .tv-clock-main { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--clock-main); }
+  .tv-clock-sub { font-size: 14px; text-transform: capitalize; color: var(--clock-sub); }
+
+  .tv-btn {
+    border: 0; cursor: pointer; font: inherit; border-radius: 12px;
+    padding: 10px 16px; font-size: 16px; font-weight: 500;
+    background: var(--theme-btn-bg); color: var(--theme-btn-fg);
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .tv-btn:hover { background: var(--theme-btn-hover); }
+  body.light .tv-btn { box-shadow: inset 0 0 0 1px var(--input-border); }
+  .tv-btn:focus, .tv-btn.tv-focused { outline: none; box-shadow: 0 0 0 4px var(--focus-ring), 0 0 0 6px var(--page-bg); }
+  .tv-btn svg { width: 24px; height: 24px; }
+
+  .tv-error {
+    margin: 0 32px 12px; padding: 12px 20px; border-radius: 12px;
+    border: 1px solid var(--error-border); background: var(--error-bg); color: var(--error-fg);
+    font-size: 18px; flex-shrink: 0;
+  }
+
+  .tv-main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 32px 32px; }
+  .tv-empty { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--empty-fg); }
+
+  .tv-grid-wrap { overflow: hidden; border-radius: 16px; border: 1px solid var(--grid-border); background: var(--grid-bg); }
+  .tv-grid { display: grid; width: 100%; grid-template-columns: minmax(7rem, 9rem) repeat(7, minmax(0, 1fr)); }
+  .tv-day-head {
+    border-bottom: 1px solid var(--cell-border); padding: 12px 8px; text-align: center;
+  }
+  .tv-day-head .wd { font-size: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--day-text); }
+  .tv-day-head .dt { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--day-date); }
+  .tv-day-head.weekend { background: var(--day-weekend-bg); }
+  .tv-day-head.today { background: var(--day-today-bg); }
+  .tv-day-head.today .wd { color: var(--day-today-text); }
+  .tv-day-head.today .dt { color: var(--day-date-today); }
+
+  .tv-zone-head {
+    position: sticky; left: 0; z-index: 30;
+    border-bottom: 1px solid var(--cell-border); border-right: 1px solid var(--cell-border);
+    padding: 12px 16px; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+    background: var(--zone-head-bg); color: var(--zone-head-fg);
+  }
+  .tv-zone-label {
+    position: sticky; left: 0; z-index: 10;
+    border-bottom: 1px solid var(--row-border); border-right: 1px solid var(--cell-border);
+    padding: 12px 16px; font-size: 18px; font-weight: 600; line-height: 1.3;
+    background: var(--zone-label-bg); color: var(--zone-label-fg);
+  }
+  .tv-zone-row {
+    grid-column: 2 / 9; position: relative; min-height: 4.5rem;
+    border-bottom: 1px solid var(--row-border);
+  }
+  .tv-zone-cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); }
+  .tv-zone-cells > div { border-right: 1px solid var(--cell-border); }
+  .tv-zone-cells > div.today { background: var(--cell-today-bg); }
+  .tv-zone-cells > div.weekend { background: var(--cell-weekend-bg); }
+  .tv-bars { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); padding: 4px 0; }
+
+  .tv-bar {
+    position: relative; margin: 2px 4px; min-width: 0; overflow: hidden;
+    border: 0; border-radius: 8px; padding: 8px 12px; text-align: left; cursor: pointer;
+    font: inherit; color: #fff;
+  }
+  .tv-bar .bar-time { display: block; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tv-bar .bar-title { display: block; margin-top: 2px; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tv-bar.pending { background: rgba(245,158,11,.9); color: #171717; }
+  .tv-bar.in_progress { background: #2563eb; }
+  .tv-bar.done { background: #0ea5e9; }
+  .tv-bar.completed { background: #525252; color: #f5f5f5; }
+  .tv-bar.cancelled { background: #737373; color: #e5e5e5; text-decoration: line-through; }
+  .tv-bar.inspection { background: #059669; }
+  body.light .tv-bar.pending { color: #171717; }
+  .tv-bar.continues-past { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .tv-bar.continues-from { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  .tv-bar.tv-focused { z-index: 10; outline: none; box-shadow: 0 0 0 4px var(--focus-ring), 0 0 0 6px var(--page-bg); }
+
+  footer.tv-footer {
+    display: flex; align-items: center; justify-content: center; gap: 32px;
+    padding: 10px 32px; flex-shrink: 0; font-size: 14px; color: var(--footer-fg);
+  }
+
+  .tv-overlay {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    background: var(--overlay-bg); padding: 24px;
+  }
+  .tv-modal {
+    width: 100%; max-width: 768px; max-height: 100%; overflow-y: auto;
+    background: var(--modal-bg); color: var(--modal-title);
+    border-radius: 16px; padding: 32px; box-shadow: 0 25px 50px rgba(0,0,0,.5);
+    outline: 1px solid var(--modal-border);
+  }
+  .tv-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .tv-modal h2 { margin: 0; font-size: 30px; font-weight: 700; color: var(--modal-title); }
+  .tv-modal .sub { margin: 4px 0 0; font-size: 18px; color: var(--modal-sub); }
+  .tv-modal-close {
+    border: 0; background: none; cursor: pointer; font-size: 30px; line-height: 1;
+    color: var(--modal-close); padding: 4px 10px; border-radius: 9999px;
+  }
+  .tv-modal-close:hover { background: var(--modal-close-hover-bg); color: var(--modal-close-hover-fg); }
+  .tv-cards { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .tv-card { background: var(--card-bg); border-radius: 12px; padding: 16px; }
+  .tv-card .lbl { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--card-label); }
+  .tv-card .main { margin-top: 4px; font-size: 20px; font-weight: 600; color: var(--card-main); }
+  .tv-card .main.big { font-size: 24px; font-weight: 700; }
+  .tv-card .sub2 { margin-top: 2px; font-size: 18px; color: var(--card-sub); }
+  .tv-section { margin-top: 24px; }
+  .tv-section h3 { margin: 0 0 8px; font-size: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--section-title); }
+  .tv-rows { margin: 8px 0 0; padding: 0; list-style: none; }
+  .tv-rows li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--row-divider); }
+  .tv-rows li:last-child { border-bottom: 0; }
+  .tv-rows .lt { flex: 1; min-width: 0; font-size: 18px; color: var(--row-text); }
+  .tv-rows .lt .dim { color: var(--row-text-dim); }
+  .tv-rows .ls { flex-shrink: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--row-sum); }
+  .tv-comment { margin-top: 8px; font-size: 18px; white-space: pre-wrap; color: var(--comment-text); }
+  .tv-modal-hint { margin-top: 32px; text-align: center; font-size: 14px; color: var(--modal-hint); }
+
+  .tv-login-card { width: 100%; max-width: 420px; background: var(--modal-bg); border-radius: 16px; padding: 32px; box-shadow: 0 25px 50px rgba(0,0,0,.5); outline: 1px solid var(--modal-border); }
+  .tv-login-card h1 { margin: 0 0 24px; font-size: 26px; font-weight: 700; color: var(--modal-title); text-align: center; }
+  .tv-login-card label { display: block; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--card-label); margin-bottom: 6px; }
+  .tv-login-card input {
+    width: 100%; padding: 12px 14px; margin-bottom: 16px; font: inherit; font-size: 18px;
+    background: var(--input-bg); color: var(--input-fg); border: 1px solid var(--input-border); border-radius: 10px;
+  }
+  .tv-login-card input:focus { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
+  .tv-login-btn {
+    width: 100%; padding: 14px; font: inherit; font-size: 18px; font-weight: 600;
+    background: var(--login-btn-bg); color: var(--login-btn-fg); border: 0; border-radius: 10px; cursor: pointer;
+  }
+  .tv-login-btn:disabled { opacity: .6; cursor: default; }
+  .tv-login-err { margin-top: 14px; font-size: 15px; color: var(--login-error); text-align: center; min-height: 20px; }
+  .tv-login-note { margin-top: 18px; font-size: 13px; color: var(--modal-hint); text-align: center; }
+</style>
+</head>
+<body class="dark">
+<div id="app">
+  <header class="tv-header">
+    <div class="tv-title-row">
+      <h1 class="tv-title">Планировщик</h1>
+      <span class="tv-range" id="weekRange"></span>
+      <span class="tv-loading-hint" id="loadingHint"></span>
+    </div>
+    <div class="tv-header-right">
+      <button type="button" class="tv-btn" id="themeBtn" aria-label="Переключить тему"></button>
+      <button type="button" class="tv-btn" id="logoutBtn" aria-label="Выйти">Выйти</button>
+      <div class="tv-clock">
+        <div class="tv-clock-main" id="clockMain"></div>
+        <div class="tv-clock-sub" id="clockSub"></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="tv-error" id="errorBox" style="display:none"></div>
+
+  <main class="tv-main" id="main">
+    <div class="tv-empty" id="emptyState">Загрузка…</div>
+    <div class="tv-grid-wrap" id="gridWrap" style="display:none">
+      <div class="tv-grid" id="grid"></div>
+    </div>
+  </main>
+
+  <footer class="tv-footer">
+    <span>◀ ▶ — неделя</span>
+    <span>▲ ▼ — выбор записи</span>
+    <span>Enter — открыть</span>
+    <span>▲ вверху — тема</span>
+    <span>Esc — назад</span>
+  </footer>
+</div>
+
+<div class="tv-overlay" id="loginOverlay" style="display:none">
+  <form class="tv-login-card" id="loginForm" autocomplete="off">
+    <h1>Свой Гараж</h1>
+    <label for="loginUser">Логин или телефон</label>
+    <input id="loginUser" name="username" type="text" autocomplete="username" required>
+    <label for="loginPass">Пароль</label>
+    <input id="loginPass" name="password" type="password" autocomplete="current-password" required>
+    <button type="submit" class="tv-login-btn" id="loginBtn">Войти</button>
+    <div class="tv-login-err" id="loginErr"></div>
+    <div class="tv-login-note">Планировщик для телевизора. Нужен доступ к разделу «Планировщик».</div>
+  </form>
+</div>
+
+<div class="tv-overlay" id="modalOverlay" style="display:none">
+  <div class="tv-modal" id="modalBox"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------- API base ----------
+  var API_BASE = '/server/api';
+  try {
+    var qs = location.search.match(/[?&]api_base=([^&]+)/);
+    if (qs) API_BASE = decodeURIComponent(qs[1]);
+  } catch (e) {}
+
+  var LS_ACCESS = 'tv_planner_access';
+  var LS_REFRESH = 'tv_planner_refresh';
+  var LS_THEME = 'sg-planner-tv-theme';
+  var RELOAD_MS = 2 * 60 * 1000;
+
+  var WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+
+  // ---------- tiny utils ----------
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function parseWallClockDate(value) {
+    if (value == null || value === '') return null;
+    if (value instanceof Date) return isNaN(value.getTime()) ? null : value;
+    var raw = String(value).trim();
+    if (!raw) return null;
+    var naive = raw.replace(' ', 'T').replace(/([zZ]|[+-]\d{2}:?\d{2})$/, '');
+    var d = new Date(naive.length === 10 ? naive + 'T00:00:00' : naive);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function getWeekStart(date) {
+    var value = new Date(date.getTime());
+    var weekday = (value.getDay() + 6) % 7;
+    value.setDate(value.getDate() - weekday);
+    value.setHours(0, 0, 0, 0);
+    return value;
+  }
+  function toIsoDate(date) {
+    return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+  }
+  function addDays(date, days) {
+    var next = new Date(date.getTime());
+    next.setDate(next.getDate() + days);
+    return next;
+  }
+  function formatClock(date) {
+    return pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+  }
+  function formatDayHeader(isoDate) {
+    var parts = String(isoDate).split('-');
+    return parts.length === 3 ? parts[2] + '.' + parts[1] : isoDate;
+  }
+  function formatWeekRange(startIso, endIso) {
+    var year = String(startIso).slice(0, 4);
+    return formatDayHeader(startIso) + ' – ' + formatDayHeader(endIso) + ' · ' + year;
+  }
+  function formatDateTimeFull(value) {
+    var date = parseWallClockDate(value);
+    if (!date) return '—';
+    return pad2(date.getDate()) + '.' + pad2(date.getMonth() + 1) + '.' + date.getFullYear() +
+      ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+  }
+  function formatMoney(value) {
+    var n = Number(value);
+    if (isNaN(n)) return '0';
+    return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  // ---------- planner layout (port of autoservicePlannerLayout.js) ----------
+  var OPEN_ORDER_STATUSES = { pending: true, in_progress: true };
+  function plannerItemEndDate(item, now) {
+    if (!item || item.kind === 'inspection') return null;
+    now = now || new Date();
+    var start = parseWallClockDate(item.scheduled_at);
+    var end = parseWallClockDate(item.scheduled_end_at);
+    var valid = !!end && (!start || end > start);
+    if (OPEN_ORDER_STATUSES[item.status]) return valid ? end : now;
+    return valid ? end : null;
+  }
+  function assignPlannerLanes(items, dayIsos, now) {
+    now = now || new Date();
+    var weekEnd = dayIsos.length ? new Date(dayIsos[dayIsos.length - 1] + 'T23:59:59.999') : null;
+    var placed = [];
+    var i, j;
+    for (i = 0; i < (items || []).length; i++) {
+      var item = items[i];
+      var start = parseWallClockDate(item.scheduled_at);
+      if (!start) continue;
+      var end = plannerItemEndDate(item, now);
+      var startIdx = -1;
+      for (j = 0; j < dayIsos.length; j++) { if (dayIsos[j] === toIsoDate(start)) { startIdx = j; break; } }
+      var continuesFromPrevWeek = false;
+      if (startIdx < 0) {
+        if (!end || toIsoDate(end) < dayIsos[0]) continue;
+        startIdx = 0;
+        continuesFromPrevWeek = true;
+      }
+      var endIdx = startIdx;
+      var continuesPastWeek = false;
+      if (end) {
+        var idx = -1;
+        for (j = 0; j < dayIsos.length; j++) { if (dayIsos[j] === toIsoDate(end)) { idx = j; break; } }
+        if (idx >= 0) {
+          endIdx = Math.max(idx, startIdx);
+        } else if (weekEnd && end > weekEnd) {
+          endIdx = 6;
+          continuesPastWeek = true;
+        }
+      }
+      var inspectionIdx = -1;
+      var inspectionDayIdx = -1;
+      var inspection = parseWallClockDate(item.inspection_scheduled_at);
+      if (inspection) {
+        var iIdx = -1;
+        for (j = 0; j < dayIsos.length; j++) { if (dayIsos[j] === toIsoDate(inspection)) { iIdx = j; break; } }
+        inspectionDayIdx = iIdx;
+        if (iIdx >= startIdx && iIdx <= endIdx) inspectionIdx = iIdx;
+      }
+      placed.push({
+        item: item, startIdx: startIdx, endIdx: endIdx,
+        inspectionIdx: inspectionIdx, inspectionDayIdx: inspectionDayIdx,
+        continuesPastWeek: continuesPastWeek, continuesFromPrevWeek: continuesFromPrevWeek,
+      });
+    }
+    var subCount = dayIsos.length * 2;
+    placed.sort(function (a, b) {
+      if (a.startIdx !== b.startIdx) return a.startIdx - b.startIdx;
+      var aSpan = a.endIdx - a.startIdx;
+      var bSpan = b.endIdx - b.startIdx;
+      if (aSpan !== bSpan) return bSpan - aSpan;
+      var at = parseWallClockDate(a.item.scheduled_at);
+      var bt = parseWallClockDate(b.item.scheduled_at);
+      var aTime = at ? at.getTime() : 0;
+      var bTime = bt ? bt.getTime() : 0;
+      if (aTime !== bTime) return aTime - bTime;
+      return (a.item.id || 0) - (b.item.id || 0);
+    });
+    var lanes = [];
+    function isFree(lane, subStart, subEnd) {
+      for (var s = subStart; s <= subEnd; s++) { if (lane[s]) return false; }
+      return true;
+    }
+    function occupy(lane, subStart, subEnd) {
+      for (var s = subStart; s <= subEnd; s++) lane[s] = true;
+    }
+    for (i = 0; i < placed.length; i++) {
+      var entry = placed[i];
+      var ranges = [[entry.startIdx * 2, entry.endIdx * 2 + 1]];
+      var placedEntry = false;
+      for (var laneIdx = 0; laneIdx < lanes.length && !placedEntry; laneIdx++) {
+        for (var r = 0; r < ranges.length; r++) {
+          var subStart = ranges[r][0], subEnd = ranges[r][1];
+          if (isFree(lanes[laneIdx], subStart, subEnd)) {
+            occupy(lanes[laneIdx], subStart, subEnd);
+            entry.subStart = subStart; entry.subEnd = subEnd; entry.lane = laneIdx;
+            placedEntry = true;
+            break;
+          }
+        }
+      }
+      if (!placedEntry) {
+        var lane = [];
+        for (j = 0; j < subCount; j++) lane.push(false);
+        var ns = ranges[0][0], ne = ranges[0][1];
+        occupy(lane, ns, ne);
+        entry.subStart = ns; entry.subEnd = ne; entry.lane = lanes.length;
+        lanes.push(lane);
+      }
+    }
+    // Маркер осмотра вне полосы заказ-наряда.
+    for (i = 0; i < placed.length; i++) {
+      entry = placed[i];
+      var dayIdx = entry.inspectionDayIdx;
+      if (dayIdx < 0 || (dayIdx >= entry.startIdx && dayIdx <= entry.endIdx)) continue;
+      var mSubStart = dayIdx * 2;
+      var mSubEnd = mSubStart + 1;
+      var mLane = -1;
+      for (j = 0; j < lanes.length; j++) {
+        if (isFree(lanes[j], mSubStart, mSubEnd)) { mLane = j; break; }
+      }
+      if (mLane < 0) {
+        mLane = lanes.length;
+        var newLane = [];
+        for (var k = 0; k < subCount; k++) newLane.push(false);
+        lanes.push(newLane);
+      }
+      occupy(lanes[mLane], mSubStart, mSubEnd);
+      entry.inspectionMarker = { dayIdx: dayIdx, lane: mLane };
+    }
+    return placed;
+  }
+
+  // ---------- status / labels ----------
+  var STATUS_LABELS = {
+    pending: 'Ожидание', in_progress: 'В работе', done: 'Выполнен',
+    completed: 'Закрыт', cancelled: 'Отменён',
+  };
+  function normalizeStatus(status) {
+    if (status === 'accepted' || status === 'open') return 'pending';
+    if (status === 'ready' || status === 'issued') return 'completed';
+    return status;
+  }
+  function barClass(item) {
+    if (item && item.kind === 'inspection') return 'inspection';
+    var s = normalizeStatus(item && item.status);
+    return STATUS_LABELS[s] ? s : 'pending';
+  }
+  function itemKey(item) { return (item.kind || 'order') + '-' + item.id; }
+  function itemTimeLabel(item) {
+    if (item && item.kind === 'inspection') {
+      return (item.preferred_time || '').slice(0, 5) || '—';
+    }
+    var start = parseWallClockDate(item && item.scheduled_at);
+    if (!start) return '—';
+    var end = plannerItemEndDate(item);
+    if (!end) return formatClock(start);
+    return formatClock(start) + '–' + formatClock(end);
+  }
+  function itemTitle(item) {
+    var first = String((item && item.client_name) || '').trim().split(/\s+/)[0] || '—';
+    var parts = [first];
+    if (item && item.vehicle_make) parts.push(item.vehicle_make);
+    return parts.join(' ');
+  }
+
+  // ---------- state ----------
+  var state = {
+    accessToken: null,
+    refreshToken: null,
+    plannerData: null,
+    loading: false,
+    error: '',
+    weekStart: getWeekStart(new Date()),
+    focusIndex: null,
+    themeFocused: false,
+    modalItem: null,       // inspection item или {loading:true} или order data
+    modalKind: null,       // 'order' | 'inspection'
+    theme: 'dark',
+  };
+
+  // ---------- theme ----------
+  function applyTheme() {
+    document.body.className = state.theme === 'light' ? 'light' : 'dark';
+    var btn = $('themeBtn');
+    btn.innerHTML = state.theme === 'dark'
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>Светлая'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>Тёмная';
+    btn.setAttribute('aria-label', state.theme === 'dark' ? 'Включить светлую тему' : 'Включить тёмную тему');
+    btn.className = 'tv-btn' + (state.themeFocused ? ' tv-focused' : '');
+  }
+  function toggleTheme() {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(LS_THEME, state.theme); } catch (e) {}
+    applyTheme();
+  }
+  try {
+    state.theme = localStorage.getItem(LS_THEME) === 'light' ? 'light' : 'dark';
+  } catch (e) {}
+
+  // ---------- http (XHR, без fetch — максимум совместимости) ----------
+  function xhr(method, url, body, headers) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest();
+      x.open(method, url, true);
+      if (headers) {
+        for (var k in headers) { if (headers.hasOwnProperty(k)) x.setRequestHeader(k, headers[k]); }
+      }
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        var text = x.responseText || '';
+        var data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+        if (x.status >= 200 && x.status < 300) {
+          resolve(data);
+        } else {
+          var err = new Error((data && (data.detail || data.message)) || ('HTTP ' + x.status));
+          err.status = x.status;
+          err.data = data;
+          reject(err);
+        }
+      };
+      x.onerror = function () { reject(new Error('Сеть недоступна')); };
+      x.ontimeout = function () { reject(new Error('Таймаут запроса')); };
+      x.timeout = 30000;
+      if (body != null) x.send(body); else x.send();
+    });
+  }
+
+  function doRefresh() {
+    if (!state.refreshToken) return Promise.reject(new Error('no refresh token'));
+    return xhr('POST', API_BASE + '/auth/refresh', JSON.stringify({ refresh_token: state.refreshToken }), {
+      'Content-Type': 'application/json',
+    }).then(function (data) {
+      state.accessToken = data.access_token;
+      state.refreshToken = data.refresh_token || state.refreshToken;
+      saveTokens();
+      return state.accessToken;
+    });
+  }
+
+  function api(path, options) {
+    options = options || {};
+    var retried = false;
+    function once() {
+      var headers = { 'Accept': 'application/json' };
+      if (state.accessToken) headers['Authorization'] = 'Bearer ' + state.accessToken;
+      var body = options.body;
+      if (body && typeof body === 'object' && !(body instanceof FormData)) {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(body);
+      }
+      return xhr(options.method || 'GET', API_BASE + path, body, headers);
+    }
+    return once().catch(function (err) {
+      if (err.status === 401 && !retried && state.refreshToken) {
+        retried = true;
+        return doRefresh().then(once);
+      }
+      throw err;
+    });
+  }
+
+  // ---------- auth ----------
+  function saveTokens() {
+    try {
+      if (state.accessToken) localStorage.setItem(LS_ACCESS, state.accessToken);
+      else localStorage.removeItem(LS_ACCESS);
+      if (state.refreshToken) localStorage.setItem(LS_REFRESH, state.refreshToken);
+      else localStorage.removeItem(LS_REFRESH);
+    } catch (e) {}
+  }
+  function loadTokens() {
+    try {
+      state.accessToken = localStorage.getItem(LS_ACCESS);
+      state.refreshToken = localStorage.getItem(LS_REFRESH);
+    } catch (e) {}
+  }
+  function logout() {
+    state.accessToken = null;
+    state.refreshToken = null;
+    saveTokens();
+    state.plannerData = null;
+    closeModal();
+    showLogin('Выполнен выход');
+  }
+  function showLogin(errMsg) {
+    $('loginOverlay').style.display = 'flex';
+    $('loginErr').textContent = errMsg || '';
+    setTimeout(function () { $('loginUser').focus(); }, 50);
+  }
+  function hideLogin() { $('loginOverlay').style.display = 'none'; }
+
+  function login(username, password) {
+    var params = 'username=' + encodeURIComponent(username) + '&password=' + encodeURIComponent(password);
+    var headers = { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json' };
+    if (navigator.userAgent) params += '&user_agent=' + encodeURIComponent(navigator.userAgent.slice(0, 200));
+    return xhr('POST', API_BASE + '/auth/login', params, headers).then(function (data) {
+      state.accessToken = data.access_token;
+      state.refreshToken = data.refresh_token;
+      saveTokens();
+      hideLogin();
+      setError('');
+      load();
+    });
+  }
+
+  // ---------- data ----------
+  function weekStartIso() { return toIsoDate(state.weekStart); }
+  function dayHeaders() {
+    if (state.plannerData && state.plannerData.days && state.plannerData.days.length) {
+      return state.plannerData.days;
+    }
+    var out = [];
+    for (var i = 0; i < 7; i++) out.push({ date: toIsoDate(addDays(state.weekStart, i)) });
+    return out;
+  }
+  function dayIsos() {
+    var headers = dayHeaders();
+    var out = [];
+    for (var i = 0; i < headers.length; i++) out.push(String(headers[i].date).slice(0, 10));
+    return out;
+  }
+  function todayIso() { return toIsoDate(new Date()); }
+
+  function zoneEntries() {
+    var zones = (state.plannerData && state.plannerData.zones) || [];
+    var isos = dayIsos();
+    var out = [];
+    for (var i = 0; i < zones.length; i++) {
+      var zone = zones[i];
+      var orders = [];
+      var days = zone.days || [];
+      for (var d = 0; d < days.length; d++) {
+        var dayOrders = days[d].orders || [];
+        for (var o = 0; o < dayOrders.length; o++) orders.push(dayOrders[o]);
+      }
+      out.push({ zone: zone, entries: assignPlannerLanes(orders, isos) });
+    }
+    return out;
+  }
+
+  function focusableItems() {
+    var list = [];
+    var seen = {};
+    var zEntries = zoneEntries();
+    for (var z = 0; z < zEntries.length; z++) {
+      var sorted = zEntries[z].entries.slice().sort(function (a, b) {
+        if (a.lane !== b.lane) return a.lane - b.lane;
+        return a.startIdx - b.startIdx;
+      });
+      for (var i = 0; i < sorted.length; i++) {
+        var k = itemKey(sorted[i].item);
+        if (!seen[k]) { seen[k] = true; list.push(sorted[i]); }
+      }
+    }
+    return list;
+  }
+
+  function setError(msg) {
+    state.error = msg || '';
+    var box = $('errorBox');
+    if (state.error) { box.style.display = 'block'; box.textContent = state.error; }
+    else box.style.display = 'none';
+  }
+
+  function load() {
+    if (!state.accessToken) { showLogin(''); return Promise.resolve(); }
+    state.loading = true;
+    setError('');
+    $('loadingHint').textContent = 'обновление…';
+    return api('/autoservice/planner/week?week_start=' + weekStartIso()).then(function (data) {
+      state.plannerData = data;
+      state.loading = false;
+      $('loadingHint').textContent = '';
+      render();
+    }).catch(function (err) {
+      state.loading = false;
+      $('loadingHint').textContent = '';
+      if (err.status === 401 || err.status === 403) {
+        // 403 = нет права на планировщик — выкидываем на логин с пояснением
+        if (err.status === 401) { logout(); return; }
+        setError('Нет доступа к планировщику. Проверьте права пользователя.');
+      } else {
+        setError(err.message || 'Не удалось загрузить планировщик');
+      }
+      render();
+    });
+  }
+
+  // ---------- render ----------
+  function render() {
+    var headers = dayHeaders();
+    var isos = dayIsos();
+    var tIso = todayIso();
+    $('weekRange').textContent = isos.length ? formatWeekRange(isos[0], isos[isos.length - 1]) : '';
+
+    var zones = (state.plannerData && state.plannerData.zones) || [];
+    var zEntries = zoneEntries();
+
+    if (state.loading && !state.plannerData) {
+      $('emptyState').style.display = 'flex';
+      $('emptyState').textContent = 'Загрузка…';
+      $('gridWrap').style.display = 'none';
+      return;
+    }
+    if (!zones.length) {
+      $('emptyState').style.display = 'flex';
+      $('emptyState').textContent = 'Нет данных для отображения';
+      $('gridWrap').style.display = 'none';
+      return;
+    }
+    $('emptyState').style.display = 'none';
+    $('gridWrap').style.display = 'block';
+
+    var fItems = focusableItems();
+    if (state.focusIndex != null && state.focusIndex >= fItems.length) state.focusIndex = null;
+    var focusedKey = state.focusIndex != null && fItems[state.focusIndex]
+      ? itemKey(fItems[state.focusIndex].item) : null;
+
+    var html = '';
+    // Шапка дней
+    html += '<div class="tv-zone-head">Зона</div>';
+    for (var h = 0; h < headers.length; h++) {
+      var iso = String(headers[h].date).slice(0, 10);
+      var cls = 'tv-day-head' + (iso === tIso ? ' today' : (h >= 5 ? ' weekend' : ''));
+      html += '<div class="' + cls + '"><span class="wd">' + WEEKDAYS[h] + '</span> <span class="dt">' + formatDayHeader(iso) + '</span></div>';
+    }
+    // Строки зон
+    for (var z = 0; z < zEntries.length; z++) {
+      var ze = zEntries[z];
+      html += '<div class="tv-zone-label">' + esc(ze.zone.name || 'Без зоны') + '</div>';
+      html += '<div class="tv-zone-row"><div class="tv-zone-cells">';
+      for (var c = 0; c < isos.length; c++) {
+        var cIso = isos[c];
+        var cCls = (cIso === tIso ? 'today ' : '') + (c >= 5 ? 'weekend' : '');
+        html += '<div class="' + cCls + '"></div>';
+      }
+      html += '</div>';
+      if (ze.entries.length) {
+        html += '<div class="tv-bars">';
+        for (var e = 0; e < ze.entries.length; e++) {
+          var entry = ze.entries[e];
+          var item = entry.item;
+          var k = itemKey(item);
+          var barCls = 'tv-bar ' + barClass(item);
+          if (entry.continuesPastWeek) barCls += ' continues-past';
+          if (entry.continuesFromPrevWeek) barCls += ' continues-from';
+          html += '<button type="button" class="' + barCls + '" data-tv-key="' + esc(k) + '" ' +
+            'style="grid-column:' + (entry.subStart + 1) + ' / ' + (entry.subEnd + 2) + ';grid-row:' + (entry.lane + 1) + '">' +
+            '<span class="bar-time">' + esc(itemTimeLabel(item)) + '</span>' +
+            '<span class="bar-title">' + esc(itemTitle(item)) + '</span>' +
+            '</button>';
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+    }
+    $('grid').innerHTML = html;
+
+    // Клики по полосам
+    var bars = $('grid').querySelectorAll('.tv-bar');
+    for (var b = 0; b < bars.length; b++) {
+      bars[b].onclick = function () { openItemByKey(this.getAttribute('data-tv-key')); };
+    }
+
+    // Фокус: точечная подсветка по уже вычисленному ключу
+    var allBars = $('grid').querySelectorAll('.tv-bar');
+    for (var fb = 0; fb < allBars.length; fb++) {
+      var bk = allBars[fb].getAttribute('data-tv-key');
+      allBars[fb].className = allBars[fb].className.replace(/\s*tv-focused/g, '') + (bk === focusedKey ? ' tv-focused' : '');
+    }
+    if (focusedKey) {
+      for (var sb = 0; sb < allBars.length; sb++) {
+        if (allBars[sb].getAttribute('data-tv-key') === focusedKey) {
+          try { allBars[sb].scrollIntoView({ block: 'nearest' }); } catch (e) { try { allBars[sb].scrollIntoView(); } catch (e2) {} }
+          break;
+        }
+      }
+    }
+    $('themeBtn').className = 'tv-btn' + (state.themeFocused ? ' tv-focused' : '');
+  }
+
+  // ---------- modal ----------
+  function closeModal() {
+    state.modalItem = null;
+    state.modalKind = null;
+    $('modalOverlay').style.display = 'none';
+    $('modalBox').innerHTML = '';
+  }
+  function modalOpen() { return !!(state.modalItem || state.modalKind); }
+
+  function openItemByKey(key) {
+    var items = focusableItems();
+    for (var i = 0; i < items.length; i++) {
+      if (itemKey(items[i].item) === key) { openItem(items[i].item); return; }
+    }
+  }
+
+  function openItem(item) {
+    if (!item) return;
+    if (item.kind === 'inspection') {
+      state.modalKind = 'inspection';
+      state.modalItem = item;
+      renderInspectionModal(item);
+      return;
+    }
+    state.modalKind = 'order';
+    state.modalItem = { loading: true };
+    renderOrderModalLoading();
+    api('/autoservice/repair-orders/' + item.id).then(function (data) {
+      if (state.modalKind !== 'order') return;
+      state.modalItem = data;
+      renderOrderModal(data);
+    }).catch(function () {
+      closeModal();
+      setError('Не удалось загрузить заказ-наряд');
+    });
+  }
+
+  function renderOrderModalLoading() {
+    $('modalOverlay').style.display = 'flex';
+    $('modalBox').innerHTML = '<p style="padding:40px 0;text-align:center;font-size:20px;color:var(--modal-sub)">Загрузка…</p>';
+  }
+  function renderInspectionModal(item) {
+    var date = parseWallClockDate(item.scheduled_at);
+    var vehicle = [item.vehicle_make, item.vehicle_model].filter(Boolean).join(' ') || item.vehicle || '—';
+    var html = '';
+    html += '<div class="tv-modal-head"><div><h2>Запись на осмотр</h2>' +
+      (item.work_zone_name ? '<p class="sub">' + esc(item.work_zone_name) + '</p>' : '') + '</div>' +
+      '<button type="button" class="tv-modal-close" aria-label="Закрыть">×</button></div>';
+    html += '<div class="tv-cards">' +
+      '<div class="tv-card"><div class="lbl">Клиент</div><div class="main">' + esc(item.client_name || '—') + '</div>' +
+      (item.client_phone ? '<div class="sub2">' + esc(item.client_phone) + '</div>' : '') + '</div>' +
+      '<div class="tv-card"><div class="lbl">Автомобиль</div><div class="main">' + esc(vehicle) + '</div></div>' +
+      '<div class="tv-card"><div class="lbl">Дата и время</div><div class="main">' + (date ? formatDateTimeFull(item.scheduled_at) : '—') + '</div>' +
+      (item.preferred_time ? '<div class="sub2">в ' + esc(String(item.preferred_time).slice(0, 5)) + '</div>' : '') + '</div>' +
+      '</div>';
+    if (item.notes) {
+      html += '<div class="tv-section"><h3>Комментарий</h3><p class="tv-comment">' + esc(item.notes) + '</p></div>';
+    }
+    html += '<p class="tv-modal-hint">Enter / назад — закрыть</p>';
+    $('modalOverlay').style.display = 'flex';
+    $('modalBox').innerHTML = html;
+    bindModalClose();
+  }
+  function renderOrderModal(order) {
+    var status = normalizeStatus(order.status);
+    var vehicle = order.vehicle || {};
+    var vehicleLabel = [vehicle.make, vehicle.model].filter(Boolean).join(' ');
+    var works = order.works || [];
+    var shopParts = order.shop_parts || [];
+    var clientParts = order.client_parts || [];
+    var html = '';
+    html += '<div class="tv-modal-head"><div><h2>Заказ-наряд' + (order.order_number ? ' № ' + esc(order.order_number) : '') + '</h2>' +
+      '<p class="sub">' + esc(STATUS_LABELS[status] || status) +
+      (order.work_zone && order.work_zone.name ? ' · ' + esc(order.work_zone.name) : '') + '</p></div>' +
+      '<button type="button" class="tv-modal-close" aria-label="Закрыть">×</button></div>';
+    html += '<div class="tv-cards">' +
+      '<div class="tv-card"><div class="lbl">Клиент</div><div class="main">' + esc((order.client && order.client.name) || '—') + '</div>' +
+      (order.client && order.client.phone ? '<div class="sub2">' + esc(order.client.phone) + '</div>' : '') + '</div>' +
+      '<div class="tv-card"><div class="lbl">Автомобиль</div><div class="main">' + esc(vehicleLabel || '—') + '</div>' +
+      '<div class="sub2">' + esc([vehicle.plate, vehicle.year].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<div class="tv-card"><div class="lbl">Запись</div><div class="main">' + formatDateTimeFull(order.scheduled_at) + '</div>' +
+      (order.scheduled_end_at ? '<div class="sub2">до ' + formatDateTimeFull(order.scheduled_end_at) + '</div>' : '') + '</div>' +
+      '<div class="tv-card"><div class="lbl">Итого</div><div class="main big">' + formatMoney(order.grand_total) + ' ₽</div>' +
+      '<div class="sub2">' + (order.is_paid ? 'Оплачен' : 'Остаток ' + formatMoney(order.remaining_amount) + ' ₽') + '</div></div>' +
+      '</div>';
+    if (works.length) {
+      html += '<div class="tv-section"><h3>Работы</h3><ul class="tv-rows">';
+      for (var i = 0; i < works.length; i++) {
+        var w = works[i];
+        html += '<li><span class="lt">' + esc(w.title) + (Number(w.qty) > 1 ? ' <span class="dim">× ' + esc(w.qty) + '</span>' : '') + '</span>' +
+          '<span class="ls">' + formatMoney(w.line_sum) + ' ₽</span></li>';
+      }
+      html += '</ul></div>';
+    }
+    if (shopParts.length || clientParts.length) {
+      html += '<div class="tv-section"><h3>Запчасти</h3><ul class="tv-rows">';
+      for (var s = 0; s < shopParts.length; s++) {
+        var p = shopParts[s];
+        var name = [p.brand, p.title].filter(Boolean).join(' ') || p.title;
+        html += '<li><span class="lt">' + esc(name) + ' <span class="dim">× ' + esc(p.qty) + '</span></span>' +
+          '<span class="ls">' + formatMoney(Number(p.price_with_markup != null ? p.price_with_markup : (p.line_sum || 0)) * Number(p.qty != null ? p.qty : 1)) + ' ₽</span></li>';
+      }
+      for (var cp = 0; cp < clientParts.length; cp++) {
+        var pc = clientParts[cp];
+        html += '<li><span class="lt">' + esc(pc.title) + ' <span class="dim">× ' + esc(pc.qty) + ' · запчасть клиента</span></span></li>';
+      }
+      html += '</ul></div>';
+    }
+    if (order.client_comment) {
+      html += '<div class="tv-section"><h3>Комментарий клиента</h3><p class="tv-comment">' + esc(order.client_comment) + '</p></div>';
+    }
+    html += '<p class="tv-modal-hint">Enter / назад — закрыть</p>';
+    $('modalOverlay').style.display = 'flex';
+    $('modalBox').innerHTML = html;
+    bindModalClose();
+  }
+  function bindModalClose() {
+    var btns = $('modalBox').querySelectorAll('.tv-modal-close');
+    for (var i = 0; i < btns.length; i++) btns[i].onclick = closeModal;
+  }
+
+  // ---------- navigation ----------
+  function shiftWeek(delta) {
+    state.focusIndex = null;
+    state.themeFocused = false;
+    closeModal();
+    state.weekStart = addDays(state.weekStart, delta * 7);
+    load();
+  }
+  function moveFocus(delta) {
+    var items = focusableItems();
+    if (!items.length) return;
+    if (state.focusIndex == null || state.focusIndex >= items.length) {
+      state.focusIndex = delta > 0 ? 0 : items.length - 1;
+    } else {
+      state.focusIndex = Math.max(0, Math.min(items.length - 1, state.focusIndex + delta));
+    }
+    applyFocus();
+  }
+  function applyFocus() {
+    // Перерисовка только рамки фокуса — дёшево через классы
+    var items = focusableItems();
+    var focusedKey = state.focusIndex != null && items[state.focusIndex] ? itemKey(items[state.focusIndex].item) : null;
+    var bars = $('grid').querySelectorAll('.tv-bar');
+    for (var i = 0; i < bars.length; i++) {
+      var k = bars[i].getAttribute('data-tv-key');
+      bars[i].className = bars[i].className.replace(/\s*tv-focused/g, '') + (k === focusedKey ? ' tv-focused' : '');
+    }
+    if (focusedKey) {
+      for (var j = 0; j < bars.length; j++) {
+        if (bars[j].getAttribute('data-tv-key') === focusedKey) {
+          try { bars[j].scrollIntoView({ block: 'nearest' }); } catch (e) { try { bars[j].scrollIntoView(); } catch (e2) {} }
+          break;
+        }
+      }
+    }
+    $('themeBtn').className = 'tv-btn' + (state.themeFocused ? ' tv-focused' : '');
+  }
+
+  function onKeyDown(ev) {
+    var key = ev.key || ev.keyCode;
+    if (modalOpen()) {
+      if (key === 'Escape' || key === 'Enter' || key === 'Backspace' || key === 'BrowserBack') {
+        ev.preventDefault(); closeModal();
+      }
+      return;
+    }
+    // Поля логина не перехватываем
+    var tag = (ev.target && ev.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    if (key === 'ArrowLeft' || key === 'Left') { ev.preventDefault(); shiftWeek(-1); return; }
+    if (key === 'ArrowRight' || key === 'Right') { ev.preventDefault(); shiftWeek(1); return; }
+    if (key === 'ArrowDown' || key === 'Down') {
+      ev.preventDefault();
+      if (state.themeFocused) { state.themeFocused = false; if (focusableItems().length) { state.focusIndex = 0; applyFocus(); } return; }
+      moveFocus(1); return;
+    }
+    if (key === 'ArrowUp' || key === 'Up') {
+      ev.preventDefault();
+      if (state.themeFocused) return;
+      var upItems = focusableItems();
+      if (state.focusIndex == null || state.focusIndex <= 0 || state.focusIndex >= upItems.length) {
+        state.focusIndex = null; state.themeFocused = true; applyFocus();
+      } else { state.focusIndex -= 1; applyFocus(); }
+      return;
+    }
+    if (key === 'Enter') {
+      if (state.themeFocused) { ev.preventDefault(); toggleTheme(); return; }
+      var items = focusableItems();
+      if (state.focusIndex != null && items[state.focusIndex]) {
+        ev.preventDefault(); openItem(items[state.focusIndex].item);
+      }
+      return;
+    }
+    if (key === 'Escape' || key === 'Backspace' || key === 'BrowserBack') {
+      if (state.themeFocused) { ev.preventDefault(); state.themeFocused = false; applyFocus(); return; }
+      if (state.focusIndex != null) { ev.preventDefault(); state.focusIndex = null; applyFocus(); }
+    }
+  }
+  document.addEventListener('keydown', onKeyDown);
+
+  // ---------- clock ----------
+  function tickClock() {
+    var now = new Date();
+    $('clockMain').textContent = formatClock(now);
+    var days = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+    $('clockSub').textContent = days[now.getDay()] + ', ' + now.getDate() + ' ' +
+      ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][now.getMonth()];
+  }
+  setInterval(tickClock, 15000);
+  tickClock();
+
+  // ---------- boot ----------
+  $('themeBtn').onclick = function () { toggleTheme(); };
+  $('logoutBtn').onclick = function () { logout(); };
+  $('modalOverlay').onclick = function (ev) {
+    if (ev.target === $('modalOverlay')) closeModal();
+  };
+  $('loginForm').onsubmit = function (ev) {
+    ev.preventDefault();
+    var u = $('loginUser').value, p = $('loginPass').value;
+    if (!u || !p) return;
+    $('loginBtn').disabled = true;
+    $('loginErr').textContent = '';
+    login(u, p).catch(function (err) {
+      $('loginErr').textContent = (err && err.status === 401) ? 'Неверный логин или пароль' : (err.message || 'Ошибка входа');
+    }).then(function () { $('loginBtn').disabled = false; });
+  };
+
+  applyTheme();
+  loadTokens();
+  if (state.accessToken) {
+    load();
+  } else {
+    showLogin('');
+  }
+  setInterval(function () {
+    if (state.accessToken && $('loginOverlay').style.display === 'none') load();
+  }, RELOAD_MS);
+})();
+</script>
+</body>
+</html>
