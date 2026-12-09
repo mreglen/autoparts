@@ -10,7 +10,7 @@
   html, body { margin: 0; padding: 0; height: 100%; }
   body {
     font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    display: flex; flex-direction: column; overflow: hidden;
+    overflow: hidden;
     user-select: none; -webkit-user-select: none;
     --page-bg: #0a0a0a; --page-fg: #fff;
     --header-range: #a3a3a3; --loading-hint: #737373;
@@ -65,15 +65,14 @@
     --login-btn-bg: #2563eb; --login-btn-fg: #fff; --login-error: #b91c1c;
   }
 
-  header.tv-header {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 24px; padding: 16px 32px; flex-shrink: 0;
-  }
-  .tv-title-row { display: flex; align-items: baseline; gap: 20px; min-width: 0; }
-  .tv-title { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 0; white-space: nowrap; }
-  .tv-range { font-size: 20px; font-weight: 500; color: var(--header-range); white-space: nowrap; }
-  .tv-loading-hint { font-size: 14px; color: var(--loading-hint); white-space: nowrap; }
-  .tv-header-right { display: flex; align-items: center; gap: 24px; }
+  /* Шапка: float-раскладка */
+  header.tv-header { overflow: hidden; padding: 16px 32px; }
+  .tv-title-row { float: left; }
+  .tv-title { display: inline-block; vertical-align: baseline; font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 0 20px 0 0; }
+  .tv-range { font-size: 20px; font-weight: 500; color: var(--header-range); }
+  .tv-loading-hint { display: inline-block; margin-left: 12px; font-size: 14px; color: var(--loading-hint); }
+  .tv-header-right { float: right; }
+  .tv-header-right .tv-btn, .tv-header-right .tv-clock { display: inline-block; vertical-align: middle; margin-left: 20px; }
   .tv-clock { text-align: right; line-height: 1.15; }
   .tv-clock-main { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--clock-main); }
   .tv-clock-sub { font-size: 14px; text-transform: capitalize; color: var(--clock-sub); }
@@ -82,25 +81,34 @@
     border: 0; cursor: pointer; font: inherit; border-radius: 12px;
     padding: 10px 16px; font-size: 16px; font-weight: 500;
     background: var(--theme-btn-bg); color: var(--theme-btn-fg);
-    display: inline-flex; align-items: center; gap: 8px;
   }
   .tv-btn:hover { background: var(--theme-btn-hover); }
   body.light .tv-btn { box-shadow: inset 0 0 0 1px var(--input-border); }
   .tv-btn:focus, .tv-btn.tv-focused { outline: none; box-shadow: 0 0 0 4px var(--focus-ring), 0 0 0 6px var(--page-bg); }
-  .tv-btn svg { width: 24px; height: 24px; }
+  .tv-btn svg { width: 24px; height: 24px; vertical-align: middle; margin-right: 8px; }
 
   .tv-error {
     margin: 0 32px 12px; padding: 12px 20px; border-radius: 12px;
     border: 1px solid var(--error-border); background: var(--error-bg); color: var(--error-fg);
-    font-size: 18px; flex-shrink: 0;
+    font-size: 18px;
   }
 
-  .tv-main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 32px 32px; }
-  .tv-empty { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 24px; color: var(--empty-fg); }
+  .tv-main { overflow-y: auto; padding: 0 32px 32px; }
+  .tv-empty { text-align: center; padding-top: 15vh; font-size: 24px; color: var(--empty-fg); }
 
+  /* Сетка: float + absolute, без CSS Grid */
   .tv-grid-wrap { overflow: hidden; border-radius: 16px; border: 1px solid var(--grid-border); background: var(--grid-bg); }
-  .tv-grid { display: grid; width: 100%; grid-template-columns: minmax(7rem, 9rem) repeat(7, minmax(0, 1fr)); }
+  .tv-grid { width: 100%; }
+  .tv-head-row { overflow: hidden; }
+  .tv-zone-head {
+    float: left; width: 8rem;
+    border-bottom: 1px solid var(--cell-border); border-right: 1px solid var(--cell-border);
+    padding: 12px 16px; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+    background: var(--zone-head-bg); color: var(--zone-head-fg);
+  }
+  .tv-head-days { margin-left: 8rem; overflow: hidden; }
   .tv-day-head {
+    float: left; width: 14.2857%;
     border-bottom: 1px solid var(--cell-border); padding: 12px 8px; text-align: center;
   }
   .tv-day-head .wd { font-size: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--day-text); }
@@ -110,34 +118,29 @@
   .tv-day-head.today .wd { color: var(--day-today-text); }
   .tv-day-head.today .dt { color: var(--day-date-today); }
 
-  .tv-zone-head {
-    position: sticky; left: 0; z-index: 30;
-    border-bottom: 1px solid var(--cell-border); border-right: 1px solid var(--cell-border);
-    padding: 12px 16px; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
-    background: var(--zone-head-bg); color: var(--zone-head-fg);
-  }
+  .tv-zone-block { overflow: hidden; position: relative; }
   .tv-zone-label {
-    position: sticky; left: 0; z-index: 10;
+    float: left; width: 8rem;
     border-bottom: 1px solid var(--row-border); border-right: 1px solid var(--cell-border);
     padding: 12px 16px; font-size: 18px; font-weight: 600; line-height: 1.3;
     background: var(--zone-label-bg); color: var(--zone-label-fg);
+    overflow: hidden;
   }
-  .tv-zone-row {
-    grid-column: 2 / 9; position: relative; min-height: 4.5rem;
+  .tv-zone-body {
+    margin-left: 8rem; position: relative;
     border-bottom: 1px solid var(--row-border);
   }
-  .tv-zone-cells { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); }
-  .tv-zone-cells > div { border-right: 1px solid var(--cell-border); }
-  .tv-zone-cells > div.today { background: var(--cell-today-bg); }
-  .tv-zone-cells > div.weekend { background: var(--cell-weekend-bg); }
-  .tv-bars { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); padding: 4px 0; }
+  .tv-daycell { position: absolute; top: 0; bottom: 0; border-right: 1px solid var(--cell-border); }
+  .tv-daycell.today { background: var(--cell-today-bg); }
+  .tv-daycell.weekend { background: var(--cell-weekend-bg); }
 
   .tv-bar {
-    position: relative; margin: 2px 4px; min-width: 0; overflow: hidden;
+    position: absolute; z-index: 1;
+    height: 58px; margin: 0 4px; overflow: hidden;
     border: 0; border-radius: 8px; padding: 8px 12px; text-align: left; cursor: pointer;
     font: inherit; color: #fff;
   }
-  .tv-bar .bar-time { display: block; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .tv-bar .bar-time { display: block; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tv-bar .bar-title { display: block; margin-top: 2px; font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tv-bar.pending { background: rgba(245,158,11,.9); color: #171717; }
   .tv-bar.in_progress { background: #2563eb; }
@@ -151,46 +154,57 @@
   .tv-bar.tv-focused { z-index: 10; outline: none; box-shadow: 0 0 0 4px var(--focus-ring), 0 0 0 6px var(--page-bg); }
 
   footer.tv-footer {
-    display: flex; align-items: center; justify-content: center; gap: 32px;
-    padding: 10px 32px; flex-shrink: 0; font-size: 14px; color: var(--footer-fg);
+    text-align: center; padding: 10px 32px; font-size: 14px; color: var(--footer-fg);
   }
+  footer.tv-footer span { display: inline-block; margin: 0 14px; }
 
+  /* Оверлеи/модалки: absolute-центрирование вместо flex */
   .tv-overlay {
-    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
-    background: var(--overlay-bg); padding: 24px;
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 50;
+    background: var(--overlay-bg);
   }
   .tv-modal {
-    width: 100%; max-width: 768px; max-height: 100%; overflow-y: auto;
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%); -webkit-transform: translate(-50%, -50%);
+    width: 90%; max-width: 768px; max-height: 92%; overflow-y: auto;
     background: var(--modal-bg); color: var(--modal-title);
     border-radius: 16px; padding: 32px; box-shadow: 0 25px 50px rgba(0,0,0,.5);
     outline: 1px solid var(--modal-border);
   }
-  .tv-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .tv-modal-head { overflow: hidden; }
+  .tv-modal-head-txt { float: left; max-width: 85%; }
   .tv-modal h2 { margin: 0; font-size: 30px; font-weight: 700; color: var(--modal-title); }
   .tv-modal .sub { margin: 4px 0 0; font-size: 18px; color: var(--modal-sub); }
   .tv-modal-close {
+    float: right;
     border: 0; background: none; cursor: pointer; font-size: 30px; line-height: 1;
     color: var(--modal-close); padding: 4px 10px; border-radius: 9999px;
   }
   .tv-modal-close:hover { background: var(--modal-close-hover-bg); color: var(--modal-close-hover-fg); }
-  .tv-cards { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
-  .tv-card { background: var(--card-bg); border-radius: 12px; padding: 16px; }
+  .tv-cards { margin: 24px -8px 0; overflow: hidden; }
+  .tv-card { float: left; width: 46%; margin: 8px 1.5%; background: var(--card-bg); border-radius: 12px; padding: 16px; }
   .tv-card .lbl { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--card-label); }
   .tv-card .main { margin-top: 4px; font-size: 20px; font-weight: 600; color: var(--card-main); }
   .tv-card .main.big { font-size: 24px; font-weight: 700; }
   .tv-card .sub2 { margin-top: 2px; font-size: 18px; color: var(--card-sub); }
-  .tv-section { margin-top: 24px; }
+  .tv-section { margin-top: 24px; clear: both; }
   .tv-section h3 { margin: 0 0 8px; font-size: 18px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--section-title); }
   .tv-rows { margin: 8px 0 0; padding: 0; list-style: none; }
-  .tv-rows li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--row-divider); }
+  .tv-rows li { overflow: hidden; padding: 10px 0; border-bottom: 1px solid var(--row-divider); }
   .tv-rows li:last-child { border-bottom: 0; }
-  .tv-rows .lt { flex: 1; min-width: 0; font-size: 18px; color: var(--row-text); }
+  .tv-rows .lt { float: left; width: 76%; font-size: 18px; color: var(--row-text); }
   .tv-rows .lt .dim { color: var(--row-text-dim); }
-  .tv-rows .ls { flex-shrink: 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--row-sum); }
+  .tv-rows .ls { float: right; text-align: right; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--row-sum); }
   .tv-comment { margin-top: 8px; font-size: 18px; white-space: pre-wrap; color: var(--comment-text); }
-  .tv-modal-hint { margin-top: 32px; text-align: center; font-size: 14px; color: var(--modal-hint); }
+  .tv-modal-hint { margin-top: 32px; text-align: center; font-size: 14px; color: var(--modal-hint); clear: both; }
 
-  .tv-login-card { width: 100%; max-width: 420px; background: var(--modal-bg); border-radius: 16px; padding: 32px; box-shadow: 0 25px 50px rgba(0,0,0,.5); outline: 1px solid var(--modal-border); }
+  .tv-login-card {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%); -webkit-transform: translate(-50%, -50%);
+    width: 90%; max-width: 420px;
+    background: var(--modal-bg); border-radius: 16px; padding: 32px;
+    box-shadow: 0 25px 50px rgba(0,0,0,.5); outline: 1px solid var(--modal-border);
+  }
   .tv-login-card h1 { margin: 0 0 24px; font-size: 26px; font-weight: 700; color: var(--modal-title); text-align: center; }
   .tv-login-card label { display: block; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--card-label); margin-bottom: 6px; }
   .tv-login-card input {
@@ -611,7 +625,7 @@
     showLogin('Выполнен выход');
   }
   function showLogin(errMsg) {
-    $('loginOverlay').style.display = 'flex';
+    $('loginOverlay').style.display = 'block';
     $('loginErr').textContent = errMsg || '';
     setTimeout(function () { $('loginUser').focus(); }, 50);
   }
@@ -714,6 +728,21 @@
     });
   }
 
+  // ---------- layout sizing (без flex/grid — высоту main считаем вручную) ----------
+  var LANE_H = 66;
+  function fitLayout() {
+    var h = window.innerHeight || document.documentElement.clientHeight;
+    var used = 0;
+    var hdr = document.querySelector('header.tv-header');
+    var ftr = document.querySelector('footer.tv-footer');
+    var errBox = $('errorBox');
+    if (hdr) used += hdr.offsetHeight || 0;
+    if (ftr) used += ftr.offsetHeight || 0;
+    if (errBox && errBox.style.display !== 'none') used += (errBox.offsetHeight || 0) + 12;
+    $('main').style.height = Math.max(120, h - used) + 'px';
+  }
+  if (window.addEventListener) window.addEventListener('resize', fitLayout);
+
   // ---------- render ----------
   function render() {
     var headers = dayHeaders();
@@ -725,15 +754,17 @@
     var zEntries = zoneEntries();
 
     if (state.loading && !state.plannerData) {
-      $('emptyState').style.display = 'flex';
+      $('emptyState').style.display = 'block';
       $('emptyState').textContent = 'Загрузка…';
       $('gridWrap').style.display = 'none';
+      fitLayout();
       return;
     }
     if (!zones.length) {
-      $('emptyState').style.display = 'flex';
+      $('emptyState').style.display = 'block';
       $('emptyState').textContent = 'Нет данных для отображения';
       $('gridWrap').style.display = 'none';
+      fitLayout();
       return;
     }
     $('emptyState').style.display = 'none';
@@ -745,44 +776,52 @@
       ? itemKey(fItems[state.focusIndex].item) : null;
 
     var html = '';
-    // Шапка дней
-    html += '<div class="tv-zone-head">Зона</div>';
+    // Шапка дней: zone-head float + дни float по 1/7
+    html += '<div class="tv-head-row"><div class="tv-zone-head">Зона</div><div class="tv-head-days">';
     for (var h = 0; h < headers.length; h++) {
       var iso = String(headers[h].date).slice(0, 10);
       var cls = 'tv-day-head' + (iso === tIso ? ' today' : (h >= 5 ? ' weekend' : ''));
       html += '<div class="' + cls + '"><span class="wd">' + WEEKDAYS[h] + '</span> <span class="dt">' + formatDayHeader(iso) + '</span></div>';
     }
-    // Строки зон
+    html += '</div></div>';
+    // Строки зон: label float + body с абсолютными ячейками и полосами
     for (var z = 0; z < zEntries.length; z++) {
       var ze = zEntries[z];
-      html += '<div class="tv-zone-label">' + esc(ze.zone.name || 'Без зоны') + '</div>';
-      html += '<div class="tv-zone-row"><div class="tv-zone-cells">';
+      var lanes = 0;
+      for (var li = 0; li < ze.entries.length; li++) {
+        if (ze.entries[li].lane + 1 > lanes) lanes = ze.entries[li].lane + 1;
+      }
+      var rowH = lanes > 0 ? lanes * LANE_H + 8 : 72;
+      if (rowH < 72) rowH = 72;
+      html += '<div class="tv-zone-block">';
+      html += '<div class="tv-zone-label" style="height:' + rowH + 'px">' + esc(ze.zone.name || 'Без зоны') + '</div>';
+      html += '<div class="tv-zone-body" style="height:' + rowH + 'px">';
       for (var c = 0; c < isos.length; c++) {
         var cIso = isos[c];
-        var cCls = (cIso === tIso ? 'today ' : '') + (c >= 5 ? 'weekend' : '');
-        html += '<div class="' + cCls + '"></div>';
+        var cCls = 'tv-daycell' + (cIso === tIso ? ' today' : '') + (c >= 5 ? ' weekend' : '');
+        var leftPct = (c / 7 * 100).toFixed(4);
+        html += '<div class="' + cCls + '" style="left:' + leftPct + '%;width:14.2857%"></div>';
       }
-      html += '</div>';
-      if (ze.entries.length) {
-        html += '<div class="tv-bars">';
-        for (var e = 0; e < ze.entries.length; e++) {
-          var entry = ze.entries[e];
-          var item = entry.item;
-          var k = itemKey(item);
-          var barCls = 'tv-bar ' + barClass(item);
-          if (entry.continuesPastWeek) barCls += ' continues-past';
-          if (entry.continuesFromPrevWeek) barCls += ' continues-from';
-          html += '<button type="button" class="' + barCls + '" data-tv-key="' + esc(k) + '" ' +
-            'style="grid-column:' + (entry.subStart + 1) + ' / ' + (entry.subEnd + 2) + ';grid-row:' + (entry.lane + 1) + '">' +
-            '<span class="bar-time">' + esc(itemTimeLabel(item)) + '</span>' +
-            '<span class="bar-title">' + esc(itemTitle(item)) + '</span>' +
-            '</button>';
-        }
-        html += '</div>';
+      for (var e = 0; e < ze.entries.length; e++) {
+        var entry = ze.entries[e];
+        var item = entry.item;
+        var k = itemKey(item);
+        var barCls = 'tv-bar ' + barClass(item);
+        if (entry.continuesPastWeek) barCls += ' continues-past';
+        if (entry.continuesFromPrevWeek) barCls += ' continues-from';
+        var left = (entry.subStart / 14 * 100).toFixed(4);
+        var width = ((entry.subEnd - entry.subStart + 1) / 14 * 100).toFixed(4);
+        var top = 4 + entry.lane * LANE_H;
+        html += '<button type="button" class="' + barCls + '" data-tv-key="' + esc(k) + '" ' +
+          'style="left:' + left + '%;width:calc(' + width + '% - 8px);top:' + top + 'px">' +
+          '<span class="bar-time">' + esc(itemTimeLabel(item)) + '</span>' +
+          '<span class="bar-title">' + esc(itemTitle(item)) + '</span>' +
+          '</button>';
       }
-      html += '</div>';
+      html += '</div></div>';
     }
     $('grid').innerHTML = html;
+    fitLayout();
 
     // Клики по полосам
     var bars = $('grid').querySelectorAll('.tv-bar');
@@ -845,14 +884,14 @@
   }
 
   function renderOrderModalLoading() {
-    $('modalOverlay').style.display = 'flex';
+    $('modalOverlay').style.display = 'block';
     $('modalBox').innerHTML = '<p style="padding:40px 0;text-align:center;font-size:20px;color:var(--modal-sub)">Загрузка…</p>';
   }
   function renderInspectionModal(item) {
     var date = parseWallClockDate(item.scheduled_at);
     var vehicle = [item.vehicle_make, item.vehicle_model].filter(Boolean).join(' ') || item.vehicle || '—';
     var html = '';
-    html += '<div class="tv-modal-head"><div><h2>Запись на осмотр</h2>' +
+    html += '<div class="tv-modal-head"><div class="tv-modal-head-txt"><h2>Запись на осмотр</h2>' +
       (item.work_zone_name ? '<p class="sub">' + esc(item.work_zone_name) + '</p>' : '') + '</div>' +
       '<button type="button" class="tv-modal-close" aria-label="Закрыть">×</button></div>';
     html += '<div class="tv-cards">' +
@@ -866,7 +905,7 @@
       html += '<div class="tv-section"><h3>Комментарий</h3><p class="tv-comment">' + esc(item.notes) + '</p></div>';
     }
     html += '<p class="tv-modal-hint">Enter / назад — закрыть</p>';
-    $('modalOverlay').style.display = 'flex';
+    $('modalOverlay').style.display = 'block';
     $('modalBox').innerHTML = html;
     bindModalClose();
   }
@@ -878,7 +917,7 @@
     var shopParts = order.shop_parts || [];
     var clientParts = order.client_parts || [];
     var html = '';
-    html += '<div class="tv-modal-head"><div><h2>Заказ-наряд' + (order.order_number ? ' № ' + esc(order.order_number) : '') + '</h2>' +
+    html += '<div class="tv-modal-head"><div class="tv-modal-head-txt"><h2>Заказ-наряд' + (order.order_number ? ' № ' + esc(order.order_number) : '') + '</h2>' +
       '<p class="sub">' + esc(STATUS_LABELS[status] || status) +
       (order.work_zone && order.work_zone.name ? ' · ' + esc(order.work_zone.name) : '') + '</p></div>' +
       '<button type="button" class="tv-modal-close" aria-label="Закрыть">×</button></div>';
@@ -919,7 +958,7 @@
       html += '<div class="tv-section"><h3>Комментарий клиента</h3><p class="tv-comment">' + esc(order.client_comment) + '</p></div>';
     }
     html += '<p class="tv-modal-hint">Enter / назад — закрыть</p>';
-    $('modalOverlay').style.display = 'flex';
+    $('modalOverlay').style.display = 'block';
     $('modalBox').innerHTML = html;
     bindModalClose();
   }
