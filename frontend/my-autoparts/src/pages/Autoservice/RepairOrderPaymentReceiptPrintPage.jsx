@@ -349,7 +349,7 @@ export default function RepairOrderPaymentReceiptPrintPage({ orderId: orderIdPro
       </AutoservicePrintPreview>
 
       <style>{`
-        @page { size: A4 portrait; margin: 10mm; }
+        @page { size: A4 portrait; margin: 0; }
         .invoice-bank td { height: 22px; }
       `}</style>
     </div>

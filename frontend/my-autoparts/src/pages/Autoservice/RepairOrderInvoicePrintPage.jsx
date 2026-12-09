@@ -644,7 +644,7 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
         </div>
       </Modal>
       <style>{`
-        @page { size: A4 portrait; margin: 10mm; }
+        @page { size: A4 portrait; margin: 0; }
         .invoice-bank td { height: 22px; }
         .invoice-bank tr:first-child td:first-child { height: 44px; }
       `}</style>

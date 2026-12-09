@@ -1047,7 +1047,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
     max-width: 100% !important;
     min-height: 0 !important;
     margin: 0 !important;
-    padding: 4mm !important;
+    padding: 5mm !important;
     box-shadow: none !important;
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;

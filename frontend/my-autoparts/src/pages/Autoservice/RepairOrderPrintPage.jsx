@@ -831,7 +831,7 @@ export default function RepairOrderPrintPage({ orderId: orderIdProp = null, onCl
         </div>
       </Modal>
       <style>{`
-        @page { size: A4 portrait; margin: 10mm; }
+        @page { size: A4 portrait; margin: 0; }
       `}</style>
     </div>
   );

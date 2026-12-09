@@ -746,6 +746,21 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, o
         <table className="w-full border-collapse">
           <colgroup>
             <col className="upd-col-a" />
+            <col className="w-[2.6%]" />
+            <col className="w-[16.8%]" />
+            <col className="w-[4.5%]" />
+            <col className="w-[3%]" />
+            <col className="w-[4%]" />
+            <col className="w-[4.5%]" />
+            <col className="w-[6.5%]" />
+            <col className="w-[8%]" />
+            <col className="w-[5%]" />
+            <col className="w-[4.5%]" />
+            <col className="w-[6.5%]" />
+            <col className="w-[8%]" />
+            <col className="w-[3%]" />
+            <col className="w-[4%]" />
+            <col className="w-[7%]" />
           </colgroup>
           <thead>
             <tr>
@@ -950,7 +965,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, o
         </div>
       </Modal>
       <style>{`
-        @page { size: A4 landscape; margin: 6mm; }
+        @page { size: A4 landscape; margin: 0; }
       `}</style>
     </div>
   );

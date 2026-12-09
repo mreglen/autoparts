@@ -264,6 +264,24 @@ function attachA4PrintStyles(targetDoc, orientation) {
       transform: none !important;
       zoom: 1 !important;
     }
+    [data-print-sheet="true"] table {
+      border-collapse: collapse !important;
+      break-inside: auto !important;
+      page-break-inside: auto !important;
+    }
+    [data-print-sheet="true"] thead {
+      display: table-header-group !important;
+    }
+    [data-print-sheet="true"] tr {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
+    [data-print-sheet="true"] footer,
+    [data-print-sheet="true"] .upd-foot,
+    [data-print-sheet="true"] .upd-transfer {
+      break-inside: avoid !important;
+      page-break-inside: avoid !important;
+    }
     .upd-edit,
     .upd-uv .upd-edit,
     input,
@@ -378,6 +396,11 @@ export async function downloadPrintSheetPdf({
 
     const canvasWidth = clone.scrollWidth || clone.offsetWidth;
     const canvasHeight = clone.scrollHeight || clone.offsetHeight;
+    const cloneTop = clone.getBoundingClientRect().top;
+    const rowBreaks = [...clone.querySelectorAll('tr, footer, .upd-foot')]
+      .map((el) => el.getBoundingClientRect().top - cloneTop)
+      .filter((y) => Number.isFinite(y) && y > 0)
+      .sort((a, b) => a - b);
     const canvas = await html2canvas(clone, {
       scale: 3,
       useCORS: true,
@@ -408,19 +431,47 @@ export async function downloadPrintSheetPdf({
     const pageHeight = pdf.internal.pageSize.getHeight();
     const imgWidth = pageWidth;
     const imgHeight = (canvas.height * imgWidth) / canvas.width;
-    const imgData = canvas.toDataURL('image/jpeg', 0.98);
 
-    if (imgHeight <= pageHeight) {
-      pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight);
+    const pxToMm = imgWidth / canvas.width;
+    const scale = canvas.height / (canvasHeight || 1);
+    const pageHeightPx = pageHeight / pxToMm;
+    const tailSliverPx = scale * 3;
+
+    const segmentImages = [];
+    if (imgHeight <= pageHeight + 0.5) {
+      segmentImages.push({ srcY: 0, srcH: canvas.height, heightMm: imgHeight });
     } else {
-      let offset = 0;
-      let first = true;
-      while (offset < imgHeight) {
-        if (!first) pdf.addPage();
-        pdf.addImage(imgData, 'JPEG', 0, -offset, imgWidth, imgHeight);
-        offset += pageHeight;
-        first = false;
+      const breaks = rowBreaks
+        .map((y) => y * scale)
+        .filter((y) => y > 0 && y < canvas.height);
+      let start = 0;
+      while (start < canvas.height - tailSliverPx) {
+        const limit = Math.min(start + pageHeightPx, canvas.height);
+        let cut = limit;
+        let best = -1;
+        for (const b of breaks) {
+          if (b > start + tailSliverPx && b <= limit) best = Math.max(best, b);
+        }
+        if (best > 0) cut = best;
+        if (cut <= start) cut = limit;
+        segmentImages.push({ srcY: start, srcH: cut - start, heightMm: (cut - start) * pxToMm });
+        start = cut;
       }
+    }
+
+    let first = true;
+    for (const seg of segmentImages) {
+      const part = document.createElement('canvas');
+      part.width = canvas.width;
+      part.height = Math.max(1, Math.ceil(seg.srcH));
+      const ctx = part.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, part.width, part.height);
+      ctx.drawImage(canvas, 0, seg.srcY, canvas.width, seg.srcH, 0, 0, canvas.width, seg.srcH);
+      const data = part.toDataURL('image/jpeg', 0.98);
+      if (!first) pdf.addPage();
+      pdf.addImage(data, 'JPEG', 0, 0, imgWidth, seg.heightMm);
+      first = false;
     }
 
     pdf.save(`${safePdfName(filename)}.pdf`);
