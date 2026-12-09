@@ -683,7 +683,7 @@ export default function AutoservicePlannerTVPage() {
               className="grid w-full"
               style={{ gridTemplateColumns: 'minmax(7rem, 9rem) repeat(7, minmax(0, 1fr))' }}
             >
-              <div className={`sticky left-0 z-30 border-b border-r px-4 py-3 text-sm font-semibold uppercase tracking-wider ${t.zoneHead}`}>
+              <div className={`sticky left-0 z-30 border-b border-r px-3 py-1.5 text-xs font-semibold uppercase tracking-wider ${t.zoneHead}`}>
                 Зона
               </div>
               {dayHeaders.map((day, index) => {
@@ -693,14 +693,14 @@ export default function AutoservicePlannerTVPage() {
                 return (
                   <div
                     key={iso}
-                    className={`border-b border-r ${t.cellBorder} px-2 py-3 text-center ${
+                    className={`border-b border-r ${t.cellBorder} px-2 py-1.5 text-center ${
                       isToday ? t.dayHeadToday : isWeekend ? t.dayHeadWeekend : ''
                     }`}
                   >
-                    <span className={`text-lg font-semibold uppercase tracking-wide ${isToday ? t.dayHeadTodayText : t.dayHeadText}`}>
+                    <span className={`text-sm font-semibold uppercase tracking-wide ${isToday ? t.dayHeadTodayText : t.dayHeadText}`}>
                       {WEEKDAYS[index]}
                     </span>{' '}
-                    <span className={`text-lg font-bold tabular-nums ${isToday ? t.dayHeadDateToday : t.dayHeadDate}`}>
+                    <span className={`text-sm font-bold tabular-nums ${isToday ? t.dayHeadDateToday : t.dayHeadDate}`}>
                       {formatDayHeader(iso)}
                     </span>
                   </div>
@@ -743,10 +743,10 @@ export default function AutoservicePlannerTVPage() {
 function TvZoneRow({ zone, entries, todayIso, focusKey, onItemOpen, t }) {
   return (
     <div className="contents">
-      <div className={`sticky left-0 z-10 flex items-center border-b border-r px-4 py-3 text-lg font-semibold leading-snug ${t.zoneLabel}`}>
+      <div className={`sticky left-0 z-10 flex items-center border-b border-r px-3 py-1.5 text-base font-semibold leading-snug ${t.zoneLabel}`}>
         {zone.name}
       </div>
-      <div className={`relative col-span-7 min-h-[4.5rem] border-b ${t.rowBorder}`}>
+      <div className={`relative col-span-7 min-h-[3rem] border-b ${t.rowBorder}`}>
         <div className="absolute inset-0 grid grid-cols-7">
           {(zone.days || []).map((dayCell) => {
             const iso = String(dayCell.date).slice(0, 10);
@@ -763,7 +763,7 @@ function TvZoneRow({ zone, entries, todayIso, focusKey, onItemOpen, t }) {
           })}
         </div>
         {entries.length > 0 ? (
-          <div className="pointer-events-none relative grid grid-cols-[repeat(14,minmax(0,1fr))] py-1">
+          <div className="pointer-events-none relative grid grid-cols-[repeat(14,minmax(0,1fr))] py-0.5">
             {entries.map((entry) => {
               const { item } = entry;
               const key = tvItemKey(item);
@@ -774,7 +774,7 @@ function TvZoneRow({ zone, entries, todayIso, focusKey, onItemOpen, t }) {
                   type="button"
                   data-tv-key={key}
                   onClick={() => onItemOpen(item)}
-                  className={`pointer-events-auto relative mx-1 my-0.5 min-w-0 overflow-hidden rounded-lg px-3 py-2 text-left transition ${tvBarStyle(item)} ${
+                  className={`pointer-events-auto relative mx-0.5 my-px min-w-0 overflow-hidden rounded-md px-2 py-0.5 text-left transition ${tvBarStyle(item)} ${
                     entry.continuesPastWeek ? 'rounded-r-none' : ''
                   } ${entry.continuesFromPrevWeek ? 'rounded-l-none' : ''} ${
                     isFocused ? `z-10 ring-4 ring-offset-2 ${t.focusRing}` : ''
@@ -784,8 +784,8 @@ function TvZoneRow({ zone, entries, todayIso, focusKey, onItemOpen, t }) {
                     gridRow: entry.lane + 1,
                   }}
                 >
-                  <span className="block truncate text-base font-bold tabular-nums">{tvItemTimeLabel(item)}</span>
-                  <span className="mt-0.5 block truncate text-base font-medium">{tvItemTitle(item)}</span>
+                  <span className="block truncate text-sm font-bold leading-tight tabular-nums">{tvItemTimeLabel(item)}</span>
+                  <span className="mt-px block truncate text-sm font-medium leading-tight">{tvItemTitle(item)}</span>
                 </button>
               );
             })}
