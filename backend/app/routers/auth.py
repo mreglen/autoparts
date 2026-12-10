@@ -105,6 +105,8 @@ def build_user_profile_response(user: User, db: Session | None = None) -> dict:
         "is_admin": user.is_admin,
         "is_director": user.is_director,
         "is_employee": user.is_employee,
+        "cabinet_seller_enabled": bool(getattr(user, "cabinet_seller_enabled", False)),
+        "cabinet_autoservice_enabled": bool(getattr(user, "cabinet_autoservice_enabled", False)),
         "organization_id": user.organization_id,
         "organization_name": user.organization.name if user.organization_id and user.organization else None,
         "organization_phone": user.organization.phone if user.organization_id and user.organization else None,

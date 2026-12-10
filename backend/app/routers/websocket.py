@@ -198,27 +198,29 @@ class ConnectionManager:
         body_preview = (push_body or "Новое сообщение")[:120]
         for u in users:
             uid = u.id
-            if await self.is_user_online_globally(uid):
+            online = await self.is_user_online_globally(uid)
+            if online:
                 await self.send_personal_message(ws_payload, uid)
-            else:
-                push_data = {
-                    "type": "avito_messenger",
-                    "title": push_title,
-                    "body": body_preview,
-                    "url": url_suffix,
-                }
-                email_body = (
-                    f"{push_title}\n\n{body_preview}\n\n"
-                    f"Откройте чат: https://svoygarage.ru{url_suffix}\n\n"
-                    f"С уважением,\nСвой Гараж"
-                )
-                dispatch_user_notification(
-                    uid,
-                    event_type=EVENT_AVITO_MESSENGER,
-                    push_data=push_data,
-                    email_subject=push_title,
-                    email_body=email_body,
-                )
+            push_data = {
+                "type": "avito_messenger",
+                "title": push_title,
+                "body": body_preview,
+                "url": url_suffix,
+                "avitoChatId": str(chat_q) if chat_q else None,
+            }
+            email_body = (
+                f"{push_title}\n\n{body_preview}\n\n"
+                f"Откройте чат: https://svoygarage.ru{url_suffix}\n\n"
+                f"С уважением,\nСвой Гараж"
+            )
+            dispatch_user_notification(
+                uid,
+                event_type=EVENT_AVITO_MESSENGER,
+                push_data=push_data,
+                email_subject=push_title,
+                email_body=email_body,
+                in_app_only=online,
+            )
 
     async def broadcast_to_chat(self, message: dict, chat_id: int, db: Session, exclude_user_id: int = None):
         """Отправить сообщение всем участникам чата + push/email если offline"""
@@ -272,51 +274,55 @@ class ConnectionManager:
                 org = db.query(Organization).filter(Organization.id == chat.organization_id).first()
                 autoservice_org_name = org.name if org else None
 
+        sender_id_raw = message.get("sender_id")
         for recipient_id in recipient_ids:
             if recipient_id == exclude_user_id:
                 continue
-            if await self.is_user_online_globally(recipient_id):
+            online = await self.is_user_online_globally(recipient_id)
+            if online:
                 await self.send_personal_message(message, recipient_id)
-            else:
-                is_autoservice_client_recipient = (
-                    is_autoservice_chat(chat)
-                    and chat.buyer_id is not None
-                    and int(recipient_id) == int(chat.buyer_id)
-                )
-                if is_autoservice_chat(chat):
-                    if is_autoservice_client_recipient:
-                        # Клиенту: кто пишет + автосервис/контекст
-                        chat_part = autoservice_context_label or autoservice_org_name or "Автосервис"
-                    else:
-                        # Сотруднику: клиент + контекст
-                        chat_part = autoservice_context_label or chat.title or "Клиент"
-                    push_title = f"{sender_name} — {chat_part}"
-                elif is_group_chat(chat):
-                    push_title = f"{sender_name} — {chat_title}"
+            if sender_id_raw is not None and int(recipient_id) == int(sender_id_raw):
+                continue
+            is_autoservice_client_recipient = (
+                is_autoservice_chat(chat)
+                and chat.buyer_id is not None
+                and int(recipient_id) == int(chat.buyer_id)
+            )
+            if is_autoservice_chat(chat):
+                if is_autoservice_client_recipient:
+                    # Клиенту: кто пишет + автосервис/контекст
+                    chat_part = autoservice_context_label or autoservice_org_name or "Автосервис"
                 else:
-                    push_title = f"Новое сообщение от {sender_name}"
-                message_preview = (message.get("message") or "")[:100]
-                push_data = {
-                    "type": "message",
-                    "title": push_title,
-                    "body": message_preview,
-                    "chatId": chat_id,
-                    "senderId": message.get("sender_id"),
-                    "senderName": sender_name,
-                    "url": push_url,
-                }
-                email_body = (
-                    f"{push_title}\n\n{message_preview}\n\n"
-                    f"Ответьте в чате: https://svoygarage.ru{push_url}\n\n"
-                    f"С уважением,\nСвой Гараж"
-                )
-                dispatch_user_notification(
-                    recipient_id,
-                    event_type=EVENT_CHAT_MESSAGE,
-                    push_data=push_data,
-                    email_subject=push_title,
-                    email_body=email_body,
-                )
+                    # Сотруднику: клиент + контекст
+                    chat_part = autoservice_context_label or chat.title or "Клиент"
+                push_title = f"{sender_name} — {chat_part}"
+            elif is_group_chat(chat):
+                push_title = f"{sender_name} — {chat_title}"
+            else:
+                push_title = f"Новое сообщение от {sender_name}"
+            message_preview = (message.get("message") or "")[:100]
+            push_data = {
+                "type": "message",
+                "title": push_title,
+                "body": message_preview,
+                "chatId": chat_id,
+                "senderId": message.get("sender_id"),
+                "senderName": sender_name,
+                "url": push_url,
+            }
+            email_body = (
+                f"{push_title}\n\n{message_preview}\n\n"
+                f"Ответьте в чате: https://svoygarage.ru{push_url}\n\n"
+                f"С уважением,\nСвой Гараж"
+            )
+            dispatch_user_notification(
+                recipient_id,
+                event_type=EVENT_CHAT_MESSAGE,
+                push_data=push_data,
+                email_subject=push_title,
+                email_body=email_body,
+                in_app_only=online,
+            )
 
 
 manager = ConnectionManager()

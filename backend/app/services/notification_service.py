@@ -198,6 +198,7 @@ def _enqueue_or_send(
     push_data: dict[str, Any] | None,
     email_subject: str,
     email_body: str,
+    in_app_only: bool = False,
 ) -> None:
     """Queue via Celery when a worker is up; otherwise send synchronously."""
     from app.tasks.notification_tasks import deliver_user_notification, send_user_notification
@@ -210,6 +211,7 @@ def _enqueue_or_send(
                 push_data,
                 email_subject,
                 email_body,
+                in_app_only,
             )
             logger.info("Notification queued for user %s (%s)", user_id, event_type)
             return
@@ -234,6 +236,7 @@ def _enqueue_or_send(
             push_data,
             email_subject,
             email_body,
+            in_app_only=in_app_only,
         )
     except Exception as fallback_exc:
         logger.exception(
@@ -251,6 +254,7 @@ def dispatch_user_notification(
     push_data: dict[str, Any] | None,
     email_subject: str,
     email_body: str,
+    in_app_only: bool = False,
 ) -> None:
     if not user_id:
         return
@@ -260,6 +264,7 @@ def dispatch_user_notification(
         push_data=push_data,
         email_subject=email_subject,
         email_body=email_body,
+        in_app_only=in_app_only,
     )
 
 

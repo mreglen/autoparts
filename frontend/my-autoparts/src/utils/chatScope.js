@@ -20,3 +20,28 @@ export function getChatScope(user, options = {}) {
 export function resolveChatScope(user, urlScope, options = {}) {
   return CHAT_SCOPES.includes(urlScope) ? urlScope : getChatScope(user, options);
 }
+
+/** Канонический базовый путь чатов для режима кабинета. */
+export function getChatsBasePathForMode(cabinetMode) {
+  if (cabinetMode === CABINET_MODE_SELLER) return '/seller/chats';
+  if (cabinetMode === CABINET_MODE_AUTOSERVICE) return '/autoservice/chats';
+  return '/chats';
+}
+
+/** Канонический путь центра уведомлений для режима кабинета. */
+export function getNotificationsBasePathForMode(cabinetMode) {
+  if (cabinetMode === CABINET_MODE_SELLER) return '/seller/notifications';
+  if (cabinetMode === CABINET_MODE_AUTOSERVICE) return '/autoservice/notifications';
+  return '/profile/notification-center';
+}
+
+/** Путь относится к разделу чатов (любой из трёх префиксов). */
+export function isChatsPath(pathname) {
+  const path = String(pathname || '');
+  return (
+    path === '/chats'
+    || path.startsWith('/chats/')
+    || path.startsWith('/seller/chats')
+    || path.startsWith('/autoservice/chats')
+  );
+}

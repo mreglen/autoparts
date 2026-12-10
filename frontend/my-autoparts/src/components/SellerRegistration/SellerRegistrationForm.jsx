@@ -97,8 +97,7 @@ export default function SellerRegistrationForm({ id = 'seller-registration' }) {
             <div id={id} className="rounded-2xl border border-gray-200/90 bg-white p-6 shadow-xl shadow-gray-900/5 ring-1 ring-gray-100 sm:p-8">
                 <h3 className="text-xl font-bold text-gray-900">Вы уже вошли в аккаунт</h3>
                 <p className="mt-2 text-sm leading-relaxed text-gray-600">
-                    Регистрация новой организации доступна только гостям. Дополнительное направление для текущей
-                    организации можно подключить в настройках организации.
+                    Регистрация новой организации доступна только гостям.
                 </p>
                 <Link
                     to="/profile"
@@ -391,12 +390,12 @@ export default function SellerRegistrationForm({ id = 'seller-registration' }) {
                     <div className="space-y-5">
                         <div>
                             <h4 className="text-lg font-semibold text-gray-900">Выберите направления бизнеса</h4>
-                            <p className="mt-1 text-sm text-gray-500">Можно выбрать одно или оба направления.</p>
+                            <p className="mt-1 text-sm text-gray-500">Выберите одно направление — его нельзя будет изменить после регистрации.</p>
                         </div>
                         <div className="grid gap-3 sm:grid-cols-2">
                             <button
                                 type="button"
-                                onClick={() => setBusinessDirections((prev) => ({ ...prev, autoservice: !prev.autoservice }))}
+                                onClick={() => setBusinessDirections({ seller: false, autoservice: true })}
                                 className={`rounded-xl border-2 p-4 text-left transition ${businessDirections.autoservice ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100' : 'border-gray-200 hover:border-indigo-300'}`}
                             >
                                 <span className="flex items-center justify-between gap-3">
@@ -407,7 +406,7 @@ export default function SellerRegistrationForm({ id = 'seller-registration' }) {
                             </button>
                             <button
                                 type="button"
-                                onClick={() => setBusinessDirections((prev) => ({ ...prev, seller: !prev.seller }))}
+                                onClick={() => setBusinessDirections({ seller: true, autoservice: false })}
                                 className={`rounded-xl border-2 p-4 text-left transition ${businessDirections.seller ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-100' : 'border-gray-200 hover:border-indigo-300'}`}
                             >
                                 <span className="flex items-center justify-between gap-3">

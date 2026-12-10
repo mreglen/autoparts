@@ -8,7 +8,6 @@ import {
 import {
   canAccessAutoserviceSettingsPermission,
   hasAnyAutoservicePermission,
-  isAutoserviceShopEmployee,
 } from './autoservicePermissions';
 
 export function selectShowAutoservice(state) {
@@ -70,15 +69,11 @@ export function canAccessAutoserviceStaffMenu(user, options = {}) {
 
 /**
  * Client-facing autoservice menu (my cars / booking / repair history).
- * Shown in «Покупатель» cabinet. Shop employees also use this cabinet.
+ * Shown in «Покупатель» cabinet.
  */
 export function canAccessAutoserviceClientMenu(user, options = {}) {
   if (!user) return false;
   const cabinetMode = options.cabinetMode;
-
-  if (isAutoserviceShopEmployee(user)) {
-    return options.showAutoservice === true || options.organizationIsAutoservice === true;
-  }
 
   if (cabinetMode && cabinetMode !== CABINET_MODE_BUYER) {
     return false;

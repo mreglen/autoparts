@@ -40,12 +40,11 @@ class SellerRegisterRequestTests(unittest.TestCase):
         self.assertFalse(req.wants_seller)
         self.assertTrue(req.wants_autoservice)
 
-    def test_both_directions_allowed(self):
-        req = SellerRegisterRequest(
-            **_register_payload(wants_seller=True, wants_autoservice=True)
-        )
-        self.assertTrue(req.wants_seller)
-        self.assertTrue(req.wants_autoservice)
+    def test_both_directions_rejected(self):
+        with self.assertRaises(ValidationError):
+            SellerRegisterRequest(
+                **_register_payload(wants_seller=True, wants_autoservice=True)
+            )
 
     def test_no_direction_rejected(self):
         with self.assertRaises(ValidationError):

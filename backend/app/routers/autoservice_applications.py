@@ -113,6 +113,12 @@ def submit_autoservice_application(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    # Дополнительные направления для существующих организаций больше не подключаются:
+    # направление (продавец или автосервис) выбирается один раз при регистрации.
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Подключение дополнительных направлений больше недоступно. Направление организации выбирается при регистрации.",
+    )
     if not current_user.is_director:
         raise HTTPException(status_code=403, detail="Заявку может отправить только директор организации")
     if not current_user.organization_id:

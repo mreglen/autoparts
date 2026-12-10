@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { API_BASE, apiRequest, apiRequestFormData, getWebSocketBaseUrl } from '../../utils/apiClient';
 import { fetchAvitoChatDetail, fetchAvitoChats, fetchAvitoMessages } from './AvitoChatSlice';
+import { fetchNotifications } from './NotificationSlice';
 
 // WebSocket подключение
 let ws = null;
@@ -10,6 +11,7 @@ let pingInterval = null;
 let lastPongAt = 0;
 let wsActiveUserId = null;
 let wsRecoveryListenersAttached = false;
+let lastNotificationFeedFetchAt = 0;
 const MAX_RECONNECT_ATTEMPTS = 10;
 const BASE_RECONNECT_DELAY = 1000; // 1 секунда
 const PING_INTERVAL_MS = 30000;
@@ -721,6 +723,17 @@ const playChatNotificationSound = () => {
     }
 };
 
+const NOTIFICATION_FEED_MIN_INTERVAL_MS = 3000;
+const NOTIFICATION_FEED_REFRESH_DELAY_MS = 600;
+
+const refreshNotificationFeed = (dispatch) => {
+    const now = Date.now();
+    if (now - lastNotificationFeedFetchAt < NOTIFICATION_FEED_MIN_INTERVAL_MS) return;
+    lastNotificationFeedFetchAt = now;
+    // Небольшая задержка: сервер пишет строку ленты через Celery/sync — даём ей время.
+    setTimeout(() => dispatch(fetchNotifications()), NOTIFICATION_FEED_REFRESH_DELAY_MS);
+};
+
 const notifyIncomingMessage = (dispatch, getState, message) => {
     const state = getState();
     const currentUserId = state.auth?.user?.id;
@@ -836,6 +849,7 @@ export const connectWebSocket = (userId) => (dispatch, getState) => {
             }
             notifyIncomingMessage(dispatch, getState, data);
             dispatch(fetchUnreadCount());
+            refreshNotificationFeed(dispatch);
         } else if (data.type === 'messages_read') {
             dispatch(markMessagesAsRead(data));
             dispatch(fetchUserChats({ skip: 0, limit: 50 }));
@@ -856,6 +870,7 @@ export const connectWebSocket = (userId) => (dispatch, getState) => {
                 }, 4000);
             }
         } else if (data.type === 'avito_messenger_refresh') {
+            refreshNotificationFeed(dispatch);
             const cid = data.avito_chat_id != null ? String(data.avito_chat_id) : null;
             dispatch(fetchAvitoChats({ silent: true }));
             if (cid) {

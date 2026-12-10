@@ -72,6 +72,8 @@ class InventoryServiceTests(unittest.TestCase):
                 """,
                 """
                 CREATE TABLE users (
+                    cabinet_seller_enabled BOOLEAN DEFAULT 0,
+                    cabinet_autoservice_enabled BOOLEAN DEFAULT 0,
                     id INTEGER PRIMARY KEY,
                     organization_id VARCHAR(10),
                     is_seller BOOLEAN DEFAULT 0,

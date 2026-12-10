@@ -41,7 +41,7 @@ import CreateGroupChatModal from './CreateGroupChatModal';
 import AutoserviceChatClientModal from './AutoserviceChatClientModal';
 import AutoserviceNewClientChatModal from './AutoserviceNewClientChatModal';
 import { AUTOSERVICE_PERMISSION, hasAutoservicePermission } from '../../utils/autoservicePermissions';
-import { resolveChatScope } from '../../utils/chatScope';
+import { getChatsBasePathForMode, resolveChatScope } from '../../utils/chatScope';
 import { getGarageCounterpartyProfilePath } from '../../utils/publicProfile';
 
 const formatTime = (dateString) => {
@@ -397,6 +397,19 @@ const ChatsHubPage = () => {
 
   // Пространство чатов: строгое разделение по cabinetMode, ?scope= перекрывает (deep-links)
   const scope = resolveChatScope(user, searchParams.get('scope'), { autoserviceOrganizationId });
+  const canonicalChatsBase = getChatsBasePathForMode(
+    resolveChatScope(user, null, { autoserviceOrganizationId }),
+  );
+
+  // Канонизация URL чатов под текущий режим: /chats ↔ /seller/chats ↔ /autoservice/chats
+  useEffect(() => {
+    if (!user) return;
+    const onCanonical =
+      location.pathname === canonicalChatsBase || location.pathname.startsWith(`${canonicalChatsBase}/`);
+    if (onCanonical) return;
+    navigate(`${canonicalChatsBase}${location.search || ''}`, { replace: true });
+  }, [user, canonicalChatsBase, location.pathname, location.search, navigate]);
+
   const scopeParam = scope === 'all' ? null : scope;
   const showAvito = scope === 'seller' || scope === 'all';
   const allowedSources = useMemo(
@@ -447,10 +460,11 @@ const ChatsHubPage = () => {
         chatId: pathChatId,
         source,
         avitoChatId: searchParams.get('avitoChatId'),
+        basePath: canonicalChatsBase,
       }),
       { replace: true },
     );
-  }, [needsPathCanonicalization, pathChatId, searchParams, navigate]);
+  }, [needsPathCanonicalization, pathChatId, searchParams, navigate, canonicalChatsBase]);
 
   useEffect(() => {
     if (!incomingChatAlert) return undefined;

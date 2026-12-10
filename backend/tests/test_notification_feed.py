@@ -40,7 +40,7 @@ class FeedEndpointTests(unittest.TestCase):
         db.query.return_value.filter.return_value.scalar.return_value = 1
 
         result = notif_router.list_notification_feed(
-            limit=50, offset=0, db=db, current_user=_user(),
+            limit=50, offset=0, categories=None, db=db, current_user=_user(),
         )
         self.assertEqual(len(result.items), 2)
         self.assertEqual(result.unread_count, 1)
@@ -52,7 +52,7 @@ class FeedEndpointTests(unittest.TestCase):
         chain.return_value.all.return_value = []
         db.query.return_value.filter.return_value.scalar.return_value = 0
         notif_router.list_notification_feed(
-            limit=9999, offset=-5, db=db, current_user=_user(),
+            limit=9999, offset=-5, categories=None, db=db, current_user=_user(),
         )
         # limit обрезан до 200, offset до 0
         limit_call = db.query.return_value.filter.return_value.order_by.return_value.offset.return_value.limit
@@ -135,6 +135,82 @@ class DeliverFeedWriteTests(unittest.TestCase):
         with patch.object(notification_tasks, "SessionLocal", return_value=db):
             notification_tasks.deliver_user_notification(7, "evt", None, "s", "b")
         db.add.assert_not_called()
+
+    def _chat_db(self, existing_rows):
+        db = MagicMock()
+        db.query.return_value.filter.return_value.first.return_value = _user()
+        db.query.return_value.filter.return_value.order_by.return_value.limit.return_value.all.return_value = existing_rows
+        return db
+
+    def test_chat_message_upserts_unread_row_for_same_chat(self):
+        existing = _row(
+            id=11,
+            event_type="chat_message",
+            is_read=False,
+            data={"chatId": 42, "title": "Old"},
+        )
+        db = self._chat_db([existing])
+        with (
+            patch.object(notification_tasks, "SessionLocal", return_value=db),
+            patch.object(notification_tasks, "should_send_push_for_event", return_value=False),
+            patch.object(notification_tasks, "should_send_email_for_event", return_value=False),
+        ):
+            notification_tasks.deliver_user_notification(
+                7,
+                "chat_message",
+                {"type": "message", "chatId": 42, "title": "New title", "body": "Hi", "url": "/chats?chatId=42"},
+                "Subj",
+                "Body",
+            )
+        added = [c.args[0] for c in db.add.call_args_list]
+        self.assertFalse(any(isinstance(o, UserNotification) for o in added))
+        self.assertEqual(existing.title, "New title")
+        self.assertEqual(existing.body, "Hi")
+        self.assertEqual(existing.data["chatId"], 42)
+
+    def test_chat_message_inserts_when_no_unread_match(self):
+        other_chat = _row(
+            id=12,
+            event_type="chat_message",
+            is_read=False,
+            data={"chatId": 99},
+        )
+        db = self._chat_db([other_chat])
+        with (
+            patch.object(notification_tasks, "SessionLocal", return_value=db),
+            patch.object(notification_tasks, "should_send_push_for_event", return_value=False),
+            patch.object(notification_tasks, "should_send_email_for_event", return_value=False),
+        ):
+            notification_tasks.deliver_user_notification(
+                7,
+                "chat_message",
+                {"type": "message", "chatId": 42, "title": "T", "body": "B", "url": "/chats"},
+                "Subj",
+                "Body",
+            )
+        added = [c.args[0] for c in db.add.call_args_list if isinstance(c.args[0], UserNotification)]
+        self.assertEqual(len(added), 1)
+        self.assertEqual(added[0].title, "T")
+
+    def test_in_app_only_skips_push_and_email(self):
+        db = self._chat_db([])
+        with (
+            patch.object(notification_tasks, "SessionLocal", return_value=db),
+            patch.object(notification_tasks, "should_send_push_for_event") as push_mock,
+            patch.object(notification_tasks, "should_send_email_for_event") as email_mock,
+        ):
+            notification_tasks.deliver_user_notification(
+                7,
+                "chat_message",
+                {"type": "message", "chatId": 1, "title": "T", "body": "B"},
+                "Subj",
+                "Body",
+                in_app_only=True,
+            )
+        push_mock.assert_not_called()
+        email_mock.assert_not_called()
+        added = [c.args[0] for c in db.add.call_args_list if isinstance(c.args[0], UserNotification)]
+        self.assertEqual(len(added), 1)
 
 
 if __name__ == "__main__":

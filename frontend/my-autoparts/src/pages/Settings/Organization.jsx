@@ -11,7 +11,6 @@ import PaymentMethodsSection from './PaymentMethodsSection';
 import StorageLocationsSection from './StorageLocationsSection';
 import WatermarksSection from './WatermarksSection';
 import MarketplaceSiteInfoSection from './MarketplaceSiteInfoSection';
-import AutoserviceTariffSection from './AutoserviceTariffSection';
 import DadataAddressInput from '../../components/DadataAddressInput/DadataAddressInput';
 import { normalizeImageUrl } from '../../utils/apiClient';
 import PageIntro from '../../components/PageIntro/PageIntro';
@@ -510,7 +509,6 @@ export default function Organization() {
           title="Направления бизнеса"
           subtitle="Подключённые возможности организации и заявки на новые направления"
         />
-        <AutoserviceTariffSection user={user} org={org} isDirector={isDirector} />
       </section>
     </div>
   );

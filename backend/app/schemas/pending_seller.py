@@ -14,9 +14,9 @@ class SellerRegisterRequest(BaseModel):
     wants_autoservice: bool = False
 
     @model_validator(mode="after")
-    def _at_least_one_direction(self):
-        if not self.wants_seller and not self.wants_autoservice:
-            raise ValueError("Выберите хотя бы одно направление: продавец или автосервис")
+    def _exactly_one_direction(self):
+        if bool(self.wants_seller) == bool(self.wants_autoservice):
+            raise ValueError("Выберите одно направление: продавец или автосервис")
         return self
 
 class SellerRegisterResponse(BaseModel):

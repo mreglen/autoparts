@@ -5,9 +5,7 @@ import {
     AUTOSERVICE_MENU_ITEMS,
     AUTOSERVICE_PERMISSION,
     canAccessAutoserviceSettingsPermission,
-    getAutoserviceShopEmployeeWorkMenuItems,
     hasAutoservicePermission,
-    isAutoserviceShopEmployee,
 } from '../../../utils/autoservicePermissions';
 import {
     CABINET_MODE_ADMIN,
@@ -18,8 +16,8 @@ import {
 } from '../../../utils/cabinetMode';
 
 export const TAB_PATH_MAP = {
-    'dashboard-seller': '/dashboard/seller',
-    'dashboard-autoservice': '/dashboard/autoservice',
+    'dashboard-seller': '/seller',
+    'dashboard-autoservice': '/autoservice',
     'admin-panel': '/admin-settings',
     'design-system': '/design-system',
     profile: '/profile',
@@ -43,8 +41,8 @@ export const TAB_PATH_MAP = {
     sellers: '/sellers',
     'settings-employees': '/settings/employees',
     'settings-contractors': '/settings/contractors',
-    'pending-sellers': '/moderation/pending-sellers',
-    'autoservice-applications': '/moderation/autoservice-applications',
+    'pending-sellers': '/moderation/sellers',
+    'autoservice-applications': '/moderation/autoservices',
     'product-moderation': '/moderation/products',
     'audit-log': '/admin/audit-log',
     'admin-users': '/admin/users',
@@ -78,9 +76,6 @@ const buildPurchasesSubmenu = () => [
 
 const buildGlobalSettingsTab = (menuUser, hasPermission, options = {}) => {
     const autoserviceMode = options.autoserviceMode === true;
-    if (isAutoserviceShopEmployee(menuUser)) {
-        return { id: 'profile', label: 'Профиль' };
-    }
     if (menuUser.is_employee && !menuUser.is_admin) {
         const settingsSubmenu = [{ id: 'profile', label: 'Профиль' }];
         if (!autoserviceMode) {
@@ -243,16 +238,8 @@ const buildBuyerTabs = (user, hasPermission, options) => {
         { id: 'chats', label: 'Сообщения' },
     ];
 
-    const shopEmployee = isAutoserviceShopEmployee(user);
-    const workItems = shopEmployee
-        ? getAutoserviceShopEmployeeWorkMenuItems(user, options.permissionCodes || [])
-        : [];
-    const showClientAutoservice = canAccessAutoserviceClientMenu(user, options) || shopEmployee;
-
-    if (showClientAutoservice) {
-        // Shop employees always get client autoservice entries + work pages in one place.
-        const asClient = shopEmployee || options.isAutoserviceClient === true;
-        tabs.push(buildAutoserviceClientTab(asClient, workItems));
+    if (canAccessAutoserviceClientMenu(user, options)) {
+        tabs.push(buildAutoserviceClientTab(options.isAutoserviceClient === true));
     }
 
     tabs.push({ id: 'profile', label: 'Профиль' });
@@ -324,7 +311,8 @@ const buildAutoserviceTabs = (user, hasPermission, options) => {
 const buildAdminTabs = (user, hasPermission) => {
     const tabs = [
         { id: 'sellers', label: 'Продавцы' },
-        { id: 'autoservice-applications', label: 'Регистрация организаций' },
+        { id: 'pending-sellers', label: 'Заявки продавцов' },
+        { id: 'autoservice-applications', label: 'Автосервисы' },
         { id: 'product-moderation', label: 'Проверка запчастей' },
         { id: 'seo', label: 'SEO' },
         { id: 'admin-panel', label: 'Настройки' },
@@ -364,7 +352,8 @@ export const getActiveTabFromPath = (path, user, cabinetMode) => {
     }
     if (path.startsWith('/vehicles/edit')) return 'vehicles';
     if (path.startsWith('/sellers')) return 'sellers';
-    if (path.startsWith('/moderation/autoservice-applications')) return 'autoservice-applications';
+    if (path.startsWith('/moderation/autoservices') || path.startsWith('/moderation/autoservice-applications')) return 'autoservice-applications';
+    if (path.startsWith('/moderation/sellers') || path.startsWith('/moderation/pending-sellers')) return 'pending-sellers';
     if (path.startsWith('/moderation/products')) return 'product-moderation';
     if (path.startsWith('/design-system')) return 'design-system';
     if (path.startsWith('/admin/seo')) return 'seo';
@@ -388,6 +377,10 @@ export const getActiveTabFromPath = (path, user, cabinetMode) => {
     if (path.startsWith('/autoservice/payroll')) return 'autoservice-payroll';
     if (path.startsWith('/autoservice/inspections')) return 'autoservice-inspections';
     if (path.startsWith('/autoservice/settings')) return 'autoservice-settings';
+    if (path.startsWith('/seller/chats') || path.startsWith('/autoservice/chats')) return 'chats';
+    if (path === '/seller' || path.startsWith('/seller?')) return 'dashboard-seller';
+    if (path === '/autoservice' || path.startsWith('/autoservice?')) return 'dashboard-autoservice';
+    if (path.startsWith('/seller/notifications') || path.startsWith('/autoservice/notifications')) return 'profile';
     if (path.startsWith('/dashboard/seller')) return 'dashboard-seller';
     if (path.startsWith('/dashboard/autoservice')) return 'dashboard-autoservice';
     if (path.startsWith('/dashboard')) return cabinetMode === CABINET_MODE_AUTOSERVICE ? 'dashboard-autoservice' : 'dashboard-seller';

@@ -70,7 +70,7 @@ const navItems = [
         id: 'chats',
         label: 'Чаты',
         to: '/chats',
-        match: (path) => path.startsWith('/chats'),
+        match: (path) => path === '/chats' || path.startsWith('/chats/') || path.startsWith('/seller/chats') || path.startsWith('/autoservice/chats'),
         authOnly: true,
         icon: (
             <path

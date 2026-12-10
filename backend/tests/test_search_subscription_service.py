@@ -38,6 +38,8 @@ class SearchSubscriptionServiceTests(unittest.TestCase):
                 text(
                     """
                     CREATE TABLE users (
+                        cabinet_seller_enabled BOOLEAN DEFAULT 0,
+                        cabinet_autoservice_enabled BOOLEAN DEFAULT 0,
                         id INTEGER PRIMARY KEY,
                         public_code VARCHAR(10) NOT NULL UNIQUE,
                         last_name VARCHAR(100),

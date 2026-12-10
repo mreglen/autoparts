@@ -3,7 +3,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pywebpush import webpush, WebPushException
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -21,10 +21,26 @@ from app.schemas.notification import (
 )
 from app.services.notification_service import (
     DEFAULT_NOTIFICATION_PREFS,
+    EVENT_AVITO_MESSENGER,
+    EVENT_CHAT_MESSAGE,
     event_category,
     get_user_notification_prefs,
     merge_notification_prefs_patch,
 )
+
+# Рабочие события кабинетов: не должны протекать в чужие scope ленты.
+SELLER_STAFF_EVENTS = {
+    "new_order_seller",
+    "return_request_seller",
+    "stock_low",
+    EVENT_AVITO_MESSENGER,
+}
+AUTOSERVICE_STAFF_EVENTS = {
+    "autoservice_new_inspection",
+    "autoservice_booking_cancelled_staff",
+    "autoservice_planner_daily",
+}
+NOTIFICATION_SCOPES = {"buyer", "seller", "autoservice"}
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 logger = logging.getLogger(__name__)
@@ -204,11 +220,50 @@ def _allowed_event_types_for_categories(
     ]
 
 
+def _apply_scope_filter(query, scope: str | None):
+    """Строгое разделение ленты по кабинетам: рабочие события и чужие чаты не протекают."""
+    if scope not in NOTIFICATION_SCOPES:
+        return query
+
+    def _url_without_source(source: str):
+        pattern = f"%source={source}%"
+        return or_(
+            UserNotification.url.is_(None),
+            ~UserNotification.url.like(pattern),
+        )
+
+    chat_events = (EVENT_CHAT_MESSAGE, EVENT_AVITO_MESSENGER)
+    if scope == "buyer":
+        query = query.filter(
+            ~UserNotification.event_type.in_(SELLER_STAFF_EVENTS | AUTOSERVICE_STAFF_EVENTS)
+        )
+        # Рабочие групповые чаты организации не видны покупателю.
+        query = query.filter(
+            or_(
+                ~UserNotification.event_type.in_(chat_events),
+                _url_without_source("organization"),
+            )
+        )
+    elif scope == "seller":
+        query = query.filter(~UserNotification.event_type.in_(AUTOSERVICE_STAFF_EVENTS))
+        # Чаты автосервиса (в т.ч. клиентские) живут только в autoservice/buyer scope.
+        query = query.filter(
+            or_(
+                ~UserNotification.event_type.in_(chat_events),
+                _url_without_source("autoservice"),
+            )
+        )
+    elif scope == "autoservice":
+        query = query.filter(~UserNotification.event_type.in_(SELLER_STAFF_EVENTS))
+    return query
+
+
 @router.get("/feed", response_model=UserNotificationFeedResponse)
 def list_notification_feed(
     limit: int = 50,
     offset: int = 0,
     categories: str | None = Query(None),
+    scope: str | None = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -226,6 +281,7 @@ def list_notification_feed(
     base = db.query(UserNotification).filter(UserNotification.user_id == current_user.id)
     if allowed_types is not None:
         base = base.filter(UserNotification.event_type.in_(allowed_types))
+    base = _apply_scope_filter(base, scope)
     items = (
         base.order_by(UserNotification.created_at.desc(), UserNotification.id.desc())
         .offset(offset)
@@ -238,9 +294,15 @@ def list_notification_feed(
     )
     if allowed_types is not None:
         unread_query = unread_query.filter(UserNotification.event_type.in_(allowed_types))
+    unread_query = _apply_scope_filter(unread_query, scope)
     unread_count = unread_query.scalar() or 0
+    views = []
+    for row in items:
+        view = UserNotificationView.model_validate(row)
+        view.category = event_category(row.event_type)
+        views.append(view)
     return UserNotificationFeedResponse(
-        items=[UserNotificationView.model_validate(row) for row in items],
+        items=views,
         unread_count=unread_count,
     )
 
@@ -264,7 +326,9 @@ def mark_notification_read(
     row.is_read = True
     db.commit()
     db.refresh(row)
-    return UserNotificationView.model_validate(row)
+    view = UserNotificationView.model_validate(row)
+    view.category = event_category(row.event_type)
+    return view
 
 
 @router.post("/feed/read-all")

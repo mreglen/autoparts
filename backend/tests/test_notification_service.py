@@ -125,6 +125,7 @@ class NotificationServiceTests(unittest.TestCase):
             push_data={"title": "T"},
             email_subject="Subject",
             email_body="Body",
+            in_app_only=False,
         )
 
     @patch("app.services.notification_service.dispatch_user_notification")
