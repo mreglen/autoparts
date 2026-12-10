@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import Modal, { ConfirmDialog } from '../UI/Modal';
@@ -32,6 +32,59 @@ function zoneNameById(zones, zoneId) {
   if (zoneId == null) return null;
   const id = Number(zoneId);
   return zones.find((z) => Number(z.id) === id)?.name || null;
+}
+
+function phoneDigits(value) {
+  return (value || '').replace(/\D/g, '');
+}
+
+function phoneDigitsNormalized(value) {
+  let digits = phoneDigits(value);
+  if (digits.length === 11 && digits.startsWith('8')) digits = `7${digits.slice(1)}`;
+  return digits;
+}
+
+function phoneMatchRank(clientDigits, queryDigits) {
+  if (!clientDigits || clientDigits.length < 4 || !queryDigits) return null;
+  if (clientDigits === queryDigits) return { group: 0, index: 0 };
+  if (clientDigits.startsWith(queryDigits)) return { group: 1, index: 0 };
+  const at = clientDigits.indexOf(queryDigits);
+  if (at >= 0) return { group: 2, index: at };
+  if (queryDigits.includes(clientDigits)) return { group: 3, index: 0 };
+  return null;
+}
+
+function PhoneDigitsHighlight({ text, queryDigits }) {
+  const digits = phoneDigitsNormalized(text);
+  let start = queryDigits ? digits.indexOf(queryDigits) : -1;
+  let length = queryDigits.length;
+  if (start < 0 && digits.length >= 5 && queryDigits.includes(digits)) {
+    start = 0;
+    length = digits.length;
+  }
+  if (start < 0) return <>{text}</>;
+
+  const end = start + length;
+  let seen = 0;
+  let markStart = -1;
+  let markEnd = -1;
+  for (let i = 0; i < text.length; i += 1) {
+    if (!/\d/.test(text[i])) continue;
+    if (seen === start && markStart < 0) markStart = i;
+    seen += 1;
+    if (seen === end) {
+      markEnd = i + 1;
+      break;
+    }
+  }
+  if (markStart < 0 || markEnd < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, markStart)}
+      <span className="font-semibold text-indigo-600">{text.slice(markStart, markEnd)}</span>
+      {text.slice(markEnd)}
+    </>
+  );
 }
 
 export default function InspectionBookingAddModal({
@@ -74,6 +127,10 @@ export default function InspectionBookingAddModal({
   const [notes, setNotes] = useState('');
   const [selectedWorkZoneId, setSelectedWorkZoneId] = useState(null);
   const [phoneError, setPhoneError] = useState('');
+  const [phoneSuggestions, setPhoneSuggestions] = useState([]);
+  const [phoneSuggestionsLoading, setPhoneSuggestionsLoading] = useState(false);
+  const [phoneSuggestionsOpen, setPhoneSuggestionsOpen] = useState(false);
+  const [phoneSuggestionIndex, setPhoneSuggestionIndex] = useState(0);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -98,6 +155,12 @@ export default function InspectionBookingAddModal({
   const initialVehicleModel = (isEdit ? initialBooking.vehicle_model || initialBooking.vehicle?.model : '') || '';
   const initialNotes = (isEdit ? initialBooking.notes : '') || '';
   const initialWorkZoneId = (isEdit ? initialBooking.work_zone_id : workZoneId) ?? null;
+  const phoneFieldRef = useRef(null);
+  const phoneListRef = useRef(null);
+  const phoneListboxId = useId();
+  const phoneSearchRef = useRef(0);
+  const phoneQueryDebounced = useDebouncedValue(phone);
+  const phoneSuggestionQueryDigits = useMemo(() => phoneDigitsNormalized(phoneQueryDebounced), [phoneQueryDebounced]);
 
   useEffect(() => {
     if (!open) return;
@@ -113,6 +176,11 @@ export default function InspectionBookingAddModal({
     setNotes(initialNotes);
     setSelectedWorkZoneId(initialWorkZoneId);
     setPhoneError('');
+    setPhoneSuggestions([]);
+    setPhoneSuggestionsLoading(false);
+    setPhoneSuggestionsOpen(false);
+    setPhoneSuggestionIndex(0);
+    phoneSearchRef.current += 1;
     setError(null);
     setSaving(false);
     setDeleting(false);
@@ -128,6 +196,60 @@ export default function InspectionBookingAddModal({
   useEffect(() => {
     conflictCheckedRef.current = false;
   }, [selectedWorkZoneId, preferredDate, preferredTime]);
+
+  useEffect(() => {
+    if (!phoneSuggestionsOpen) return undefined;
+    const handleClickOutside = (event) => {
+      if (!phoneFieldRef.current?.contains(event.target)) {
+        setPhoneSuggestionsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [phoneSuggestionsOpen]);
+
+  useEffect(() => {
+    if (!open || !phoneSuggestionsOpen) {
+      setPhoneSuggestions([]);
+      setPhoneSuggestionsLoading(false);
+      return undefined;
+    }
+    const query = phoneQueryDebounced.trim();
+    if (phoneDigits(query).length < 3) {
+      setPhoneSuggestions([]);
+      setPhoneSuggestionsLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    const requestId = ++phoneSearchRef.current;
+    setPhoneSuggestionsLoading(true);
+    apiRequest(`/autoservice/clients/page?q=${encodeURIComponent(query)}&limit=30&offset=0`)
+      .then((page) => {
+        if (cancelled || requestId !== phoneSearchRef.current) return;
+        const rows = Array.isArray(page?.items) ? page.items : [];
+        const queryDigits = phoneDigitsNormalized(query);
+        const ranked = rows
+          .map((client) => ({
+            client,
+            rank: phoneMatchRank(phoneDigitsNormalized(client.phone), queryDigits),
+          }))
+          .filter((item) => item.client.phone && item.rank)
+          .sort((a, b) => a.rank.group - b.rank.group || a.rank.index - b.rank.index)
+          .slice(0, 8)
+          .map((item) => item.client);
+        setPhoneSuggestions(ranked);
+        setPhoneSuggestionIndex(0);
+      })
+      .catch(() => {
+        if (!cancelled && requestId === phoneSearchRef.current) setPhoneSuggestions([]);
+      })
+      .finally(() => {
+        if (!cancelled && requestId === phoneSearchRef.current) setPhoneSuggestionsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, phoneSuggestionsOpen, phoneQueryDebounced]);
 
   const clientSearchRef = useRef(0);
   const loadClients = useCallback(async (q = '') => {
@@ -257,6 +379,22 @@ export default function InspectionBookingAddModal({
       setName(client.name || '');
       setPhone(formatPhoneFromRaw(client.phone));
     }
+  };
+
+  const handlePhoneSuggestionSelect = (client) => {
+    setClients((current) => (
+      current.some((item) => String(item.id) === String(client.id)) ? current : [client, ...current]
+    ));
+    setSelectedClientId(client.id ?? null);
+    setSelectedVehicleId(null);
+    setVehicleMake('');
+    setVehicleModel('');
+    setName(client.name || '');
+    setPhone(formatPhoneFromRaw(client.phone));
+    setPhoneError('');
+    setPhoneSuggestions([]);
+    setPhoneSuggestionsOpen(false);
+    setPhoneSuggestionIndex(0);
   };
 
   const handleVehicleSelect = (vehicleId) => {
@@ -443,6 +581,10 @@ export default function InspectionBookingAddModal({
     }
   };
 
+  const activePhoneSuggestionIndex = phoneSuggestions.length
+    ? Math.min(phoneSuggestionIndex, phoneSuggestions.length - 1)
+    : -1;
+
   const modalTitle = isEdit
     ? (isEditing ? 'Редактировать запись' : 'Запись на осмотр')
     : title;
@@ -608,22 +750,119 @@ export default function InspectionBookingAddModal({
           </div>
           <div>
             <label className="block text-sm font-medium text-ink-soft">Телефон</label>
-            <PhoneInput
-              className={`${inputClass} ${phoneError ? '!border-danger-600 !bg-danger-50 focus:!border-danger-600' : ''}`}
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                setPhoneError('');
-                if (selectedClientId) {
-                  setSelectedClientId(null);
-                  setSelectedVehicleId(null);
-                  setVehicles([]);
-                  setVehicleMode('manual');
+            <div ref={phoneFieldRef} className="relative">
+              <PhoneInput
+                className={`${inputClass} ${phoneError ? '!border-danger-600 !bg-danger-50 focus:!border-danger-600' : ''}`}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setPhoneError('');
+                  setPhoneSuggestionsOpen(true);
+                  if (selectedClientId) {
+                    setSelectedClientId(null);
+                    setSelectedVehicleId(null);
+                    setVehicles([]);
+                    setVehicleMode('manual');
+                  }
+                }}
+                onFocus={() => setPhoneSuggestionsOpen(true)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && phoneSuggestionsOpen) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setPhoneSuggestionsOpen(false);
+                    return;
+                  }
+                  if (!phoneSuggestionsOpen || phoneSuggestions.length === 0) return;
+                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    const delta = event.key === 'ArrowDown' ? 1 : -1;
+                    const nextIndex = (activePhoneSuggestionIndex + delta + phoneSuggestions.length) % phoneSuggestions.length;
+                    setPhoneSuggestionIndex(nextIndex);
+                    requestAnimationFrame(() => {
+                      phoneListRef.current
+                        ?.querySelector(`[data-suggestion-index="${nextIndex}"]`)
+                        ?.scrollIntoView({ block: 'nearest' });
+                    });
+                    return;
+                  }
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    handlePhoneSuggestionSelect(phoneSuggestions[activePhoneSuggestionIndex] ?? phoneSuggestions[0]);
+                  }
+                }}
+                placeholder="+7 (___) ___-__-__"
+                disabled={saving}
+                autoComplete="off"
+                role="combobox"
+                aria-label="Телефон клиента"
+                aria-autocomplete="list"
+                aria-haspopup="listbox"
+                aria-expanded={phoneSuggestionsOpen}
+                aria-controls={phoneSuggestionsOpen ? phoneListboxId : undefined}
+                aria-activedescendant={
+                  phoneSuggestionsOpen && activePhoneSuggestionIndex >= 0
+                    ? `${phoneListboxId}-opt-${phoneSuggestions[activePhoneSuggestionIndex]?.id}`
+                    : undefined
                 }
-              }}
-              placeholder="+7 (___) ___-__-__"
-              disabled={saving}
-            />
+              />
+              {phoneSuggestionsOpen && phoneDigits(phone).length >= 3 ? (
+                <div className="absolute left-0 right-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
+                  {phoneSuggestionsLoading ? (
+                    <div className="px-4 py-3 text-sm text-gray-500">Поиск клиентов…</div>
+                  ) : phoneSuggestions.length === 0 ? (
+                    <div className="px-4 py-3 text-sm text-gray-500">Совпадений нет</div>
+                  ) : (
+                    <ul
+                      ref={phoneListRef}
+                      id={phoneListboxId}
+                      role="listbox"
+                      aria-label="Похожие номера клиентов"
+                      className="max-h-64 overflow-auto py-1.5"
+                    >
+                      {phoneSuggestions.map((client, index) => {
+                        const isSelected = String(selectedClientId) === String(client.id);
+                        const isActive = index === activePhoneSuggestionIndex;
+                        return (
+                          <li
+                            key={client.id}
+                            role="option"
+                            id={`${phoneListboxId}-opt-${client.id}`}
+                            aria-selected={isSelected}
+                          >
+                            <button
+                              type="button"
+                              data-suggestion-index={index}
+                              className={`flex w-full items-center gap-3 px-4 py-2.5 text-left transition ${
+                                isActive ? 'bg-indigo-50' : 'hover:bg-gray-50'
+                              }`}
+                              onMouseDown={(event) => event.preventDefault()}
+                              onMouseEnter={() => setPhoneSuggestionIndex(index)}
+                              onClick={() => handlePhoneSuggestionSelect(client)}
+                            >
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-600">
+                                {(client.name || 'К').trim().charAt(0).toUpperCase()}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-sm font-medium text-gray-900">
+                                  {client.name || 'Без имени'}
+                                </span>
+                                <span className="mt-0.5 block truncate text-xs text-ink-muted">
+                                  <PhoneDigitsHighlight
+                                    text={formatPhoneFromRaw(client.phone)}
+                                    queryDigits={phoneSuggestionQueryDigits}
+                                  />
+                                </span>
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ) : null}
+            </div>
             {phoneError ? <p className="mt-1 text-sm text-danger-600">{phoneError}</p> : null}
           </div>
           <div>
