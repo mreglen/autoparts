@@ -71,6 +71,38 @@ function InvalidateOnMount() {
   return null;
 }
 
+/** Колесо мыши приближает/отдаляет к точке под курсором, а не к центру карты. */
+function WheelZoomToCursor() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    let acc = 0;
+    let timer = null;
+    const onWheel = (e) => {
+      if (e.ctrlKey || e.metaKey) return;
+      e.preventDefault();
+      acc += e.deltaY;
+      if (timer) return;
+      timer = window.setTimeout(() => {
+        timer = null;
+        const delta = acc;
+        acc = 0;
+        if (Math.abs(delta) < 40) return;
+        const step = delta < 0 ? 1 : -1;
+        const point = map.mouseEventToContainerPoint(e);
+        const latlng = map.containerPointToLatLng(point);
+        map.setZoomAround(latlng, map.getZoom() + step);
+      }, 60);
+    };
+    container.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      container.removeEventListener('wheel', onWheel);
+    };
+  }, [map]);
+  return null;
+}
+
 function Skeleton() {
   return (
     <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
@@ -189,7 +221,7 @@ export default function HomeOrganizations() {
       </div>
 
       <div className="mt-6 grid gap-4 md:grid-cols-[1.4fr_1fr]">
-        <div className="relative min-h-[380px] overflow-hidden rounded-lg border border-line md:h-[560px] md:min-h-0">
+        <div className="relative isolate min-h-[380px] overflow-hidden rounded-lg border border-line md:h-[560px] md:min-h-0">
           <MapContainer
             center={center}
             zoom={mappableOrgs.length === 1 ? 11 : 4}
@@ -211,6 +243,7 @@ export default function HomeOrganizations() {
             ))}
             <FitBounds points={mappableOrgs.map((org) => [org.latitude, org.longitude])} focus={focus} />
             <InvalidateOnMount />
+            <WheelZoomToCursor />
           </MapContainer>
           {mappableOrgs.length === 0 && (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[#2b2d31]/60 px-6 text-center text-sm text-white">
@@ -247,9 +280,8 @@ export default function HomeOrganizations() {
                       </span>
                     )}
                   </div>
-                  {org.city && <p className="mt-1 text-sm font-medium text-ink-soft">{org.city}</p>}
-                  {org.address && org.city && !org.address.startsWith(org.city) && (
-                    <p className="mt-0.5 text-sm text-ink-muted">{org.address}</p>
+                  {(org.address || org.city) && (
+                    <p className="mt-1 text-sm text-ink-soft">{org.address || org.city}</p>
                   )}
                   {org.phone && <p className="mt-1 text-sm text-ink-muted">{org.phone}</p>}
                 </button>
