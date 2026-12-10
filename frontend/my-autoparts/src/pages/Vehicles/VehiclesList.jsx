@@ -293,7 +293,7 @@ function VehiclesList() {
         )}
       </div>
 
-      {vehiclesLoading && (
+      {vehiclesLoading && !(vehicles || []).length && (
         <div className="rounded-xl border border-gray-200 bg-white py-16 text-center">
           <AuthLoadingScreen className="h-24" />
           <p className="mt-4 text-sm text-gray-500">Загружаем автомобили…</p>
@@ -309,7 +309,7 @@ function VehiclesList() {
         </div>
       )}
 
-      {!vehiclesLoading && !error && (
+      {!error && (!vehiclesLoading || (vehicles || []).length > 0) && (
         <>
           {totalInList > 0 && displayVehicles.length !== totalInList && (
             <p className="mb-3 text-sm text-gray-500">

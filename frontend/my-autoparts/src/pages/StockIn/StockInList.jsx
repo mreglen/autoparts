@@ -329,7 +329,7 @@ const StockInList = () => {
         </div>
       </PageFiltersPanel>
 
-      {loading && (
+      {loading && !(stockIns || []).length && (
         <div className="rounded-xl border border-gray-200 bg-white py-16 text-center">
           <AuthLoadingScreen className="h-24" />
           <p className="mt-4 text-sm text-gray-500">Загружаем документы…</p>
@@ -345,7 +345,7 @@ const StockInList = () => {
         </div>
       )}
 
-      {!loading && !error && (
+      {!error && (!loading || (stockIns || []).length > 0) && (
         <>
           {totalInList > 0 && displayStockIns.length !== totalInList && (
             <p className="mb-3 text-sm text-gray-500">

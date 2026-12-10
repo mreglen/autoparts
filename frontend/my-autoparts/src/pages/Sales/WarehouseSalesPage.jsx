@@ -141,7 +141,7 @@ const WarehouseSalesPage = () => {
     <div className={`${warehousePageClass} min-w-0 space-y-4`}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-bold text-gray-900 sm:text-[1.75rem]">Продажи со склада</h1>
-        {salesLoading ? (
+        {salesLoading && !(salesItems || []).length ? (
           <SkeletonHeaderStats />
         ) : !error ? (
           <WarehouseSalesHeaderStats stats={stats} formatPrice={formatWarehouseMoney} />
@@ -185,7 +185,7 @@ const WarehouseSalesPage = () => {
         </div>
       </div>
 
-      {salesLoading && <SkeletonListCards />}
+      {salesLoading && !(salesItems || []).length && <SkeletonListCards />}
 
       {error && !salesLoading && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center">
@@ -202,7 +202,7 @@ const WarehouseSalesPage = () => {
         </div>
       )}
 
-      {!salesLoading && !error && (
+      {!error && (
         <>
           {totalInList > 0 && filteredSales.length !== totalInList && (
             <p className="text-sm text-gray-500">

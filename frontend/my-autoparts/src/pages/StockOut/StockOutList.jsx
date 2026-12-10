@@ -339,7 +339,7 @@ export const StockOutList = () => {
         </div>
       </PageFiltersPanel>
 
-      {loading && (
+      {loading && !(stockOuts || []).length && (
         <div className="rounded-xl border border-gray-200 bg-white py-16 text-center">
           <AuthLoadingScreen className="h-24" />
           <p className="mt-4 text-sm text-gray-500">Загружаем расходы…</p>
@@ -357,7 +357,7 @@ export const StockOutList = () => {
         </div>
       )}
 
-      {!loading && !error && (
+      {!error && (!loading || (stockOuts || []).length > 0) && (
         <>
           {totalInList > 0 && displayStockOuts.length !== totalInList && (
             <p className="mb-3 text-sm text-gray-500">
