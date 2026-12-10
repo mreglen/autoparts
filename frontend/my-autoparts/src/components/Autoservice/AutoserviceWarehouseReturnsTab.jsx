@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
+import { useAuthReady } from '../../hooks/useAuthReady';
 import Modal, { ConfirmDialog } from '../UI/Modal';
 import Toast from '../UI/Toast';
 import { Skeleton } from '../UI';
@@ -68,8 +70,11 @@ function itemLabel(row) {
 }
 
 export default function AutoserviceWarehouseReturnsTab() {
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuthReady();
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(`aso-returns:${cacheScope}`));
+  const [rows, setRows] = useState(() => initialCache || []);
+  const [loading, setLoading] = useState(() => !initialCache);
   const [error, setError] = useState('');
   const [viewRow, setViewRow] = useState(null);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -80,14 +85,15 @@ export default function AutoserviceWarehouseReturnsTab() {
     setError('');
     try {
       const data = await apiRequest('/autoservice/warehouse/returns');
-      setRows(Array.isArray(data) ? data : []);
+      const nextRows = Array.isArray(data) ? data : [];
+      setRows(nextRows);
+      writeStaleCache(`aso-returns:${cacheScope}`, nextRows);
     } catch (err) {
-      setRows([]);
       setError(err?.message || 'Не удалось загрузить возвраты');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cacheScope]);
 
   useEffect(() => {
     loadReturns();
@@ -129,7 +135,7 @@ export default function AutoserviceWarehouseReturnsTab() {
             </tr>
           </thead>
           <tbody className={autoserviceListTbodyClass}>
-            {loading ? (
+            {loading && rows.length === 0 ? (
               Array.from({ length: 4 }).map((_, index) => (
                 <tr key={`ret-sk-${index}`}>
                   <td className={`min-w-0 ${autoserviceListTdClass}`}><Skeleton className="h-4 w-40" /></td>
@@ -181,7 +187,7 @@ export default function AutoserviceWarehouseReturnsTab() {
       </div>
 
       <div className={autoserviceListMobileWrapClass}>
-        {loading ? (
+        {loading && rows.length === 0 ? (
           <div className="divide-y divide-line-soft">
             {Array.from({ length: 4 }).map((_, index) => (
               <div key={`mret-sk-${index}`} className="py-2">

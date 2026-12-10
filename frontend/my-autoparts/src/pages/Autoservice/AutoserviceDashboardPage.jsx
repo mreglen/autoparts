@@ -10,12 +10,14 @@ import {
   SectionHeader,
   Skeleton,
 } from '../../components/UI';
+import Toast from '../../components/UI/Toast';
 import RepairOrderViewModal, {
   OrderStatusBadge,
 } from '../../components/Autoservice/RepairOrderViewModal';
 import InspectionBookingAddModal from '../../components/Autoservice/InspectionBookingAddModal';
 import AutoserviceDashboardAttentionModal from '../../components/Autoservice/AutoserviceDashboardAttentionModal';
 import { apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { getGreeting, getFirstName, MetricCard, PrimaryAction, QuickAction } from '../Dashboard/dashboardUi';
 import { formatFinanceCurrency } from '../Finance/financeDisplay';
 import { formatOrderClockRange } from '../../utils/autoserviceOrderDisplay';
@@ -80,9 +82,11 @@ export default function AutoserviceDashboardPage() {
   const location = useLocation();
   const { isReady, user } = useAuthReady();
   const permissionCodes = useSelector((state) => state.auth.permissionCodes);
-  const [loading, setLoading] = useState(true);
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(`aso-dashboard:${cacheScope}`));
+  const [loading, setLoading] = useState(() => !initialCache);
   const [error, setError] = useState('');
-  const [summary, setSummary] = useState(null);
+  const [summary, setSummary] = useState(() => initialCache || null);
   const [viewOrder, setViewOrder] = useState(null);
   const [viewOrderLoading, setViewOrderLoading] = useState(false);
   const [viewBooking, setViewBooking] = useState(null);
@@ -103,12 +107,13 @@ export default function AutoserviceDashboardPage() {
     try {
       const data = await apiRequest('/autoservice/dashboard/summary');
       setSummary(data || null);
+      writeStaleCache(`aso-dashboard:${cacheScope}`, data || null);
     } catch (e) {
       setError(e?.message || 'Не удалось загрузить сводку автосервиса');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cacheScope]);
 
   useEffect(() => {
     if (isReady && user) load();
@@ -299,7 +304,7 @@ export default function AutoserviceDashboardPage() {
 
   if (!isReady) return <AuthLoadingScreen />;
 
-  if (loading) {
+  if (loading && !summary) {
     return (
       <div className="w-full min-w-0 space-y-6 pb-12 lg:mt-5 lg:space-y-8">
         <div className="space-y-2">
@@ -322,7 +327,7 @@ export default function AutoserviceDashboardPage() {
     );
   }
 
-  if (error) {
+  if (error && !summary) {
     return (
       <div className="w-full min-w-0 lg:mt-5">
         <EmptyState
@@ -338,6 +343,7 @@ export default function AutoserviceDashboardPage() {
 
   return (
     <div className="w-full min-w-0 space-y-6 pb-12 lg:mt-5 lg:space-y-8">
+      <Toast message={error} variant="error" onClose={() => setError('')} />
       <PageHeader
         className="mb-0"
         title={`${getGreeting()}${firstName ? `, ${firstName}` : ''}`}

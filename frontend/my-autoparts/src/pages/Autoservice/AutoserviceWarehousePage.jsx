@@ -35,6 +35,7 @@ import {
 import { formatShopPartUnit, formatShopPartQty } from '../../utils/repairOrderShopPartUtils';
 import { repairOrderNumberLabel } from '../../utils/autoserviceOrderDisplay';
 import { MOBILE_PULL_REFRESH_EVENT } from '../../utils/mobileRouteRefresh';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import {
   autoserviceListHeaderSubtitleClass,
   autoserviceListHeaderTitleClass,
@@ -55,6 +56,10 @@ import {
 
 function formatReservationQty(qty, unit = 'pcs') {
   return `${formatShopPartQty(qty, unit)} ${formatShopPartUnit(unit)}`;
+}
+
+function warehouseCacheKey(scope, supplier, q) {
+  return `aso-warehouse:${scope}:${supplier || ''}:${q || ''}`;
 }
 
 function WarehouseItemMobileCard({
@@ -88,11 +93,8 @@ export default function AutoserviceWarehousePage() {
     (state) => Number(state.clientMarkup.percent) || 0,
   );
   const clientMarkupPercent = clientMarkupEnabled ? storedClientMarkupPercent : 0;
-  const [items, setItems] = useState([]);
-  const [purchaseLots, setPurchaseLots] = useState([]);
   const [activeTab, setActiveTab] = useState('stock');
   const [supplierDocs, setSupplierDocs] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [serverSearch, setServerSearch] = useState('');
@@ -105,6 +107,13 @@ export default function AutoserviceWarehousePage() {
   };
 
   const { filters, updateFilter, activeCount } = usePageFilters(DEFAULT_FILTERS, { syncWithUrl: true, storageKey: 'autoservice-warehouse' });
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(
+    () => readStaleCache(warehouseCacheKey(cacheScope, filters.supplier || '', '')),
+  );
+  const [items, setItems] = useState(() => initialCache?.items || []);
+  const [purchaseLots, setPurchaseLots] = useState(() => initialCache?.lots || []);
+  const [loading, setLoading] = useState(() => !initialCache);
   const [detailsMovements, setDetailsMovements] = useState(null);
   const [detailsMovementsLoading, setDetailsMovementsLoading] = useState(false);
   const [detailsMovementsError, setDetailsMovementsError] = useState('');
@@ -164,14 +173,20 @@ export default function AutoserviceWarehousePage() {
         apiRequest(`/autoservice/warehouse/items?${params.toString()}`),
         apiRequest('/autoservice/warehouse/purchase-lots'),
       ]);
-      setItems(Array.isArray(data) ? data : []);
-      setPurchaseLots(Array.isArray(lots) ? lots : []);
+      const nextItems = Array.isArray(data) ? data : [];
+      const nextLots = Array.isArray(lots) ? lots : [];
+      setItems(nextItems);
+      setPurchaseLots(nextLots);
+      writeStaleCache(warehouseCacheKey(cacheScope, supplierTerm, serverSearch), {
+        items: nextItems,
+        lots: nextLots,
+      });
     } catch (err) {
       setError(err?.message || 'Не удалось загрузить склад автосервиса');
     } finally {
       setLoading(false);
     }
-  }, [supplierTerm, serverSearch]);
+  }, [supplierTerm, serverSearch, cacheScope]);
 
   const loadSupplierDocs = useCallback(async () => {
     try {
@@ -476,7 +491,7 @@ export default function AutoserviceWarehousePage() {
         <div>
           <h1 className={autoserviceListHeaderTitleClass}>Склад автосервиса</h1>
           <p className={autoserviceListHeaderSubtitleClass}>
-            {loading ? 'Загрузка…' : listCountLabel}
+            {loading && items.length === 0 ? 'Загрузка…' : listCountLabel}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -588,7 +603,7 @@ export default function AutoserviceWarehousePage() {
                 </tr>
               </thead>
               <tbody className={autoserviceListTbodyClass}>
-                {loading ? (
+                {loading && items.length === 0 ? (
                   Array.from({ length: 6 }).map((_, index) => (
                     <tr key={`sk-item-${index}`}>
                       <td className={`min-w-0 ${autoserviceListTdClass}`}><Skeleton className="h-4 w-36" /></td>
@@ -636,7 +651,7 @@ export default function AutoserviceWarehousePage() {
           </div>
 
           <div className={autoserviceListMobileWrapClass}>
-            {loading ? (
+            {loading && items.length === 0 ? (
               <div className="divide-y divide-line-soft">
                 {Array.from({ length: 5 }).map((_, index) => (
                   <div key={`msk-item-${index}`} className="border-b border-line-soft py-2 last:border-b-0">

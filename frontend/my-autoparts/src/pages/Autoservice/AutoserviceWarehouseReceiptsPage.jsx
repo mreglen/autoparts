@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import AuthLoadingScreen from '../../components/AuthLoadingScreen/AuthLoadingScreen';
 import AutoserviceLiveSearchField from '../../components/Autoservice/AutoserviceLiveSearchField';
 import SearchablePillSelect from '../../components/SearchablePillSelect/SearchablePillSelect';
@@ -70,8 +71,10 @@ function ReceiptMobileCard({ row, onOpen }) {
 
 export default function AutoserviceWarehouseReceiptsPage({ embedded = false }) {
   const { isReady, isAuthenticated, user } = useAuthReady();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(`aso-receipts:${cacheScope}`));
+  const [rows, setRows] = useState(() => initialCache || []);
+  const [loading, setLoading] = useState(() => !initialCache);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [storedFilters] = useState(() => readPageFilters(RECEIPTS_FILTERS_KEY));
@@ -99,13 +102,15 @@ export default function AutoserviceWarehouseReceiptsPage({ embedded = false }) {
     setError('');
     try {
       const data = await apiRequest('/autoservice/warehouse/receipts/lines');
-      setRows(Array.isArray(data) ? data : []);
+      const nextRows = Array.isArray(data) ? data : [];
+      setRows(nextRows);
+      writeStaleCache(`aso-receipts:${cacheScope}`, nextRows);
     } catch (err) {
       setError(err?.message || 'Не удалось загрузить поступления');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [cacheScope]);
 
   useEffect(() => {
     if (!isReady || !isAuthenticated) return;
@@ -248,7 +253,7 @@ export default function AutoserviceWarehouseReceiptsPage({ embedded = false }) {
           <div>
             <h1 className={autoserviceListHeaderTitleClass}>Поступления</h1>
             <p className={autoserviceListHeaderSubtitleClass}>
-              {loading ? 'Загрузка…' : `${filteredRows.length} позиций`}
+              {loading && rows.length === 0 ? 'Загрузка…' : `${filteredRows.length} позиций`}
             </p>
           </div>
         </div>
@@ -336,7 +341,7 @@ export default function AutoserviceWarehouseReceiptsPage({ embedded = false }) {
             </tr>
           </thead>
           <tbody className={autoserviceListTbodyClass}>
-            {loading ? (
+            {loading && rows.length === 0 ? (
               Array.from({ length: 6 }).map((_, index) => (
                 <tr key={`sk-${index}`}>
                   <td className={autoserviceListTdClass}><Skeleton className="h-4 w-24" /></td>
@@ -408,7 +413,7 @@ export default function AutoserviceWarehouseReceiptsPage({ embedded = false }) {
       </div>
 
       <div className={autoserviceListMobileWrapClass}>
-        {loading ? (
+        {loading && rows.length === 0 ? (
           <div className="divide-y divide-line-soft">
             {Array.from({ length: 5 }).map((_, index) => (
               <div key={`msk-${index}`} className="border-b border-line-soft py-2 last:border-b-0">

@@ -75,9 +75,8 @@ export function patchPublicSiteConfigCache(patch) {
 export const fetchPublicSiteConfig = createAsyncThunk(
   'publicInfo/fetchPublicSiteConfig',
   async (forceRefresh = false, { rejectWithValue }) => {
-    if (forceRefresh) {
-      clearPublicSiteConfigCache();
-    }
+    // forceRefresh оставлен в сигнатуре для обратной совместимости: запрос всегда идёт
+    // на сервер, а кеш не очищаем — он нужен как fallback при ошибке сети.
     try {
       // Наценки должны обновляться сразу после /admin/rossko — всегда ходим на сервер.
       const result = await apiRequestUnauth(`/auth/public-site-config?_nc=${Date.now()}`);
@@ -121,22 +120,37 @@ function buildAdminOrganizationPhoneFromConfig(p) {
 const cachedSiteConfig =
   typeof window !== 'undefined' ? readSessionCache(SITE_CONFIG_CACHE_KEY) : null;
 
+/** Флаги/наценки из payload конфига. Без payload даёт те же значения по умолчанию,
+ * что и прежний initialState — первый визит без кеша не меняет поведение. */
+function deriveSiteConfigState(p) {
+  const mode = p?.used_parts_purchase_mode;
+  return {
+    showNewAutoparts: p?.show_new_autoparts !== false,
+    showSiteReviews: p?.show_site_reviews !== false,
+    showYandexBadge: p?.show_yandex_badge !== false,
+    showWarehouseInventory: p?.show_warehouse_inventory === true,
+    showAutoservice: p?.show_autoservice === true,
+    autoserviceOrganizationId: p?.autoservice_organization_id || null,
+    newPartsMarkupPercent: parseMarkupPercent(
+      p?.new_parts_markup_percent,
+      DEFAULT_BUYER_MARKUP_PERCENT
+    ),
+    sellerMarkupPercent: parseSellerMarkupPercent(p),
+    autoserviceMarkupPercent: parseAutoserviceMarkupPercent(p),
+    usedPartsPurchaseMode:
+      mode === 'cart_only' || mode === 'cta_only' || mode === 'both' ? mode : 'both',
+    roundProductPrices: p?.round_product_prices === true,
+    laximoVinCatalogAvailable: p?.laximo_vin_catalog_available === true,
+  };
+}
+
+const initialSiteConfig = deriveSiteConfigState(cachedSiteConfig);
+
 const publicInfoSlice = createSlice({
   name: 'publicInfo',
     initialState: {
         adminOrganizationPhone: buildAdminOrganizationPhoneFromConfig(cachedSiteConfig),
-        showNewAutoparts: true,
-        showSiteReviews: true,
-        showYandexBadge: true,
-        showWarehouseInventory: false,
-        showAutoservice: false,
-        autoserviceOrganizationId: null,
-        newPartsMarkupPercent: DEFAULT_BUYER_MARKUP_PERCENT,
-        sellerMarkupPercent: DEFAULT_SELLER_MARKUP_PERCENT,
-        autoserviceMarkupPercent: DEFAULT_AUTOSERVICE_MARKUP_PERCENT,
-        usedPartsPurchaseMode: 'both',
-        roundProductPrices: false,
-        laximoVinCatalogAvailable: false,
+        ...initialSiteConfig,
         adminSellerMarkupContext: null,
         quickLinks: [],
         quickLinksLoading: false,
@@ -211,35 +225,14 @@ const publicInfoSlice = createSlice({
       .addCase(fetchPublicSiteConfig.fulfilled, (state, action) => {
         state.loading = false;
         const p = action.payload;
-        state.showNewAutoparts = p?.show_new_autoparts !== false;
-        state.showSiteReviews = p?.show_site_reviews !== false;
-        state.showYandexBadge = p?.show_yandex_badge !== false;
-        state.showWarehouseInventory = p?.show_warehouse_inventory === true;
-        state.showAutoservice = p?.show_autoservice === true;
-        state.autoserviceOrganizationId = p?.autoservice_organization_id || null;
-        state.newPartsMarkupPercent = parseMarkupPercent(
-          p?.new_parts_markup_percent,
-          DEFAULT_BUYER_MARKUP_PERCENT
-        );
-        state.sellerMarkupPercent = parseSellerMarkupPercent(p);
-        state.autoserviceMarkupPercent = parseAutoserviceMarkupPercent(p);
-        const mode = p?.used_parts_purchase_mode;
-        state.usedPartsPurchaseMode =
-          mode === 'cart_only' || mode === 'cta_only' || mode === 'both' ? mode : 'both';
-        state.roundProductPrices = p?.round_product_prices === true;
-        state.laximoVinCatalogAvailable = p?.laximo_vin_catalog_available === true;
+        Object.assign(state, deriveSiteConfigState(p));
         state.adminOrganizationPhone = buildAdminOrganizationPhoneFromConfig(p);
       })
       .addCase(fetchPublicSiteConfig.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
-        state.showNewAutoparts = true;
-        state.showSiteReviews = true;
-        state.showYandexBadge = true;
-        state.newPartsMarkupPercent = DEFAULT_BUYER_MARKUP_PERCENT;
-        state.sellerMarkupPercent = DEFAULT_SELLER_MARKUP_PERCENT;
-        state.autoserviceMarkupPercent = DEFAULT_AUTOSERVICE_MARKUP_PERCENT;
-        state.laximoVinCatalogAvailable = false;
+        // Флаги не сбрасываем: при старте они уже инициализированы из кеша,
+        // сброс в дефолт вызывал бы видимое переключение контента.
       })
       .addCase(fetchSiteQuickLinks.pending, (state) => {
         state.quickLinksLoading = true;

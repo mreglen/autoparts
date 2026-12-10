@@ -24,6 +24,7 @@ import {
   EditGuestVehicleModal,
 } from '../../components/Autoservice/ClientProfileModals';
 import { apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { normalizeVinForLookupOrNull } from '../../utils/laximoVin';
 
 function formatMoney(value) {
@@ -90,8 +91,10 @@ function ClientMobileCard({ row, hint, onOpen }) {
 export default function AutoserviceClientsPage() {
   const navigate = useNavigate();
   const { isReady, user, isAuthenticated } = useAuthReady();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(`aso-clients:${cacheScope}:`));
+  const [rows, setRows] = useState(() => initialCache || []);
+  const [loading, setLoading] = useState(() => !initialCache);
   const [error, setError] = useState(null);
   const [addOpen, setAddOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -132,14 +135,15 @@ export default function AutoserviceClientsPage() {
       if (qApplied.trim()) params.set('q', qApplied.trim());
       const suffix = params.toString() ? `?${params.toString()}` : '';
       const data = await apiRequest(`/autoservice/clients${suffix}`);
-      setRows(Array.isArray(data) ? data : []);
+      const nextRows = Array.isArray(data) ? data : [];
+      setRows(nextRows);
+      writeStaleCache(`aso-clients:${cacheScope}:${qApplied.trim()}`, nextRows);
     } catch (err) {
       setError(err?.message || 'Не удалось загрузить клиентов');
-      setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [qApplied]);
+  }, [qApplied, cacheScope]);
 
   useEffect(() => {
     if (isReady && isAuthenticated) {
@@ -185,7 +189,7 @@ export default function AutoserviceClientsPage() {
         <div>
           <h1 className="text-xl font-bold text-ink sm:text-2xl">Клиенты</h1>
           <p className="mt-0.5 text-sm text-ink-muted">
-            {loading
+            {loading && rows.length === 0
               ? 'Загрузка…'
               : qApplied.trim()
                 ? `${rows.length} найдено`
@@ -223,7 +227,7 @@ export default function AutoserviceClientsPage() {
             </tr>
           </thead>
           <tbody className={autoserviceListTbodyClass}>
-            {loading ? (
+            {loading && rows.length === 0 ? (
               <tr>
                 <td colSpan={4} className="py-12 text-center text-ink-muted">
                   Загрузка…
@@ -270,7 +274,7 @@ export default function AutoserviceClientsPage() {
       </div>
 
       <div className="md:hidden">
-        {loading ? (
+        {loading && rows.length === 0 ? (
           <div className="space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton key={`client-sk-${i}`} className="h-20 w-full rounded-sg" />

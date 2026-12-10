@@ -23,9 +23,11 @@ import {
   setDashboardTasksSectionHidden,
 } from './dashboardUtils';
 import SellerOnboardingPanel from './SellerOnboardingPanel';
+import Toast from '../../components/UI/Toast';
 import { getGreeting, getFirstName, MetricCard, QuickAction } from './dashboardUi';
 import { warehousePageClass } from '../../utils/warehouseListUi';
 import { MOBILE_PULL_REFRESH_EVENT } from '../../utils/mobileRouteRefresh';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 
 const TASK_TONE = {
   high: 'danger',
@@ -87,11 +89,13 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const { isReady, user } = useAuthReady();
   const permissionCodes = useSelector((state) => state.auth.permissionCodes);
-  const [loading, setLoading] = useState(true);
-  const [tasksLoading, setTasksLoading] = useState(true);
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(`seller-dashboard:${cacheScope}`));
+  const [loading, setLoading] = useState(() => !initialCache);
+  const [tasksLoading, setTasksLoading] = useState(() => !initialCache);
   const [error, setError] = useState(null);
-  const [data, setData] = useState(null);
-  const [tasks, setTasks] = useState([]);
+  const [data, setData] = useState(() => initialCache?.data || null);
+  const [tasks, setTasks] = useState(() => initialCache?.tasks || []);
   const [onboarding, setOnboarding] = useState(null);
   const [onboardingLoading, setOnboardingLoading] = useState(false);
   const [tasksSectionHidden, setTasksSectionHidden] = useState(false);
@@ -191,9 +195,14 @@ export default function DashboardPage() {
       }
       setOnboardingLoading(false);
 
-      setData({
+      const nextData = {
         ...computeProductStats(products),
         sales,
+      };
+      setData(nextData);
+      writeStaleCache(`seller-dashboard:${cacheScope}`, {
+        data: nextData,
+        tasks: tasksResult.status === 'fulfilled' ? tasksResult.value.data?.tasks || [] : [],
       });
     } catch (e) {
       console.error(e);
@@ -205,7 +214,7 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [user, showOnboarding, canViewFinance]);
+  }, [user, showOnboarding, canViewFinance, cacheScope]);
 
   useEffect(() => {
     if (isReady && canAccess) loadDashboard();
@@ -287,7 +296,7 @@ export default function DashboardPage() {
   if (!isReady) return <AuthLoadingScreen />;
   if (!canAccess) return null;
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className={`${warehousePageClass} w-full min-w-0 space-y-6 pb-12 lg:space-y-8`}>
         <div className="space-y-2">
@@ -336,7 +345,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (error || !data) {
+  if (!data) {
     return (
       <div className={`${warehousePageClass} w-full min-w-0`}>
         <EmptyState
@@ -355,6 +364,7 @@ export default function DashboardPage() {
 
   return (
     <div className={`${warehousePageClass} w-full min-w-0 space-y-6 pb-12 lg:space-y-8`}>
+      <Toast message={error} variant="error" onClose={() => setError(null)} />
       {showOnboarding && activeTab === 'overview' && (
         <SellerOnboardingPanel onboarding={onboarding} loading={onboardingLoading} />
       )}

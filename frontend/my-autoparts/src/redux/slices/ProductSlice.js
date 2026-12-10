@@ -1220,9 +1220,12 @@ const productSlice = createSlice({
                 }
                 if (!append) {
                     state.error = action.payload;
-                    state.catalogItems = [];
-                    state.catalogTotal = 0;
-                    state.catalogHasMore = false;
+                    // catalogItems не очищаем: при уже показанном списке стирать его
+                    // из-за временной ошибки сети нельзя — контент не должен пропадать.
+                    if (state.catalogItems.length === 0) {
+                        state.catalogTotal = 0;
+                        state.catalogHasMore = false;
+                    }
                 }
             })
             .addCase(fetchCatalogFacets.fulfilled, (state, action) => {

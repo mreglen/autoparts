@@ -11,6 +11,7 @@ import InspectionBookingAddModal from '../../components/Autoservice/InspectionBo
 import Toast from '../../components/UI/Toast';
 import Modal from '../../components/UI/Modal';
 import { apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { formatOrderClockRange } from '../../utils/autoserviceOrderDisplay';
 import { parseWallClockDate, toDateInputValue } from '../../utils/serverDate';
 import {
@@ -1103,7 +1104,7 @@ function MobileDayPlanner({
 export default function AutoservicePlannerPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { isReady, isAuthenticated } = useAuthReady();
+  const { isReady, isAuthenticated, user } = useAuthReady();
   const {
     loaded: permissionsLoaded,
     canEditZone,
@@ -1113,9 +1114,21 @@ export default function AutoservicePlannerPage() {
   const todayIso = toIsoDate(today);
   const [weekStart, setWeekStart] = useState(() => getWeekStart(today));
   const [monthStart, setMonthStart] = useState(() => getMonthStart(today));
-  const [plannerData, setPlannerData] = useState(null);
-  const [monthData, setMonthData] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => {
+    const mode = readPlannerViewMode();
+    const key = mode === 'month'
+      ? `aso-planner:${cacheScope}:month:${toIsoDate(getMonthStart(today))}`
+      : `aso-planner:${cacheScope}:week:${toIsoDate(getWeekStart(today))}`;
+    return { mode, data: readStaleCache(key) };
+  });
+  const [plannerData, setPlannerData] = useState(
+    () => (initialCache.mode === 'week' ? initialCache.data : null),
+  );
+  const [monthData, setMonthData] = useState(
+    () => (initialCache.mode === 'month' ? initialCache.data : null),
+  );
+  const [loading, setLoading] = useState(() => !initialCache.data);
   const [error, setError] = useState('');
   const [viewOrder, setViewOrder] = useState(null);
   const [viewOrderLoading, setViewOrderLoading] = useState(false);
@@ -1156,18 +1169,18 @@ export default function AutoservicePlannerPage() {
       if (viewMode === 'month') {
         const data = await apiRequest(`/autoservice/planner/month?month_start=${monthStartIso}`);
         setMonthData(data);
+        writeStaleCache(`aso-planner:${cacheScope}:month:${monthStartIso}`, data);
       } else {
         const data = await apiRequest(`/autoservice/planner/week?week_start=${weekStartIso}`);
         setPlannerData(data);
+        writeStaleCache(`aso-planner:${cacheScope}:week:${weekStartIso}`, data);
       }
     } catch (e) {
       setError(e?.message || 'Не удалось загрузить планировщик');
-      if (viewMode === 'month') setMonthData(null);
-      else setPlannerData(null);
     } finally {
       setLoading(false);
     }
-  }, [viewMode, weekStartIso, monthStartIso]);
+  }, [viewMode, weekStartIso, monthStartIso, cacheScope]);
 
   useEffect(() => {
     if (isReady && isAuthenticated) load();

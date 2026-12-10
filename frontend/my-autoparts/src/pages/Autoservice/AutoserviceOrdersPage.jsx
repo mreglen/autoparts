@@ -22,6 +22,7 @@ import { repairOrderNumberLabel } from '../../utils/autoserviceOrderDisplay';
 import { buildOrderZoneFilterOptions } from '../../utils/autoserviceOrderZoneFilter';
 import { readPageFilters, usePersistedPageFilters } from '../../utils/pageFilterStorage';
 import { MOBILE_PULL_REFRESH_EVENT } from '../../utils/mobileRouteRefresh';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import {
   clearRepairOrderFormDraft,
   listRepairOrderFormDrafts,
@@ -102,11 +103,7 @@ export default function AutoserviceOrdersPage() {
   const [searchParams] = useSearchParams();
   const [drafts, setDrafts] = useState(() => listRepairOrderFormDrafts());
 
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const qApplied = useDebouncedValue(q);
@@ -204,6 +201,14 @@ export default function AutoserviceOrdersPage() {
     [qApplied, statusFilter, dateFrom, dateTo, zoneFilter, paymentFilter, sort],
   );
 
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const cacheKey = `aso-orders:${cacheScope}:${buildParams(0).toString()}`;
+  const [initialCache] = useState(() => readStaleCache(cacheKey));
+  const [rows, setRows] = useState(() => initialCache?.items || []);
+  const [total, setTotal] = useState(() => initialCache?.total || 0);
+  const [hasMore, setHasMore] = useState(() => Boolean(initialCache?.hasMore));
+  const [loading, setLoading] = useState(() => !initialCache);
+
   const load = useCallback(async ({ silent = false } = {}) => {
     if (draftOnly) {
       setRows([]);
@@ -221,18 +226,19 @@ export default function AutoserviceOrdersPage() {
       if (seq !== loadSeqRef.current) return;
       const items = Array.isArray(data?.items) ? data.items : [];
       setRows(items);
-      setTotal(Number(data?.total) || items.length);
-      setHasMore(Boolean(data?.has_more));
+      const nextTotal = Number(data?.total) || items.length;
+      const nextHasMore = Boolean(data?.has_more);
+      setTotal(nextTotal);
+      setHasMore(nextHasMore);
       offsetRef.current = items.length;
+      writeStaleCache(cacheKey, { items, total: nextTotal, hasMore: nextHasMore });
     } catch (e) {
       if (seq !== loadSeqRef.current) return;
       setError(e?.message || 'Не удалось загрузить записи');
-      setRows([]);
-      setHasMore(false);
     } finally {
       if (seq === loadSeqRef.current && !silent) setLoading(false);
     }
-  }, [draftOnly, buildParams]);
+  }, [draftOnly, buildParams, cacheKey]);
 
   const loadMore = useCallback(async () => {
     if (draftOnly || loading || loadingMore || !hasMore) return;
@@ -419,7 +425,8 @@ export default function AutoserviceOrdersPage() {
   if (!isAuthenticated || !user) return null;
 
   const pageTitle = draftOnly ? 'Черновики' : 'Заказ-наряды';
-  const pageSubtitle = loading
+  const showInitialLoading = loading && rows.length === 0;
+  const pageSubtitle = showInitialLoading
     ? 'Загрузка…'
     : draftOnly
       ? `${drafts.length} черновиков`
@@ -451,7 +458,7 @@ export default function AutoserviceOrdersPage() {
           onCreate={() => navigate('/autoservice/orders/new', { state: withBackTo(location) })}
           q={q}
           onSearchChange={setQ}
-          loading={loading}
+          loading={showInitialLoading}
           error={error}
           onErrorClose={() => setError('')}
           rows={rows}
@@ -623,7 +630,7 @@ export default function AutoserviceOrdersPage() {
             </tr>
           </thead>
           <tbody className={autoserviceListTbodyClass}>
-            {loading ? (
+            {showInitialLoading ? (
               Array.from({ length: 6 }).map((_, i) => (
                 <tr key={`sk-${i}`}>
                   <td className={`w-16 ${autoserviceListTdClass}`}><Skeleton className="h-4 w-12" /></td>

@@ -9,6 +9,7 @@ import AuthLoadingScreen from '../../components/AuthLoadingScreen/AuthLoadingScr
 import InspectionBookingAddModal from '../../components/Autoservice/InspectionBookingAddModal';
 import Toast from '../../components/UI/Toast';
 import { apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { formatServerDate, formatServerDateTime } from '../../utils/serverDate';
 import { readPageFilters, usePersistedPageFilters } from '../../utils/pageFilterStorage';
 import { MOBILE_PULL_REFRESH_EVENT } from '../../utils/mobileRouteRefresh';
@@ -102,8 +103,6 @@ export default function AutoserviceInspectionsPage() {
   const { isReady, user, isAuthenticated } = useAuthReady();
   const navigate = useNavigate();
   const location = useLocation();
-  const [rows, setRows] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [q, setQ] = useState('');
   const qApplied = useDebouncedValue(q);
@@ -116,6 +115,12 @@ export default function AutoserviceInspectionsPage() {
     by: storedFilters.sort?.by === 'preferred_date' ? 'preferred_date' : 'created_at',
     dir: storedFilters.sort?.dir === 'asc' ? 'asc' : 'desc',
   }));
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(
+    () => readStaleCache(`aso-inspections:${cacheScope}:${storedFilters.sort?.by || 'created_at'}:${storedFilters.sort?.dir || 'desc'}`),
+  );
+  const [rows, setRows] = useState(() => initialCache || []);
+  const [loading, setLoading] = useState(() => !initialCache);
 
   usePersistedPageFilters(INSPECTIONS_FILTERS_KEY, { sort });
 
@@ -152,14 +157,15 @@ export default function AutoserviceInspectionsPage() {
     try {
       const params = new URLSearchParams({ sort_by: sort.by, sort_dir: sort.dir });
       const data = await apiRequest(`/autoservice/inspection-bookings?${params.toString()}`);
-      setRows(Array.isArray(data) ? data : []);
+      const nextRows = Array.isArray(data) ? data : [];
+      setRows(nextRows);
+      writeStaleCache(`aso-inspections:${cacheScope}:${sort.by}:${sort.dir}`, nextRows);
     } catch (err) {
       setError(err?.message || 'Не удалось загрузить записи');
-      setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [sort]);
+  }, [sort, cacheScope]);
 
   useEffect(() => {
     if (!isReady || !isAuthenticated) return;
@@ -213,7 +219,7 @@ export default function AutoserviceInspectionsPage() {
         <div>
           <h1 className="text-xl font-bold text-ink sm:text-2xl">Записи</h1>
           <p className="mt-0.5 text-sm text-ink-muted">
-            {loading
+            {loading && rows.length === 0
               ? 'Загрузка…'
               : qApplied.trim()
                 ? `${filteredRows.length} из ${rows.length}`
@@ -252,7 +258,7 @@ export default function AutoserviceInspectionsPage() {
             </tr>
           </thead>
           <tbody className={autoserviceListTbodyClass}>
-            {loading ? (
+            {loading && rows.length === 0 ? (
               <tr>
                 <td colSpan={5} className="py-12 text-center text-ink-muted">
                   Загрузка…
@@ -297,7 +303,7 @@ export default function AutoserviceInspectionsPage() {
       </div>
 
       <div className="md:hidden">
-        {loading ? (
+        {loading && rows.length === 0 ? (
           <p className="py-10 text-center text-sm text-ink-muted">Загрузка…</p>
         ) : filteredRows.length === 0 ? (
           <p className="py-10 text-center text-sm text-ink-muted">
