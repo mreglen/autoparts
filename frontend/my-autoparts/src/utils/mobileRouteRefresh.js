@@ -22,7 +22,12 @@ export async function runMobileRouteRefresh({ pathname, dispatch, getState }) {
     tasks.push(dispatch(fetchUnreadCount()));
   }
 
-  if (path.startsWith('/chats') && token) {
+  const isChatsPath =
+    path === '/chats'
+    || path.startsWith('/chats/')
+    || path.startsWith('/seller/chats')
+    || path.startsWith('/autoservice/chats');
+  if (isChatsPath && token) {
     tasks.push(dispatch(fetchUserChats()));
   }
 

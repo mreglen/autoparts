@@ -120,6 +120,7 @@ from app.db.schema_patches import (
     ensure_user_avatar_column,
     ensure_user_notification_preference_columns,
     ensure_user_notification_prefs_column,
+    ensure_users_cabinet_access_columns,
     ensure_product_photo_thumb_url_column,
     ensure_rossko_settings_table,
     ensure_rossko_settings_row_defaults,
@@ -367,6 +368,7 @@ try:
     ensure_repair_orders_review_flow()
     ensure_repair_order_deliveries_table()
     ensure_organization_employees_tables()
+    ensure_users_cabinet_access_columns()
     from app.db.database import SessionLocal
     from app.services.organization_employee_sync import backfill_organization_employee_cards
 

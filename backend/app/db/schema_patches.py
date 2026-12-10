@@ -7810,3 +7810,49 @@ def ensure_autoservice_contractor_payouts_table() -> None:
                 )
     logger.info("Applied autoservice_contractor_payouts table patch")
     logger.info("Applied planner mode permissions migration")
+
+
+def ensure_users_cabinet_access_columns() -> None:
+    """Cabinet access flags for staff of the main (admin-directed) organization."""
+    inspector = inspect(engine)
+    if "users" not in inspector.get_table_names():
+        return
+    columns = {col["name"] for col in inspector.get_columns("users")}
+    missing = [
+        name
+        for name in ("cabinet_seller_enabled", "cabinet_autoservice_enabled")
+        if name not in columns
+    ]
+    if not missing:
+        return
+
+    is_pg = engine.dialect.name == "postgresql"
+    bool_false = "FALSE" if is_pg else "0"
+    bool_true = "TRUE" if is_pg else "1"
+
+    with engine.begin() as conn:
+        for name in missing:
+            conn.execute(
+                text(
+                    f"ALTER TABLE users ADD COLUMN {name} BOOLEAN NOT NULL DEFAULT {bool_false}"
+                )
+            )
+        # Backfill: employees of organizations whose director is an admin previously
+        # could switch into both cabinets; preserve that access for them.
+        conn.execute(
+            text(
+                f"""UPDATE users
+                SET cabinet_seller_enabled = {bool_true},
+                    cabinet_autoservice_enabled = {bool_true}
+                WHERE is_employee = {bool_true}
+                  AND is_admin = {bool_false}
+                  AND organization_id IS NOT NULL
+                  AND organization_id IN (
+                      SELECT DISTINCT organization_id FROM users
+                      WHERE is_director = {bool_true}
+                        AND is_admin = {bool_true}
+                        AND organization_id IS NOT NULL
+                  )"""
+            )
+        )
+    logger.info("Applied users cabinet access columns patch")

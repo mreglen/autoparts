@@ -22,6 +22,7 @@ import DeployUpdateSection from './DeployUpdateSection';
 import OpenRouterSection from './OpenRouterSection';
 import VpnBotSection from './VpnBotSection';
 import UnpaidCheckoutSection from './UnpaidCheckoutSection';
+import AdminOrgStaffCabinetsSection from './AdminOrgStaffCabinetsSection';
 import LaximoCatSection from './LaximoCatSection';
 import BackupSection from './BackupSection';
 import AvitoPhotoLocalizationSection from './AvitoPhotoLocalizationSection';
@@ -39,6 +40,7 @@ const ADMIN_TOC = [
   { id: 'admin-openrouter', label: 'OpenRouter' },
   { id: 'admin-vpn-bot', label: 'VPN-бот' },
   { id: 'admin-unpaid-checkout', label: 'Без оплаты' },
+  { id: 'admin-org-staff-cabinets', label: 'Кабинеты' },
   { id: 'admin-laximo', label: 'Laximo' },
   { id: 'admin-quick-links', label: 'Ссылки' },
   { id: 'admin-photo-thumbs', label: 'Превью' },
@@ -664,6 +666,10 @@ function AdminPanelPage() {
 
         <section id="admin-unpaid-checkout" className="scroll-mt-24 space-y-6">
           <UnpaidCheckoutSection />
+        </section>
+
+        <section id="admin-org-staff-cabinets" className="scroll-mt-24 space-y-6">
+          <AdminOrgStaffCabinetsSection />
         </section>
 
         <section id="admin-laximo" className="scroll-mt-24 space-y-6">

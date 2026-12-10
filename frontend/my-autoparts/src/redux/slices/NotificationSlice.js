@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { apiRequest } from '../../utils/apiClient';
 import {
   CABINET_MODE_AUTOSERVICE,
+  CABINET_MODE_BUYER,
   CABINET_MODE_SELLER,
   getCabinetMode,
 } from '../../utils/cabinetMode';
@@ -9,23 +10,33 @@ import {
 const FEED_LIMIT = 30;
 
 const MODE_CATEGORIES = {
-  [CABINET_MODE_AUTOSERVICE]: 'autoservice',
-  [CABINET_MODE_SELLER]: 'orders,messages,search,other',
+  // Автосервис: рабочие события сервиса + чаты с клиентами.
+  [CABINET_MODE_AUTOSERVICE]: 'autoservice,messages',
+  // Продавец: все категории — staff-события автосервиса он не получает,
+  // а клиентские записи/отмены должны быть видны.
+  [CABINET_MODE_SELLER]: 'orders,messages,search,other,autoservice',
 };
 
-function notificationCategoriesParam(getState) {
+function notificationFeedParams(getState) {
   const state = getState();
   const user = state.auth?.user;
-  if (!user) return null;
+  if (!user) return { categories: null, scope: null };
   const autoserviceOrganizationId = state.publicInfo?.autoserviceOrganizationId || null;
   const mode = getCabinetMode(user, { autoserviceOrganizationId });
-  return MODE_CATEGORIES[mode] || null;
+  const categories = MODE_CATEGORIES[mode] || null;
+  // Строгое разделение ленты по кабинетам на бэкенде; admin видит всё.
+  const scope = [CABINET_MODE_AUTOSERVICE, CABINET_MODE_SELLER, CABINET_MODE_BUYER].includes(mode)
+    ? mode
+    : null;
+  return { categories, scope };
 }
 
-function feedUrl(getState) {
-  const categories = notificationCategoriesParam(getState);
-  const suffix = categories ? `&categories=${encodeURIComponent(categories)}` : '';
-  return `/notifications/feed?limit=${FEED_LIMIT}${suffix}`;
+function feedUrl(getState, offset = 0) {
+  const { categories, scope } = notificationFeedParams(getState);
+  let suffix = '';
+  if (categories) suffix += `&categories=${encodeURIComponent(categories)}`;
+  if (scope) suffix += `&scope=${encodeURIComponent(scope)}`;
+  return `/notifications/feed?limit=${FEED_LIMIT}&offset=${offset}${suffix}`;
 }
 
 export const fetchNotifications = createAsyncThunk(
@@ -35,6 +46,18 @@ export const fetchNotifications = createAsyncThunk(
       return await apiRequest(feedUrl(getState));
     } catch (err) {
       return rejectWithValue(err?.detail || err?.message || 'Не удалось загрузить уведомления');
+    }
+  }
+);
+
+export const loadMoreNotifications = createAsyncThunk(
+  'notifications/loadMore',
+  async (_, { getState, rejectWithValue }) => {
+    try {
+      const offset = getState().notifications.items.length;
+      return await apiRequest(feedUrl(getState, offset));
+    } catch (err) {
+      return rejectWithValue(err?.detail || err?.message || 'Ошибка');
     }
   }
 );
@@ -72,6 +95,8 @@ const notificationsSlice = createSlice({
     modalOpen: false,
     lastFetchedAt: 0,
     highlightId: null,
+    loadingMore: false,
+    hasMore: false,
   },
   reducers: {
     openNotificationCenter(state) {
@@ -89,6 +114,8 @@ const notificationsSlice = createSlice({
       state.modalOpen = false;
       state.lastFetchedAt = 0;
       state.highlightId = null;
+      state.loadingMore = false;
+      state.hasMore = false;
     },
     setHighlightId(state, action) {
       state.highlightId = action.payload;
@@ -105,10 +132,25 @@ const notificationsSlice = createSlice({
         state.items = Array.isArray(action.payload?.items) ? action.payload.items : [];
         state.unreadCount = Number(action.payload?.unread_count) || 0;
         state.lastFetchedAt = Date.now();
+        state.hasMore = state.items.length >= FEED_LIMIT;
       })
       .addCase(fetchNotifications.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.payload || 'Ошибка загрузки';
+      })
+      .addCase(loadMoreNotifications.pending, (state) => {
+        state.loadingMore = true;
+      })
+      .addCase(loadMoreNotifications.fulfilled, (state, action) => {
+        state.loadingMore = false;
+        const page = Array.isArray(action.payload?.items) ? action.payload.items : [];
+        const known = new Set(state.items.map((item) => item.id));
+        state.items = [...state.items, ...page.filter((item) => !known.has(item.id))];
+        state.hasMore = page.length >= FEED_LIMIT;
+      })
+      .addCase(loadMoreNotifications.rejected, (state) => {
+        state.loadingMore = false;
+        state.hasMore = false;
       })
       .addCase(markNotificationRead.fulfilled, (state, action) => {
         const updated = action.payload;

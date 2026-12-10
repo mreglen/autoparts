@@ -7,8 +7,13 @@ export function isPullToRefreshDisabled(pathname, search = '') {
   const path = String(pathname || '');
   const searchStr = String(search || '');
   const params = new URLSearchParams(searchStr.startsWith('?') ? searchStr.slice(1) : searchStr);
-  const pathChatMatch = path.match(/^\/chats\/([^/?#]+)$/);
-  const hasActiveChat = path.startsWith('/chats') && (Boolean(params.get('chatId')) || Boolean(pathChatMatch));
+  const pathChatMatch = path.match(/^\/(?:seller\/chats|autoservice\/chats|chats)\/([^/?#]+)$/);
+  const isChatsPath =
+    path === '/chats'
+    || path.startsWith('/chats/')
+    || path.startsWith('/seller/chats')
+    || path.startsWith('/autoservice/chats');
+  const hasActiveChat = isChatsPath && (Boolean(params.get('chatId')) || Boolean(pathChatMatch));
   if (hasActiveChat) return true;
 
   return (

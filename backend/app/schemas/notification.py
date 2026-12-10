@@ -47,6 +47,7 @@ class NotificationPreferencesUpdate(BaseModel):
 class UserNotificationView(BaseModel):
     id: int
     event_type: str
+    category: str = "other"
     title: str
     body: Optional[str] = None
     url: Optional[str] = None

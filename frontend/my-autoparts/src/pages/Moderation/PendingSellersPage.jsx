@@ -9,11 +9,29 @@ import Toast from '../../components/UI/Toast';
 import { useAuthReady } from '../../hooks/useAuthReady';
 import { MOBILE_PULL_REFRESH_EVENT } from '../../utils/mobileRouteRefresh';
 
-export default function PendingSellersPage({ embedded = false }) {
+const DIRECTION_META = {
+    seller: {
+        title: 'Заявки продавцов',
+        queueLabel: 'заявок продавцов в очереди',
+        emptyText: 'Пока нет новых заявок от продавцов',
+    },
+    autoservice: {
+        title: 'Заявки автосервисов',
+        queueLabel: 'заявок автосервисов в очереди',
+        emptyText: 'Пока нет новых заявок от автосервисов',
+    },
+};
+
+export default function PendingSellersPage({ embedded = false, direction = null }) {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { isReady, user } = useAuthReady();
-    const { pendingSellers, loading, error } = useSelector((state) => state.moderation);
+    const { pendingSellers: allPendingSellers, loading, error } = useSelector((state) => state.moderation);
+    const pendingSellers = direction
+        ? allPendingSellers.filter((seller) =>
+            direction === 'seller' ? seller.wants_seller !== false : seller.wants_autoservice === true)
+        : allPendingSellers;
+    const directionMeta = direction ? DIRECTION_META[direction] : null;
 
     const [showApproveModal, setShowApproveModal] = useState(false);
     const [showRejectModal, setShowRejectModal] = useState(false);
@@ -39,7 +57,7 @@ export default function PendingSellersPage({ embedded = false }) {
 
     useEffect(() => {
         const onPullRefresh = (event) => {
-            if (['/moderation/pending-sellers', '/moderation/autoservice-applications'].includes(event.detail?.pathname)) {
+            if (event.detail?.pathname?.startsWith('/moderation/')) {
                 reloadSellers();
             }
         };
@@ -101,11 +119,13 @@ export default function PendingSellersPage({ embedded = false }) {
         <div className={embedded ? '' : 'max-lg:pb-[var(--sg-mobile-bottom-nav-total,4.5rem)]'}>
             <div className={embedded ? '' : 'mt-4 px-4 sm:mt-5 sm:px-0'}>
                 <div className={embedded ? 'mb-4' : 'mb-6 sm:mb-8'}>
-                    {embedded ? <h2 className="text-sg-subtitle text-ink">Новые организации</h2> : <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">Регистрация организаций</h1>}
-                    <p className="mt-2 text-gray-600">Заявки с выбранными направлениями бизнеса</p>
+                    {embedded
+                        ? <h2 className="text-sg-subtitle text-ink">{directionMeta?.title || 'Новые организации'}</h2>
+                        : <h1 className="text-2xl font-bold text-gray-900 sm:text-3xl">{directionMeta?.title || 'Регистрация организаций'}</h1>}
+                    {!directionMeta ? <p className="mt-2 text-gray-600">Заявки с выбранными направлениями бизнеса</p> : null}
                     {!loading && pendingSellers.length > 0 ? (
                         <p className="mt-1 text-sm font-medium text-indigo-700">
-                            {pendingSellers.length} заявок в очереди
+                            {pendingSellers.length} {directionMeta?.queueLabel || 'заявок в очереди'}
                         </p>
                     ) : null}
                 </div>
@@ -119,7 +139,7 @@ export default function PendingSellersPage({ embedded = false }) {
                 ) : pendingSellers.length === 0 ? (
                     <div className="bg-white rounded-xl shadow-md border border-gray-200 p-8 text-center">
                         <h3 className="text-lg font-medium text-gray-900 mb-2">Нет заявок в ожидании</h3>
-                        <p className="text-gray-500">Пока нет новых заявок на регистрацию организаций</p>
+                        <p className="text-gray-500">{directionMeta?.emptyText || 'Пока нет новых заявок на регистрацию организаций'}</p>
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

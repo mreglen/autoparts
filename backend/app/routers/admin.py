@@ -1164,11 +1164,17 @@ def bulk_set_unpaid_checkout_organizations(
 
 @router.get("/pending-sellers")
 def get_pending_sellers(
+    direction: str | None = None,
     current_user: User = Depends(get_current_admin_user),
     db: Session = Depends(get_db)
 ):
     pending_sellers = db.query(PendingSeller).all()
-    return [_serialize_pending_seller(row) for row in pending_sellers]
+    rows = [_serialize_pending_seller(row) for row in pending_sellers]
+    if direction == "seller":
+        rows = [row for row in rows if row["wants_seller"]]
+    elif direction == "autoservice":
+        rows = [row for row in rows if row["wants_autoservice"]]
+    return rows
 
 
 def _pending_seller_wants(row: PendingSeller) -> tuple[bool, bool]:
@@ -1196,6 +1202,114 @@ def _serialize_pending_seller(row: PendingSeller) -> dict:
         "wants_seller": wants_seller,
         "wants_autoservice": wants_autoservice,
     }
+
+
+def _main_org_ids(db: Session) -> list[str]:
+    """Organizations whose director is an admin — the platform main organization(s)."""
+    rows = (
+        db.query(User.organization_id)
+        .filter(
+            User.is_director == True,  # noqa: E712
+            User.is_admin == True,  # noqa: E712
+            User.organization_id.isnot(None),
+        )
+        .distinct()
+        .all()
+    )
+    return [row[0] for row in rows]
+
+
+def _serialize_main_org_employee(user: User) -> dict:
+    return {
+        "id": user.id,
+        "last_name": user.last_name,
+        "first_name": user.first_name,
+        "patronymic": user.patronymic,
+        "email": user.email,
+        "phone": user.phone,
+        "organization_id": user.organization_id,
+        "cabinet_seller_enabled": bool(getattr(user, "cabinet_seller_enabled", False)),
+        "cabinet_autoservice_enabled": bool(getattr(user, "cabinet_autoservice_enabled", False)),
+    }
+
+
+@router.get("/main-org-employees")
+def get_main_org_employees(
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db),
+):
+    org_ids = _main_org_ids(db)
+    if not org_ids:
+        return []
+    employees = (
+        db.query(User)
+        .filter(
+            User.organization_id.in_(org_ids),
+            User.is_employee == True,  # noqa: E712
+            User.is_admin == False,  # noqa: E712
+        )
+        .order_by(User.last_name, User.first_name)
+        .all()
+    )
+    return [_serialize_main_org_employee(row) for row in employees]
+
+
+class MainOrgEmployeeCabinetsUpdate(BaseModel):
+    cabinet_seller_enabled: Optional[bool] = None
+    cabinet_autoservice_enabled: Optional[bool] = None
+
+
+@router.patch("/main-org-employees/{user_id}/cabinets")
+def update_main_org_employee_cabinets(
+    user_id: int,
+    payload: MainOrgEmployeeCabinetsUpdate,
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db),
+):
+    org_ids = _main_org_ids(db)
+    target = db.query(User).filter(User.id == user_id).first()
+    if (
+        not target
+        or not target.organization_id
+        or target.organization_id not in org_ids
+        or not target.is_employee
+        or target.is_admin
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Сотрудник главной организации не найден",
+        )
+
+    changed: dict[str, bool] = {}
+    if payload.cabinet_seller_enabled is not None:
+        value = bool(payload.cabinet_seller_enabled)
+        if bool(getattr(target, "cabinet_seller_enabled", False)) != value:
+            target.cabinet_seller_enabled = value
+            changed["cabinet_seller_enabled"] = value
+    if payload.cabinet_autoservice_enabled is not None:
+        value = bool(payload.cabinet_autoservice_enabled)
+        if bool(getattr(target, "cabinet_autoservice_enabled", False)) != value:
+            target.cabinet_autoservice_enabled = value
+            changed["cabinet_autoservice_enabled"] = value
+
+    if changed:
+        db.commit()
+        db.refresh(target)
+        log_audit(
+            db,
+            event_type="main_org_employee_cabinets_updated",
+            category="admin",
+            summary=f"Обновлены кабинеты сотрудника главной организации #{target.id}",
+            user=current_user,
+            details={
+                "target_user_id": target.id,
+                "target_email": target.email,
+                **changed,
+            },
+            entity_type="user",
+            entity_id=str(target.id),
+        )
+    return _serialize_main_org_employee(target)
 
 
 @router.get("/sellers")

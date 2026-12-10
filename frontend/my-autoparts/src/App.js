@@ -105,6 +105,7 @@ const WmsStoragesPage = lazy(() => import('./pages/Warehouse/WmsStoragesPage'));
 const WarehouseScanPage = lazy(() => import('./pages/Warehouse/WarehouseScanPage'));
 const LabelQrResolvePage = lazy(() => import('./pages/Warehouse/LabelQrResolvePage'));
 const AutoserviceApplicationsPage = lazy(() => import('./pages/Moderation/AutoserviceApplicationsPage'));
+const SellersModerationPage = lazy(() => import('./pages/Moderation/SellersModerationPage'));
 const ProductModeration = lazy(() => import('./pages/Moderation/ProductModeration/ProductModeration'));
 const OrganizationProductModerationPage = lazy(() => import('./pages/Moderation/ProductModeration/OrganizationProductModerationPage'));
 const SellersPage = lazy(() => import('./pages/Profile/SellersPage'));
@@ -253,7 +254,7 @@ function ReviewsRoute() {
 function WarehouseInventoryRoute() {
   const showWarehouseInventory = useShowWarehouseInventory();
   if (!showWarehouseInventory) {
-    return <Navigate to="/dashboard/seller" replace />;
+    return <Navigate to="/seller" replace />;
   }
   return (
     <LazyRoute>
@@ -267,9 +268,9 @@ function DashboardIndexRoute() {
   const autoserviceOrganizationId = useAutoserviceOrganizationId();
   const mode = getCabinetMode(user, { autoserviceOrganizationId });
   if (mode === CABINET_MODE_AUTOSERVICE) {
-    return <Navigate to="/dashboard/autoservice" replace />;
+    return <Navigate to="/autoservice" replace />;
   }
-  return <Navigate to="/dashboard/seller" replace />;
+  return <Navigate to="/seller" replace />;
 }
 
 function AutoserviceDashboardRoute() {
@@ -656,6 +657,14 @@ function App() {
           <Route path="/dashboard" element={<DashboardIndexRoute />} />
           <Route
             path="/dashboard/seller"
+            element={<Navigate to="/seller" replace />}
+          />
+          <Route
+            path="/dashboard/autoservice"
+            element={<Navigate to="/autoservice" replace />}
+          />
+          <Route
+            path="/seller"
             element={(
               <LazyRoute>
                 <DashboardPage />
@@ -663,7 +672,7 @@ function App() {
             )}
           />
           <Route
-            path="/dashboard/autoservice"
+            path="/autoservice"
             element={(
               <AutoserviceDashboardRoute />
             )}
@@ -689,6 +698,22 @@ function App() {
             element={(
               <LazyRoute>
                 <NotificationSettingsPage />
+              </LazyRoute>
+            )}
+          />
+          <Route
+            path="/seller/notifications"
+            element={(
+              <LazyRoute>
+                <NotificationCenterPage />
+              </LazyRoute>
+            )}
+          />
+          <Route
+            path="/autoservice/notifications"
+            element={(
+              <LazyRoute>
+                <NotificationCenterPage />
               </LazyRoute>
             )}
           />
@@ -935,6 +960,32 @@ function App() {
               </RequireAuth>
             )}
           />
+          {['/seller/chats', '/autoservice/chats'].map((base) => (
+            <Route
+              key={base}
+              path={base}
+              element={(
+                <RequireAuth>
+                  <LazyRoute>
+                    <ChatsHubPage />
+                  </LazyRoute>
+                </RequireAuth>
+              )}
+            />
+          ))}
+          {['/seller/chats/:chatId', '/autoservice/chats/:chatId'].map((base) => (
+            <Route
+              key={base}
+              path={base}
+              element={(
+                <RequireAuth>
+                  <LazyRoute>
+                    <ChatsHubPage />
+                  </LazyRoute>
+                </RequireAuth>
+              )}
+            />
+          ))}
           <Route
             path="/settings/storage-addresses"
             element={(
@@ -1013,10 +1064,22 @@ function App() {
           />
           <Route
             path="/moderation/pending-sellers"
-            element={<Navigate to="/moderation/autoservice-applications" replace />}
+            element={<Navigate to="/moderation/sellers" replace />}
           />
           <Route
             path="/moderation/autoservice-applications"
+            element={<Navigate to="/moderation/autoservices" replace />}
+          />
+          <Route
+            path="/moderation/sellers"
+            element={(
+              <LazyRoute>
+                <SellersModerationPage />
+              </LazyRoute>
+            )}
+          />
+          <Route
+            path="/moderation/autoservices"
             element={(
               <LazyRoute>
                 <AutoserviceApplicationsPage />

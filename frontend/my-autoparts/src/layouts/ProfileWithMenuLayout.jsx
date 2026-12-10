@@ -119,9 +119,12 @@ export default function ProfileWithMenuLayout() {
     };
   }, [isReady, user?.id]);
 
+    const pendingSellerCount = (moderation?.pendingSellers || []).filter((row) => row?.wants_seller !== false).length;
+    const pendingAutoserviceCount = (moderation?.pendingSellers || []).filter((row) => row?.wants_autoservice === true).length;
     const badgeCounts = {
         'product-moderation': moderationProducts?.pendingProducts?.length || 0,
-        'pending-sellers': moderation?.pendingSellers?.length || 0,
+        'pending-sellers': pendingSellerCount,
+        'autoservice-applications': pendingAutoserviceCount,
         administration:
             (moderationProducts?.pendingProducts?.length || 0) +
             (moderation?.pendingSellers?.length || 0),

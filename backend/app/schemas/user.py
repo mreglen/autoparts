@@ -52,6 +52,8 @@ class UserResponse(BaseModel):
     is_admin: bool
     is_director: bool
     is_employee: bool
+    cabinet_seller_enabled: bool = False
+    cabinet_autoservice_enabled: bool = False
     organization_id: Optional[str] = None
     organization_name: Optional[str] = None
     organization_phone: Optional[str] = None

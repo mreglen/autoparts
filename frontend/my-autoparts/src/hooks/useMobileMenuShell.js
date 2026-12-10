@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import {
     getActiveTabFromPath,
     getAvailableTabs,
@@ -25,6 +25,8 @@ import {
     showCabinetModeSwitch,
 } from '../utils/cabinetMode';
 import { selectIsAutoserviceClient } from '../redux/slices/AutoserviceClientSlice';
+import { fetchUserChats } from '../redux/slices/ChatSlice';
+import { fetchNotifications } from '../redux/slices/NotificationSlice';
 
 function resolveRedirectOnCabinetChange(pathname, nextMode, user) {
     if (!user) return null;
@@ -46,6 +48,9 @@ function resolveRedirectOnCabinetChange(pathname, nextMode, user) {
             pathname.startsWith('/warehouse-sales') ||
             pathname.startsWith('/warehouse/') ||
             pathname.startsWith('/chats') ||
+            pathname.startsWith('/seller') ||
+            pathname === '/autoservice' ||
+            pathname.startsWith('/autoservice/chats') ||
             pathname.startsWith('/garage') ||
             pathname.startsWith('/autoservice/welcome') ||
             pathname.startsWith('/autoservice/repair-booking')
@@ -78,7 +83,10 @@ function resolveRedirectOnCabinetChange(pathname, nextMode, user) {
             pathname.startsWith('/vehicles') ||
             pathname.startsWith('/stock-') ||
             pathname.startsWith('/warehouse-sales') ||
-            pathname.startsWith('/warehouse/inventory')
+            pathname.startsWith('/warehouse/inventory') ||
+            pathname.startsWith('/seller') ||
+            pathname === '/autoservice' ||
+            pathname.startsWith('/autoservice/chats')
         ) {
             return '/purchases/orders';
         }
@@ -102,9 +110,12 @@ function resolveRedirectOnCabinetChange(pathname, nextMode, user) {
             pathname.startsWith('/autoservice/warehouse') ||
             pathname.startsWith('/garage') ||
             pathname.startsWith('/autoservice/welcome') ||
-            pathname.startsWith('/autoservice/repair-booking')
+            pathname.startsWith('/autoservice/repair-booking') ||
+            pathname === '/autoservice' ||
+            pathname.startsWith('/autoservice/chats') ||
+            pathname.startsWith('/autoservice/notifications')
         ) {
-            return '/dashboard/seller';
+            return '/seller';
         }
     }
 
@@ -127,9 +138,10 @@ function resolveRedirectOnCabinetChange(pathname, nextMode, user) {
             pathname.startsWith('/warehouse-sales') ||
             pathname.startsWith('/warehouse/inventory') ||
             pathname.startsWith('/chats') ||
+            pathname.startsWith('/seller') ||
             pathname.startsWith('/dashboard')
         ) {
-            return '/dashboard/autoservice';
+            return '/autoservice';
         }
     }
 
@@ -139,6 +151,7 @@ function resolveRedirectOnCabinetChange(pathname, nextMode, user) {
 export function useMobileMenuShell(userOverride) {
     const location = useLocation();
     const navigate = useNavigate();
+    const dispatch = useDispatch();
     const { user: authUser, token, permissionCodes } = useSelector((state) => state.auth);
     const showWarehouseInventory = useSelector(selectShowWarehouseInventory);
     const showAutoservice = useSelector(selectShowAutoservice);
@@ -170,6 +183,10 @@ export function useMobileMenuShell(userOverride) {
         user?.is_seller,
         user?.is_employee,
         user?.organization_is_autoservice,
+        user?.organization_is_seller_business,
+        user?.organization_has_admin_director,
+        user?.cabinet_seller_enabled,
+        user?.cabinet_autoservice_enabled,
         cabinetOptions,
     ]);
 
@@ -192,12 +209,16 @@ export function useMobileMenuShell(userOverride) {
             persistCabinetMode(mode);
             setCabinetModeState(mode);
 
+            // Синхронизация ленты и счётчиков чатов/уведомлений под новый режим.
+            dispatch(fetchNotifications());
+            dispatch(fetchUserChats({ scope: mode === CABINET_MODE_ADMIN ? 'all' : mode }));
+
             const redirect = resolveRedirectOnCabinetChange(location.pathname, mode, user);
             if (redirect) {
                 navigate(redirect, { replace: true });
             }
         },
-        [user, cabinetOptions, location.pathname, navigate],
+        [user, cabinetOptions, location.pathname, navigate, dispatch],
     );
 
     useEffect(() => {
@@ -300,8 +321,10 @@ export function getPageTitle(pathname) {
         '/settings/storage-addresses': 'Адресное хранение',
         '/settings/printers': 'Печать',
         '/settings/integration': 'Интеграции',
-        '/moderation/pending-sellers': 'Регистрация организаций',
-        '/moderation/autoservice-applications': 'Регистрация организаций',
+        '/moderation/pending-sellers': 'Заявки продавцов',
+        '/moderation/sellers': 'Заявки продавцов',
+        '/moderation/autoservice-applications': 'Автосервисы',
+        '/moderation/autoservices': 'Автосервисы',
         '/moderation/products': 'Модерация',
         '/admin-settings': 'Настройки',
         '/admin/audit-log': 'Журнал событий',
@@ -330,7 +353,7 @@ export function getPageTitle(pathname) {
     if (pathname.endsWith('/filters') && pathname.startsWith('/autoparts')) return 'Фильтры';
     if (pathname.startsWith('/autoparts')) return 'Поиск';
     if (pathname.startsWith('/organizations/')) return 'Организация';
-    if (pathname.startsWith('/chats')) return 'Сообщения';
+    if (pathname === '/chats' || pathname.startsWith('/chats/') || pathname.startsWith('/seller/chats') || pathname.startsWith('/autoservice/chats')) return 'Сообщения';
     if (pathname.startsWith('/my-parts')) return 'Мои запчасти';
     if (pathname.startsWith('/settings')) return 'Настройки';
     if (pathname.startsWith('/moderation')) return 'Модерация';

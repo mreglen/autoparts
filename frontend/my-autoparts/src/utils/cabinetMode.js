@@ -26,52 +26,56 @@ function isOrganizationStaff(user) {
 }
 
 /**
- * Autoservice shop mechanic/executor: regular site user + limited work pages.
- * No seller/autoservice cabinet switch — single buyer-style menu.
+ * Which cabinet modes the user may switch to.
+ * Кабинет фиксирован по типу регистрации: покупатель → buyer, продавец → seller,
+ * автосервис → autoservice. Переключатель остаётся у админа, у сотрудников
+ * организаций с обоими направлениями (legacy) и у сотрудников главной
+ * организации, которым админ выдал кабинеты в /admin-settings.
  */
-export function isAutoserviceShopEmployee(user) {
-  if (!user) return false;
-  if (user.is_admin || user.is_director || user.is_seller) return false;
-  if (!user.is_employee) return false;
-  return user.organization_is_autoservice === true;
-}
-
-/** Which cabinet modes the user may switch to. */
 export function getAvailableCabinetModes(user, options = {}) {
   if (!user) return [CABINET_MODE_BUYER];
 
-  // Shop employees: one menu (buyer + work pages), no mode switcher.
-  if (isAutoserviceShopEmployee(user)) {
+  if (user.is_admin) {
+    const modes = [CABINET_MODE_BUYER, CABINET_MODE_SELLER];
+    if (user.organization_is_autoservice === true || Boolean(options.autoserviceOrganizationId)) {
+      modes.push(CABINET_MODE_AUTOSERVICE);
+    }
+    modes.push(CABINET_MODE_ADMIN);
+    return modes;
+  }
+
+  if (!isOrganizationStaff(user)) {
     return [CABINET_MODE_BUYER];
   }
 
-  const modes = [CABINET_MODE_BUYER];
-
-  if (user.is_admin || isOrganizationStaff(user)) {
-    modes.push(CABINET_MODE_SELLER);
+  // Сотрудники главной организации (её директор — админ платформы):
+  // «Покупатель» всегда + кабинеты, выданные админом.
+  if (user.organization_has_admin_director === true) {
+    const modes = [CABINET_MODE_BUYER];
+    if (user.cabinet_seller_enabled === true) {
+      modes.push(CABINET_MODE_SELLER);
+    }
+    if (user.cabinet_autoservice_enabled === true) {
+      modes.push(CABINET_MODE_AUTOSERVICE);
+    }
+    return modes;
   }
 
-  const hasAutoserviceCabinet =
-    user.organization_is_autoservice === true ||
-    (user.is_admin && Boolean(options.autoserviceOrganizationId));
-
-  if (hasAutoserviceCabinet && (user.is_admin || isOrganizationStaff(user))) {
-    modes.push(CABINET_MODE_AUTOSERVICE);
+  const orgIsAutoservice = user.organization_is_autoservice === true;
+  const orgIsSellerBusiness = user.organization_is_seller_business === true;
+  if (orgIsAutoservice && orgIsSellerBusiness) {
+    return [CABINET_MODE_SELLER, CABINET_MODE_AUTOSERVICE];
   }
-
-  if (user.is_admin) {
-    modes.push(CABINET_MODE_ADMIN);
+  if (orgIsAutoservice) {
+    return [CABINET_MODE_AUTOSERVICE];
   }
-
-  return modes;
+  return [CABINET_MODE_SELLER];
 }
 
 export function getDefaultCabinetMode(user, options = {}) {
   if (!user) return CABINET_MODE_BUYER;
   if (user.is_admin) return CABINET_MODE_ADMIN;
-  if (isAutoserviceShopEmployee(user)) return CABINET_MODE_BUYER;
-  if (isOrganizationStaff(user)) return CABINET_MODE_SELLER;
-  return CABINET_MODE_BUYER;
+  return getAvailableCabinetModes(user, options)[0];
 }
 
 export function showCabinetModeSwitch(user, options = {}) {
@@ -159,9 +163,9 @@ export function getDefaultPathForCabinetMode(cabinetMode) {
     case CABINET_MODE_ADMIN:
       return '/sellers';
     case CABINET_MODE_AUTOSERVICE:
-      return '/dashboard/autoservice';
+      return '/autoservice';
     case CABINET_MODE_SELLER:
-      return '/dashboard/seller';
+      return '/seller';
     case CABINET_MODE_BUYER:
     default:
       return '/purchases/orders';

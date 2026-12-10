@@ -3,9 +3,18 @@
  * Keeps route-specific padding and chrome flags in one place.
  */
 
-export function isMobileActiveChat(pathname = '', chatId = null) {
+export function isChatsLikePath(pathname = '') {
   const path = String(pathname || '');
-  if (!path.startsWith('/chats')) {
+  return (
+    path === '/chats'
+    || path.startsWith('/chats/')
+    || path.startsWith('/seller/chats')
+    || path.startsWith('/autoservice/chats')
+  );
+}
+
+export function isMobileActiveChat(pathname = '', chatId = null) {
+  if (!isChatsLikePath(pathname)) {
     return false;
   }
   return Boolean(chatId);
@@ -19,7 +28,7 @@ export function getPublicLayoutProfile(pathname = '', chatIdParam = null) {
   const path = String(pathname || '');
   const isPartPage = path.startsWith('/part/');
   const isNewPartDetail = isNewPartDetailPage(path);
-  const isChatsPage = path.startsWith('/chats');
+  const isChatsPage = isChatsLikePath(path);
   const isActiveChat = isMobileActiveChat(path, chatIdParam);
   const isVinCatalog = path.startsWith('/autoparts/vin');
   const isFullBleedAmbient =
@@ -75,7 +84,7 @@ export function getPublicMainClasses({
 
 export function getCabinetLayoutProfile(pathname = '', chatIdParam = null) {
   const path = String(pathname || '');
-  const isChatsPage = path.startsWith('/chats');
+  const isChatsPage = isChatsLikePath(path);
   const isActiveChat = isMobileActiveChat(path, chatIdParam);
   return {
     isChatsPage,

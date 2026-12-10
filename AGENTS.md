@@ -314,6 +314,14 @@ sudo update
 - Список организаций для сверки (`_price_list_org_ids`) — каталог `uploads/drom/*` **плюс** distinct `organization_id` из `organization_drom_autoload_cache`, `organization_drom_integration` и `product_drom_listing_link`, поэтому прайс по пути из `cache.saved_path` (вне `uploads/drom`) тоже обрабатывается. Товар, удалённый из базы, оставляет в файле осиротевшую строку — её правят только вручную (`/settings/integration/drom/nomenclature`).
 - Запуск: Celery beat `drom-reconcile-price-lists` каждые 15 минут и точечная задача `drom.reconcile_price_list(org_id)` (`app/tasks/drom_tasks.py`), плюс разовая сверка при деплое (`scripts/deploy/update.sh`, `backend/scripts/reconcile_drom_price_lists.py`, `--org <id>` для одной организации). Ручная кнопка «Сверить с остатками» на `/settings/integration/drom/nomenclature` вызывает `POST /organizations/{org}/drom/autoload/reconcile` (синхронный `def`-route, отвечает `{rows, removed, refreshed, unknown_rows, removed_articles, skipped, sync, items}`) и показывает итог через `Toast`.
 
+### 7.8 Уведомления
+
+- Единая in-app лента — таблица `user_notifications`, пишется в `deliver_user_notification` (`app/tasks/notification_tasks.py`) для **любого** события, push/email — отдельные каналы по `notification_prefs` (категории `orders/messages/search/other/autoservice`, см. `EVENT_TO_CATEGORY` в `app/services/notification_service.py`).
+- `dispatch_user_notification(..., in_app_only=True)` — только строка ленты без push/email; используется в `broadcast_to_chat`/`broadcast_to_organization` (`app/routers/websocket.py`) для **онлайн**-получателей: сообщение чата теперь всегда попадает в ленту (раньше — только когда юзер офлайн), а push/email уходят только офлайн. Отправитель сообщения уведомление не получает (проверка по `sender_id` в цикле broadcast).
+- Чат-уведомления агрегируются: для `chat_message`/`avito_messenger` `_upsert_chat_feed_row` обновляет существующее **непрочитанное** уведомление того же чата (`data.chatId`/`data.avitoChatId`) вместо новой строки — в ленте одна строка на чат с последним сообщением.
+- Фильтр ленты по кабинету — параметр `categories` у `GET /notifications/feed` (`NotificationSlice.js`, `MODE_CATEGORIES`): автосервис → `autoservice,messages`; продавец/покупатель/админ → все категории (staff-события автосервиса не-стаффу не приходят, клиентские записи видны всем). В ответе item есть вычисляемое поле `category`.
+- Фронт: `NotificationCenterModal` (колокольчик в шапке, поллинг 20 с + мгновенный `fetchNotifications` по WS `message`/`avito_messenger_refresh` из `ChatSlice`, throttle 3 с + задержка 600 мс под Celery), вкладки по категориям, «Непрочитанные», «Показать ещё» (`loadMoreNotifications`, offset). Страница `/profile/notification-center` — та же серверная лента с пагинацией (локальная localStorage-история push больше не используется).
+
 ## 8. Типичные ошибки
 
 ### 8.1 Заказ-наряды
