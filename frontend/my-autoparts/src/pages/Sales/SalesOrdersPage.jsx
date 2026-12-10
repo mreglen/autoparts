@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux';
 import { useSearchParams } from 'react-router-dom';
 import { apiAxios } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { subscribeToPushNotifications } from '../../redux/slices/ChatSlice';
 import { fetchSalesMenuCounts } from '../../redux/slices/SalesMenuCountsSlice';
 import { AvitoOrderCard } from '../../components/AvitoOrderCard';
@@ -120,7 +121,9 @@ export default function SalesOrdersPage() {
     dispatch(subscribeToPushNotifications({ prompt: true }));
   }, [dispatch, hasPermission]);
 
-  const [loading, setLoading] = useState(true);
+  const salesCacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(`sales-orders:${salesCacheScope}`));
+  const [loading, setLoading] = useState(() => !initialCache);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -128,11 +131,19 @@ export default function SalesOrdersPage() {
   const [searchParams] = useSearchParams();
   const deepLinkOrderKeyRef = useRef(null);
 
-  const [usedOrders, setUsedOrders] = useState([]);
-  const [newOrders, setNewOrders] = useState([]);
-  const [avitoOrders, setAvitoOrders] = useState([]);
+  const [usedOrders, setUsedOrders] = useState(() => initialCache?.used || []);
+  const [newOrders, setNewOrders] = useState(() => initialCache?.new || []);
+  const [avitoOrders, setAvitoOrders] = useState(() => initialCache?.avito || []);
   const [expandedOrderKey, setExpandedOrderKey] = useState(null);
   const [canViewNewOrders, setCanViewNewOrders] = useState(false);
+
+  const hasSalesDataRef = useRef(Boolean(initialCache));
+  useEffect(() => {
+    if (usedOrders.length || newOrders.length || avitoOrders.length) {
+      hasSalesDataRef.current = true;
+      writeStaleCache(`sales-orders:${salesCacheScope}`, { used: usedOrders, new: newOrders, avito: avitoOrders });
+    }
+  }, [usedOrders, newOrders, avitoOrders, salesCacheScope]);
 
   const [editingStatus, setEditingStatus] = useState(null); // garage: {type, orderId, itemId?} | avito: {type, id}
   const [availableStatuses, setAvailableStatuses] = useState([]);
@@ -258,7 +269,7 @@ export default function SalesOrdersPage() {
 
   const fetchAll = useCallback(async (isRefresh = false) => {
     try {
-      if (isRefresh) {
+      if (isRefresh || hasSalesDataRef.current) {
         setRefreshing(true);
       } else {
         setLoading(true);

@@ -28,6 +28,7 @@ import {
 } from '../../utils/laximoVinCandidate';
 import { normalizeVinOrNull, sanitizeVinInput, VIN_INPUT_MAX_LENGTH } from '../../utils/laximoVin';
 import { normalizePlate } from '../../utils/laximoPlate';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { detectVehicleLookupKind, formatVehicleLookupInput } from '../../utils/vehicleLookupKind';
 import { sanitizeResolvedVin } from '../../utils/laximoVinCandidate';
 
@@ -214,12 +215,13 @@ export default function GaragePage() {
   const navigate = useNavigate();
   const location = useLocation();
   const returnTo = location.state?.returnTo || null;
-  const { isReady, isAuthenticated } = useAuthReady();
+  const { isReady, isAuthenticated, user } = useAuthReady();
   const isClient = useSelector(selectIsAutoserviceClient);
   const clientStatus = useSelector((state) => state.autoserviceClient.status);
 
-  const [vehicles, setVehicles] = useState([]);
-  const [vehiclesLoading, setVehiclesLoading] = useState(false);
+  const garageCacheScope = user?.organization_id || user?.id || 'boot';
+  const [vehicles, setVehicles] = useState(() => readStaleCache(`garage-vehicles:${garageCacheScope}`) || []);
+  const [vehiclesLoading, setVehiclesLoading] = useState(() => !readStaleCache(`garage-vehicles:${garageCacheScope}`));
   const [pageError, setPageError] = useState(null);
   const [q, setQ] = useState('');
   const [qApplied, setQApplied] = useState('');
@@ -251,14 +253,15 @@ export default function GaragePage() {
     setPageError(null);
     try {
       const data = await apiRequest('/autoservice/garage/vehicles');
-      setVehicles(Array.isArray(data) ? data : []);
+      const nextVehicles = Array.isArray(data) ? data : [];
+      setVehicles(nextVehicles);
+      writeStaleCache(`garage-vehicles:${garageCacheScope}`, nextVehicles);
     } catch (err) {
       setPageError(err?.message || 'Не удалось загрузить автомобили');
-      setVehicles([]);
     } finally {
       setVehiclesLoading(false);
     }
-  }, []);
+  }, [garageCacheScope]);
 
   useEffect(() => {
     if (isReady && isAuthenticated && clientStatus === 'succeeded' && !isClient) {
@@ -665,7 +668,7 @@ export default function GaragePage() {
               </tr>
             </thead>
             <tbody className={autoserviceListTbodyClass}>
-              {vehiclesLoading ? (
+              {vehiclesLoading && vehicles.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="py-12 text-center text-ink-muted">
                     Загрузка…
@@ -710,7 +713,7 @@ export default function GaragePage() {
       </div>
 
       <div className={autoserviceListMobileWrapClass}>
-        {vehiclesLoading ? (
+        {vehiclesLoading && vehicles.length === 0 ? (
           <p className="py-10 text-center text-sm text-ink-muted">Загрузка…</p>
         ) : filteredVehicles.length === 0 ? (
           <p className="py-10 text-center text-sm text-ink-muted">

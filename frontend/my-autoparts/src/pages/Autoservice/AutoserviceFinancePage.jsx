@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiAxios, apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
+import { useAuthReady } from '../../hooks/useAuthReady';
 import {
   clampFinanceDate,
   formatFinanceCurrency,
@@ -393,6 +395,7 @@ function FinanceReceiptRows({ rows, onOpen, onOpenOrder, emptyText = 'Нет п�
 export default function AutoserviceFinancePage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuthReady();
   const defaults = useMemo(() => getMonthRangeDefaults(), []);
   const todayDate = useMemo(() => getFinanceTodayDate(), []);
   const [storedFilters] = useState(() => readPageFilters(FINANCE_FILTERS_KEY));
@@ -402,9 +405,14 @@ export default function AutoserviceFinancePage() {
   const [dateTo, setDateTo] = useState(() => (
     clampFinanceDate(storedFilters.dateTo || defaults.dateTo, todayDate)
   ));
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCache);
   const [error, setError] = useState('');
-  const [data, setData] = useState({ totals: {}, total_amount: 0, count: 0, items: [] });
+  const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(
+    `aso-finance:${cacheScope}:${storedFilters.dateFrom || ''}:${storedFilters.dateTo || ''}`,
+  ));
+  const [data, setData] = useState(() => initialCache || { totals: {}, total_amount: 0, count: 0, items: [] });
+
   const [selectedMethod, setSelectedMethod] = useState(() => (
     ALL_METHODS.some((option) => option.id === storedFilters.selectedMethod)
       ? storedFilters.selectedMethod
@@ -431,7 +439,9 @@ export default function AutoserviceFinancePage() {
     if (stored === 'other' || stored === 'Прочее') return 'Прочее';
     return typeof stored === 'string' && stored ? stored : 'all';
   });
-  const [expensesData, setExpensesData] = useState({ total_amount: 0, count: 0, items: [] });
+  const [expensesData, setExpensesData] = useState(() => readStaleCache(
+    `aso-finexp:${cacheScope}:${storedFilters.dateFrom || ''}:${storedFilters.dateTo || ''}`,
+  ) || { total_amount: 0, count: 0, items: [] });
   const [expensesLoading, setExpensesLoading] = useState(false);
   const [notice, setNotice] = useState('');
   const [editExpense, setEditExpense] = useState(null);
@@ -461,14 +471,15 @@ export default function AutoserviceFinancePage() {
     try {
       const params = new URLSearchParams({ date_from: dateFrom, date_to: dateTo });
       const response = await apiRequest(`/autoservice/finance/receipts?${params.toString()}`);
-      setData(response || { totals: {}, total_amount: 0, count: 0, items: [] });
+      const nextData = response || { totals: {}, total_amount: 0, count: 0, items: [] };
+      setData(nextData);
+      writeStaleCache(`aso-finance:${cacheScope}:${dateFrom}:${dateTo}`, nextData);
     } catch (e) {
       setError(e?.message || 'Не удалось загрузить поступления');
-      setData({ totals: {}, total_amount: 0, count: 0, items: [] });
     } finally {
       setLoading(false);
     }
-  }, [dateFrom, dateTo]);
+  }, [dateFrom, dateTo, cacheScope]);
 
   const loadExpenses = useCallback(async () => {
     setExpensesLoading(true);
@@ -476,14 +487,15 @@ export default function AutoserviceFinancePage() {
     try {
       const params = new URLSearchParams({ date_from: dateFrom, date_to: dateTo });
       const response = await apiRequest(`/autoservice/finance/expenses?${params.toString()}`);
-      setExpensesData(response || { total_amount: 0, count: 0, items: [] });
+      const nextData = response || { total_amount: 0, count: 0, items: [] };
+      setExpensesData(nextData);
+      writeStaleCache(`aso-finexp:${cacheScope}:${dateFrom}:${dateTo}`, nextData);
     } catch (e) {
       setError(e?.message || 'Не удалось загрузить расходы');
-      setExpensesData({ total_amount: 0, count: 0, items: [] });
     } finally {
       setExpensesLoading(false);
     }
-  }, [dateFrom, dateTo]);
+  }, [dateFrom, dateTo, cacheScope]);
 
   const loadEmployees = useCallback(async () => {
     setEmployeesLoading(true);
@@ -859,7 +871,7 @@ export default function AutoserviceFinancePage() {
         onChange={handleMethodChange}
       />
 
-      {loading || filterSwitching ? (
+      {(loading || filterSwitching) && filteredRows.length === 0 ? (
         <div className="space-y-3">
           <div className="space-y-3 md:hidden">
             {[1, 2, 3].map((i) => (
@@ -918,7 +930,7 @@ export default function AutoserviceFinancePage() {
             </button>
           </div>
 
-          {expensesLoading ? (
+          {expensesLoading && (expensesData.items || []).length === 0 ? (
             <div className="space-y-3">
               <div className="space-y-3 md:hidden">
                 {[1, 2, 3].map((i) => (

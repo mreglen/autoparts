@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { apiAxios, apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import {
   clampFinanceDate,
   formatFinanceCurrency,
@@ -331,13 +332,18 @@ export default function AutoserviceReportsPage() {
 
   const [payrollLoading, setPayrollLoading] = useState(false);
   const [payrollError, setPayrollError] = useState('');
-  const [payroll, setPayroll] = useState({ total: 0, total_paid: 0, total_remaining: 0, employees: [] });
+  const repCacheScope = user?.organization_id || user?.id || 'boot';
+  const [payroll, setPayroll] = useState(() => readStaleCache(
+    `aso-rep-payroll:${repCacheScope}:${storedFilters.monthValue || currentMonthValue()}`,
+  ) || { total: 0, total_paid: 0, total_remaining: 0, employees: [] });
   const [payrollExporting, setPayrollExporting] = useState(false);
   const [expandedEmployeeId, setExpandedEmployeeId] = useState(null);
 
   const [economicsLoading, setEconomicsLoading] = useState(false);
   const [economicsError, setEconomicsError] = useState('');
-  const [economics, setEconomics] = useState(EMPTY_ECONOMICS);
+  const [economics, setEconomics] = useState(() => readStaleCache(
+    `aso-rep-econ:${repCacheScope}:${storedFilters.dateFrom || ''}:${storedFilters.dateTo || ''}`,
+  ) || EMPTY_ECONOMICS);
   const [economicsStatus, setEconomicsStatus] = useState(() => (
     ECONOMICS_STATUS_FILTERS.some((item) => item.id === storedFilters.economicsStatus)
       ? storedFilters.economicsStatus
@@ -355,7 +361,9 @@ export default function AutoserviceReportsPage() {
 
   const [warehouseStockLoading, setWarehouseStockLoading] = useState(false);
   const [warehouseStockError, setWarehouseStockError] = useState('');
-  const [warehouseStock, setWarehouseStock] = useState(EMPTY_WAREHOUSE_STOCK);
+  const [warehouseStock, setWarehouseStock] = useState(() => readStaleCache(
+    `aso-rep-stock:${repCacheScope}:${storedFilters.monthValue || currentMonthValue()}`,
+  ) || EMPTY_WAREHOUSE_STOCK);
   const [warehouseStockSearchInput, setWarehouseStockSearchInput] = useState('');
   const [warehouseStockSearch, setWarehouseStockSearch] = useState('');
   const [warehouseStockHideZero, setWarehouseStockHideZero] = useState(storedFilters.warehouseStockHideZero !== false);
@@ -429,14 +437,15 @@ export default function AutoserviceReportsPage() {
     try {
       const params = new URLSearchParams({ year: String(parsed.year), month: String(parsed.month) });
       const response = await apiRequest(`/autoservice/reports/payroll?${params.toString()}`);
-      setPayroll(response || { total: 0, employees: [] });
+      const nextData = response || { total: 0, employees: [] };
+      setPayroll(nextData);
+      writeStaleCache(`aso-rep-payroll:${repCacheScope}:${monthValue}`, nextData);
     } catch (e) {
       setPayrollError(e?.message || 'Не удалось загрузить зарплаты');
-      setPayroll({ total: 0, total_paid: 0, total_remaining: 0, employees: [] });
     } finally {
       setPayrollLoading(false);
     }
-  }, [canSeePayroll, monthValue]);
+  }, [canSeePayroll, monthValue, repCacheScope]);
 
   const exportPayroll = useCallback(async () => {
     const parsed = parseMonthValue(monthValue);
@@ -477,14 +486,15 @@ export default function AutoserviceReportsPage() {
       });
       if (economicsSearch) params.set('q', economicsSearch);
       const response = await apiRequest(`/autoservice/reports/order-economics?${params.toString()}`);
-      setEconomics(response || EMPTY_ECONOMICS);
+      const nextData = response || EMPTY_ECONOMICS;
+      setEconomics(nextData);
+      writeStaleCache(`aso-rep-econ:${repCacheScope}:${dateFrom}:${dateTo}`, nextData);
     } catch (e) {
       setEconomicsError(e?.message || 'Не удалось загрузить отчёт');
-      setEconomics(EMPTY_ECONOMICS);
     } finally {
       setEconomicsLoading(false);
     }
-  }, [dateFrom, dateTo, economicsStatus, economicsPayment, economicsSearch]);
+  }, [dateFrom, dateTo, economicsStatus, economicsPayment, economicsSearch, repCacheScope]);
 
   const exportEconomics = useCallback(async () => {
     setEconomicsExporting(true);
@@ -531,14 +541,15 @@ export default function AutoserviceReportsPage() {
       });
       if (warehouseStockSearch) params.set('q', warehouseStockSearch);
       const response = await apiRequest(`/autoservice/reports/warehouse-stock?${params.toString()}`);
-      setWarehouseStock(response || EMPTY_WAREHOUSE_STOCK);
+      const nextData = response || EMPTY_WAREHOUSE_STOCK;
+      setWarehouseStock(nextData);
+      writeStaleCache(`aso-rep-stock:${repCacheScope}:${monthValue}`, nextData);
     } catch (e) {
       setWarehouseStockError(e?.message || 'Не удалось загрузить остатки');
-      setWarehouseStock(EMPTY_WAREHOUSE_STOCK);
     } finally {
       setWarehouseStockLoading(false);
     }
-  }, [monthValue, warehouseStockHideZero, warehouseStockSearch]);
+  }, [monthValue, warehouseStockHideZero, warehouseStockSearch, repCacheScope]);
 
   const exportWarehouseStock = useCallback(async () => {
     const parsed = parseMonthValue(monthValue);
@@ -1125,7 +1136,7 @@ export default function AutoserviceReportsPage() {
             <div className="rounded-sg bg-danger-50 px-4 py-3 text-sm text-danger-700">{viewOrderError}</div>
           ) : null}
 
-          {economicsLoading ? (
+          {economicsLoading && !economicsItems.length ? (
             <div className="space-y-3">
               <Skeleton className="h-24 w-full" />
               <Skeleton className="h-24 w-full" />
@@ -1379,7 +1390,7 @@ export default function AutoserviceReportsPage() {
             <div className="rounded-sg bg-danger-50 px-4 py-3 text-sm text-danger-700">{warehouseStockError}</div>
           ) : null}
 
-          {warehouseStockLoading ? (
+          {warehouseStockLoading && !warehouseStockItems.length ? (
             <div className="space-y-2">
               <Skeleton className="h-12 w-full" />
               <Skeleton className="h-12 w-full" />
