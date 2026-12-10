@@ -319,9 +319,9 @@ export default function ContractorsPage() {
         </div>
       ) : null}
 
-      {loadingContractors ? (
+      {loadingContractors && !(contractors || []).length ? (
         <SkeletonListCards count={3} />
-      ) : contractorsError ? (
+      ) : contractorsError && !(contractors || []).length ? (
         <EmptyState illustration="error" title="Не удалось загрузить" description={contractorsError} />
       ) : filtered.length === 0 ? (
         <EmptyState

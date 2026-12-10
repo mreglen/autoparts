@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { apiAxios, apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { useAuthReady } from '../../hooks/useAuthReady';
 import PurchaseOrderCard, { PurchaseOrdersEmptyState } from '../../components/PurchaseOrderCard/PurchaseOrderCard';
 import AuthLoadingScreen from '../../components/AuthLoadingScreen/AuthLoadingScreen';
@@ -106,12 +107,14 @@ export default function PurchasesOrdersPage() {
   const { isReady, isAuthenticated } = useAuthReady();
   const user = useSelector((state) => state.auth.user);
   const canLinkRepairOrder = isOrganizationStaff(user) && userHasAutoserviceOrganization(user);
-  const [loading, setLoading] = useState(true);
+  const purchCacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(`purch-orders:${purchCacheScope}`));
+  const [loading, setLoading] = useState(() => !initialCache);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  const [usedOrders, setUsedOrders] = useState([]);
-  const [newOrders, setNewOrders] = useState([]);
+  const [usedOrders, setUsedOrders] = useState(() => initialCache?.used || []);
+  const [newOrders, setNewOrders] = useState(() => initialCache?.new || []);
   const [expandedOrderKey, setExpandedOrderKey] = useState(null);
   const [newOrdersLoadFailed, setNewOrdersLoadFailed] = useState(false);
   const [statusFilter, setStatusFilter] = useState('active');
@@ -137,8 +140,16 @@ export default function PurchasesOrdersPage() {
     }
   }, [isReady, isAuthenticated, navigate]);
 
+  const hasPurchDataRef = useRef(Boolean(initialCache));
+  useEffect(() => {
+    if (usedOrders.length || newOrders.length) {
+      hasPurchDataRef.current = true;
+      writeStaleCache(`purch-orders:${purchCacheScope}`, { used: usedOrders, new: newOrders });
+    }
+  }, [usedOrders, newOrders, purchCacheScope]);
+
   const fetchAll = useCallback(async (isRefresh = false) => {
-    if (isRefresh) {
+    if (isRefresh || hasPurchDataRef.current) {
       setRefreshing(true);
     } else {
       setLoading(true);
@@ -180,7 +191,6 @@ export default function PurchasesOrdersPage() {
         }
       })
       .catch(() => {
-        setNewOrders([]);
         setNewOrdersLoadFailed(true);
       })
       .finally(finishOne);

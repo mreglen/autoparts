@@ -414,9 +414,9 @@ export default function EmployeesPage() {
         />
       ) : null}
 
-      {loadingEmployees ? (
+      {loadingEmployees && !(employees || []).length ? (
         <SkeletonListCards count={3} />
-      ) : employeesError ? (
+      ) : employeesError && !(employees || []).length ? (
         <EmptyState illustration="error" title="Не удалось загрузить" description={employeesError} />
       ) : employees.length === 0 ? (
         <EmptyState illustration="empty" title="Сотрудников пока нет" description="Добавьте карточку сотрудника. Email и аккаунт можно указать позже." actionLabel="Добавить сотрудника" onAction={() => { resetForm(); setShowAddForm(true); }} />

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiAxios, apiRequestFormData } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { useAuthReady } from '../../hooks/useAuthReady';
 import AuthLoadingScreen from '../../components/AuthLoadingScreen/AuthLoadingScreen';
 import { Modal, SkeletonListCards } from '../../components/UI';
@@ -245,10 +246,12 @@ function WarehouseReturnCard({ item }) {
 export default function PurchasesReturnsPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isReady, isAuthenticated } = useAuthReady();
-  const [loading, setLoading] = useState(true);
-  const [returns, setReturns] = useState([]);
-  const [warehouseReturns, setWarehouseReturns] = useState([]);
+  const { isReady, isAuthenticated, user } = useAuthReady();
+  const retCacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(`purch-returns:${retCacheScope}`));
+  const [loading, setLoading] = useState(() => !initialCache);
+  const [returns, setReturns] = useState(() => initialCache?.returns || []);
+  const [warehouseReturns, setWarehouseReturns] = useState(() => initialCache?.warehouse || []);
   const [activeTab, setActiveTab] = useState('orders');
   const [usedOrders, setUsedOrders] = useState([]);
   const [showCreate, setShowCreate] = useState(searchParams.get('create') === '1');
@@ -264,17 +267,21 @@ export default function PurchasesReturnsPage() {
         apiAxios.get('/sales/purchases/used-orders'),
         apiAxios.get('/autoservice/warehouse/returns'),
       ]);
-      setReturns(returnsRes.status === 'fulfilled' ? (returnsRes.value.data || []) : []);
-      setUsedOrders(ordersRes.status === 'fulfilled' ? (ordersRes.value.data || []) : []);
-      setWarehouseReturns(
-        warehouseRes.status === 'fulfilled' ? (warehouseRes.value.data || []) : [],
-      );
+      if (returnsRes.status === 'fulfilled') setReturns(returnsRes.value.data || []);
+      if (ordersRes.status === 'fulfilled') setUsedOrders(ordersRes.value.data || []);
+      if (warehouseRes.status === 'fulfilled') setWarehouseReturns(warehouseRes.value.data || []);
     } catch (e) {
       setError('Не удалось загрузить возвраты');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (returns.length || warehouseReturns.length) {
+      writeStaleCache(`purch-returns:${retCacheScope}`, { returns, warehouse: warehouseReturns });
+    }
+  }, [returns, warehouseReturns, retCacheScope]);
 
   useEffect(() => {
     if (!isReady) return;
@@ -342,7 +349,7 @@ export default function PurchasesReturnsPage() {
         </button>
       </div>
 
-      {loading ? <SkeletonListCards count={3} /> : null}
+      {loading && returns.length === 0 && warehouseReturns.length === 0 ? <SkeletonListCards count={3} /> : null}
       {error && <p className="text-red-600">{error}</p>}
 
       {!loading && !error && activeTab === 'orders' && returns.length === 0 && (

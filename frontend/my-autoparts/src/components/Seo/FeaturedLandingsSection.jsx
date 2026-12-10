@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiAxiosUnauth } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 
 function LinkRow({ title, items }) {
   if (!items?.length) return null;
@@ -23,7 +24,7 @@ function LinkRow({ title, items }) {
 }
 
 export default function FeaturedLandingsSection() {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => readStaleCache('public-featured-landings'));
 
   useEffect(() => {
     let cancelled = false;
@@ -32,9 +33,13 @@ export default function FeaturedLandingsSection() {
         const response = await apiAxiosUnauth.get('/public/seo/featured-landings', {
           params: { limit: 8 },
         });
-        if (!cancelled) setData(response?.data || null);
+        if (!cancelled) {
+          const nextData = response?.data || null;
+          setData(nextData);
+          if (nextData) writeStaleCache('public-featured-landings', nextData);
+        }
       } catch (_e) {
-        if (!cancelled) setData(null);
+        /* оставляем прежние данные при ошибке сети */
       }
     })();
     return () => {

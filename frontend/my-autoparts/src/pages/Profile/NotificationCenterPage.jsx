@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { apiRequest } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { useSelector } from 'react-redux';
 import { getCabinetMode } from '../../utils/cabinetMode';
 import { getNotificationsBasePathForMode } from '../../utils/chatScope';
@@ -80,9 +81,11 @@ export default function NotificationCenterPage() {
     if (location.pathname === canonicalPath) return;
     navigate(`${canonicalPath}${location.search || ''}`, { replace: true });
   }, [user, canonicalPath, location.pathname, location.search, navigate]);
-  const [items, setItems] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const notifCacheKey = `notif-feed:${user?.organization_id || user?.id || 'boot'}:${scopeParam || ''}`;
+  const [initialCache] = useState(() => readStaleCache(notifCacheKey));
+  const [items, setItems] = useState(() => initialCache?.items || []);
+  const [unreadCount, setUnreadCount] = useState(() => initialCache?.unreadCount || 0);
+  const [loading, setLoading] = useState(() => !initialCache);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState('');
@@ -102,15 +105,19 @@ export default function NotificationCenterPage() {
         const known = new Set(prev.map((item) => item.id));
         return [...prev, ...page.filter((item) => !known.has(item.id))];
       });
-      setUnreadCount(Number(data?.unread_count) || 0);
+      const nextUnread = Number(data?.unread_count) || 0;
+      setUnreadCount(nextUnread);
       setHasMore(page.length >= PAGE_SIZE);
+      if (!append) {
+        writeStaleCache(notifCacheKey, { items: page, unreadCount: nextUnread });
+      }
     } catch (err) {
       setError(err?.detail || err?.message || 'Не удалось загрузить уведомления');
     } finally {
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [scopeParam]);
+  }, [scopeParam, notifCacheKey]);
 
   useEffect(() => {
     if (user) load(0);
@@ -191,7 +198,7 @@ export default function NotificationCenterPage() {
 
         {error ? <p className="px-4 py-3 text-sm text-red-600">{error}</p> : null}
 
-        {loading ? (
+        {loading && items.length === 0 ? (
           <div className="px-4 py-10 text-center text-sm text-gray-500">Загрузка…</div>
         ) : items.length === 0 ? (
           <div className="px-4 py-10 text-center">

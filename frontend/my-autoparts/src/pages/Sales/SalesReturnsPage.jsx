@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { apiAxios } from '../../utils/apiClient';
+import { readStaleCache, writeStaleCache } from '../../utils/staleDataCache';
 import { useAuthReady } from '../../hooks/useAuthReady';
 import AuthLoadingScreen from '../../components/AuthLoadingScreen/AuthLoadingScreen';
 import { ConfirmDialog, SkeletonListCards } from '../../components/UI';
@@ -320,10 +321,12 @@ export default function SalesReturnsPage() {
   const dispatch = useDispatch();
   const { isReady } = useAuthReady();
   const { user, permissionCodes } = useSelector((state) => state.auth);
-  const [loading, setLoading] = useState(true);
-  const [siteReturns, setSiteReturns] = useState([]);
-  const [avitoReturns, setAvitoReturns] = useState([]);
-  const [warehouseReturns, setWarehouseReturns] = useState([]);
+  const sretCacheScope = user?.organization_id || user?.id || 'boot';
+  const [initialCache] = useState(() => readStaleCache(`sales-returns:${sretCacheScope}`));
+  const [loading, setLoading] = useState(() => !initialCache);
+  const [siteReturns, setSiteReturns] = useState(() => initialCache?.site || []);
+  const [avitoReturns, setAvitoReturns] = useState(() => initialCache?.avito || []);
+  const [warehouseReturns, setWarehouseReturns] = useState(() => initialCache?.warehouse || []);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState('');
 
@@ -339,17 +342,21 @@ export default function SalesReturnsPage() {
         apiAxios.get('/sales/avito-orders/returns'),
         apiAxios.get('/sales/warehouse-returns'),
       ]);
-      setSiteReturns(siteRes.status === 'fulfilled' ? (siteRes.value.data || []) : []);
-      setAvitoReturns(avitoRes.status === 'fulfilled' ? (avitoRes.value.data || []) : []);
-      setWarehouseReturns(
-        warehouseRes.status === 'fulfilled' ? (warehouseRes.value.data || []) : [],
-      );
+      if (siteRes.status === 'fulfilled') setSiteReturns(siteRes.value.data || []);
+      if (avitoRes.status === 'fulfilled') setAvitoReturns(avitoRes.value.data || []);
+      if (warehouseRes.status === 'fulfilled') setWarehouseReturns(warehouseRes.value.data || []);
     } catch {
       setError('Не удалось загрузить возвраты');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (siteReturns.length || avitoReturns.length || warehouseReturns.length) {
+      writeStaleCache(`sales-returns:${sretCacheScope}`, { site: siteReturns, avito: avitoReturns, warehouse: warehouseReturns });
+    }
+  }, [siteReturns, avitoReturns, warehouseReturns, sretCacheScope]);
 
   useEffect(() => {
     if (!isReady) return;
@@ -422,7 +429,7 @@ export default function SalesReturnsPage() {
         </div>
       ) : null}
 
-      {loading ? (
+      {loading && siteReturns.length === 0 && avitoReturns.length === 0 && warehouseReturns.length === 0 ? (
         <SkeletonListCards count={3} />
       ) : (
         <>
