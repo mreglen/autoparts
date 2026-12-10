@@ -10,6 +10,10 @@ class PublicOrganizationListItem(BaseModel):
     logo_organization: Optional[str] = None
     description: Optional[str] = None
     has_catalog_items: bool = False
+    types: list[str] = []
+    city: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
 
     class Config:
         from_attributes = True

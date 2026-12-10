@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.models.organization import Organization as OrganizationModel
 from app.models.product import Product as ProductModel
+from app.models.storage_location import StorageLocation as StorageLocationModel
 from app.schemas.public_organization import (
     PublicOrganizationCatalogSummary,
     PublicOrganizationDetail,
@@ -50,6 +51,11 @@ def _build_public_org(
     )
 
 
+def _city_from_address(address: str | None) -> str | None:
+    parts = [part.strip() for part in (address or "").split(",")]
+    return parts[0] if parts and parts[0] else None
+
+
 def _catalog_flags_by_org(db: Session, org_ids: list[str]) -> dict[str, bool]:
     if not org_ids:
         return {}
@@ -65,8 +71,59 @@ def _catalog_flags_by_org(db: Session, org_ids: list[str]) -> dict[str, bool]:
     return {str(row[0]): True for row in rows if row[0]}
 
 
+def _org_types_by_id(db: Session, org_ids: list[str]) -> dict[str, list[str]]:
+    if not org_ids:
+        return {}
+    rows = (
+        db.query(OrganizationModel.id, OrganizationModel.is_autoservice, OrganizationModel.is_seller_business)
+        .filter(OrganizationModel.id.in_(org_ids))
+        .all()
+    )
+    result: dict[str, list[str]] = {}
+    for org_id, is_autoservice, is_seller_business in rows:
+        types = []
+        if is_autoservice:
+            types.append("autoservice")
+        if is_seller_business:
+            types.append("seller")
+        result[str(org_id)] = types
+    return result
+
+
+def _coords_by_org(db: Session, org_ids: list[str]) -> dict[str, tuple[float, float]]:
+    if not org_ids:
+        return {}
+    rows = (
+        db.query(StorageLocationModel.organization_id, StorageLocationModel.latitude, StorageLocationModel.longitude)
+        .filter(
+            StorageLocationModel.organization_id.in_(org_ids),
+            StorageLocationModel.latitude.isnot(None),
+            StorageLocationModel.longitude.isnot(None),
+        )
+        .order_by(StorageLocationModel.id.asc())
+        .all()
+    )
+    result: dict[str, tuple[float, float]] = {}
+    for org_id, lat, lon in rows:
+        if org_id and 41 <= lat <= 82 and 19 <= lon <= 180 and str(org_id) not in result:
+            result[str(org_id)] = (float(lat), float(lon))
+    return result
+
+
+def _enrich_public_org(org: OrganizationModel, *, has_catalog_items: bool, types: list[str], coords) -> PublicOrganizationListItem:
+    item = _build_public_org(org, has_catalog_items=has_catalog_items)
+    item.types = types
+    item.city = _city_from_address(org.address)
+    if coords:
+        item.latitude, item.longitude = coords
+    return item
+
+
 @router.get("/public/organizations", response_model=list[PublicOrganizationListItem])
-def list_public_organizations(db: Session = Depends(get_db)):
+def list_public_organizations(
+    kind: str | None = None,
+    db: Session = Depends(get_db),
+):
     try:
         orgs = (
             _public_org_filter(db.query(OrganizationModel))
@@ -78,11 +135,24 @@ def list_public_organizations(db: Session = Depends(get_db)):
 
         org_ids = [org.id for org in orgs]
         catalog_flags = _catalog_flags_by_org(db, org_ids)
+        type_map = _org_types_by_id(db, org_ids)
+        coords_map = _coords_by_org(db, org_ids)
 
-        return [
-            _build_public_org(org, has_catalog_items=catalog_flags.get(org.id, False))
-            for org in orgs
-        ]
+        kind_filter = kind if kind in ("seller", "autoservice") else None
+        result = []
+        for org in orgs:
+            types = type_map.get(org.id, [])
+            if kind_filter and kind_filter not in types:
+                continue
+            result.append(
+                _enrich_public_org(
+                    org,
+                    has_catalog_items=catalog_flags.get(org.id, False),
+                    types=types,
+                    coords=coords_map.get(org.id),
+                )
+            )
+        return result
     except Exception:
         logger.exception("list_public_organizations failed")
         raise HTTPException(status_code=500, detail="Не удалось загрузить список организаций")
