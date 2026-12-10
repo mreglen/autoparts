@@ -144,6 +144,7 @@ export default function InspectionBookingAddModal({
   const [zoneConflict, setZoneConflict] = useState(null);
   const editStartedAtRef = useRef(0);
   const conflictCheckedRef = useRef(false);
+  const vehicleFromListRef = useRef(false);
   const isEdit = Boolean(initialBooking?.id);
   const initialName = (isEdit ? initialBooking.name : '') || '';
   const initialPhone = (isEdit ? initialBooking.phone : '') || '';
@@ -173,6 +174,7 @@ export default function InspectionBookingAddModal({
     setVehicleMode(initialClientId ? 'list' : 'manual');
     setVehicleMake(initialVehicleMake);
     setVehicleModel(initialVehicleModel);
+    vehicleFromListRef.current = false;
     setNotes(initialNotes);
     setSelectedWorkZoneId(initialWorkZoneId);
     setPhoneError('');
@@ -298,6 +300,7 @@ export default function InspectionBookingAddModal({
         if (nextVehicles.length === 1) {
           setVehicleMake(nextVehicles[0].make || '');
           setVehicleModel(nextVehicles[0].model || '');
+          vehicleFromListRef.current = true;
         }
       })
       .catch(() => {
@@ -375,6 +378,7 @@ export default function InspectionBookingAddModal({
     setSelectedVehicleId(null);
     setVehicleMake('');
     setVehicleModel('');
+    vehicleFromListRef.current = false;
     if (client) {
       setName(client.name || '');
       setPhone(formatPhoneFromRaw(client.phone));
@@ -389,6 +393,7 @@ export default function InspectionBookingAddModal({
     setSelectedVehicleId(null);
     setVehicleMake('');
     setVehicleModel('');
+    vehicleFromListRef.current = false;
     setName(client.name || '');
     setPhone(formatPhoneFromRaw(client.phone));
     setPhoneError('');
@@ -400,10 +405,20 @@ export default function InspectionBookingAddModal({
   const handleVehicleSelect = (vehicleId) => {
     const vehicle = vehicles.find((item) => String(item.id) === String(vehicleId));
     setSelectedVehicleId(vehicle?.id ?? null);
-    if (vehicle) {
-      setVehicleMake(vehicle.make || '');
-      setVehicleModel(vehicle.model || '');
-    }
+    vehicleFromListRef.current = Boolean(vehicle);
+    setVehicleMake(vehicle?.make || '');
+    setVehicleModel(vehicle?.model || '');
+  };
+
+  const handleManualVehicleMake = (value) => {
+    vehicleFromListRef.current = false;
+    setVehicleMake(value);
+    setVehicleModel('');
+  };
+
+  const handleManualVehicleModel = (value) => {
+    vehicleFromListRef.current = false;
+    setVehicleModel(value);
   };
 
   const handleManualClientName = (value) => {
@@ -413,6 +428,11 @@ export default function InspectionBookingAddModal({
       setSelectedVehicleId(null);
       setVehicles([]);
       setVehicleMode('manual');
+      if (vehicleFromListRef.current) {
+        vehicleFromListRef.current = false;
+        setVehicleMake('');
+        setVehicleModel('');
+      }
     }
   };
 
@@ -605,6 +625,7 @@ export default function InspectionBookingAddModal({
             setVehicleMode(initialClientId ? 'list' : 'manual');
             setVehicleMake(initialVehicleMake);
             setVehicleModel(initialVehicleModel);
+            vehicleFromListRef.current = false;
             setNotes(initialNotes);
             setSelectedWorkZoneId(initialWorkZoneId);
             setPhoneError('');
@@ -763,6 +784,11 @@ export default function InspectionBookingAddModal({
                     setSelectedVehicleId(null);
                     setVehicles([]);
                     setVehicleMode('manual');
+                    if (vehicleFromListRef.current) {
+                      vehicleFromListRef.current = false;
+                      setVehicleMake('');
+                      setVehicleModel('');
+                    }
                   }
                 }}
                 onFocus={() => setPhoneSuggestionsOpen(true)}
@@ -874,6 +900,11 @@ export default function InspectionBookingAddModal({
                   if (vehicleMode === 'list') {
                     setVehicleMode('manual');
                     setSelectedVehicleId(null);
+                    if (vehicleFromListRef.current) {
+                      vehicleFromListRef.current = false;
+                      setVehicleMake('');
+                      setVehicleModel('');
+                    }
                   } else if (selectedClientId && vehicles.length > 0) {
                     setVehicleMode('list');
                   }
@@ -915,10 +946,7 @@ export default function InspectionBookingAddModal({
                     className="mt-1"
                     inputClassName="sg-pill-input"
                     value=""
-                    onChange={(value) => {
-                      setVehicleMake(value);
-                      setVehicleModel('');
-                    }}
+                    onChange={handleManualVehicleMake}
                     options={manufacturers
                       .filter((item) => item.description || item.matchcode)
                       .map((item) => ({
@@ -932,10 +960,7 @@ export default function InspectionBookingAddModal({
                     ariaLabel="Марка автомобиля"
                     allowCustomValue
                     customValue={vehicleMake}
-                    onCustomValueChange={(value) => {
-                      setVehicleMake(value);
-                      setVehicleModel('');
-                    }}
+                    onCustomValueChange={handleManualVehicleMake}
                     maxLength={80}
                   />
                 </div>
@@ -945,7 +970,7 @@ export default function InspectionBookingAddModal({
                     className="mt-1"
                     inputClassName="sg-pill-input"
                     value=""
-                    onChange={setVehicleModel}
+                    onChange={handleManualVehicleModel}
                     options={models
                       .filter((item) => item.description)
                       .map((item) => ({
@@ -959,7 +984,7 @@ export default function InspectionBookingAddModal({
                     ariaLabel="Модель автомобиля"
                     allowCustomValue
                     customValue={vehicleModel}
-                    onCustomValueChange={setVehicleModel}
+                    onCustomValueChange={handleManualVehicleModel}
                     maxLength={80}
                   />
                 </div>
