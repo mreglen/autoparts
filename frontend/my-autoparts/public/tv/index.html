@@ -139,6 +139,7 @@
     height: 40px; margin: 0 2px; overflow: hidden;
     border: 0; border-radius: 6px; padding: 2px 8px; text-align: left; cursor: pointer;
     font: inherit; color: #fff;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
   }
   .tv-bar .bar-time { display: block; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
   .tv-bar .bar-title { display: block; margin-top: 1px; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
@@ -252,6 +253,7 @@
     <span>◀ ▶ — неделя</span>
     <span>▲ ▼ — выбор записи</span>
     <span>Enter — открыть</span>
+    <span>Курсор/мышь — выбор и клик</span>
     <span>▲ вверху — тема</span>
     <span>Esc — назад</span>
   </footer>
@@ -288,7 +290,8 @@
   var LS_ACCESS = 'tv_planner_access';
   var LS_REFRESH = 'tv_planner_refresh';
   var LS_THEME = 'sg-planner-tv-theme';
-  var RELOAD_MS = 2 * 60 * 1000;
+  var RELOAD_MS = 15 * 1000;
+  var FOCUS_RELOAD_GAP_MS = 8 * 1000;
 
   var WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
@@ -583,14 +586,17 @@
     options = options || {};
     var retried = false;
     function once() {
-      var headers = { 'Accept': 'application/json' };
+      var headers = { 'Accept': 'application/json', 'Cache-Control': 'no-cache' };
       if (state.accessToken) headers['Authorization'] = 'Bearer ' + state.accessToken;
       var body = options.body;
       if (body && typeof body === 'object' && !(body instanceof FormData)) {
         headers['Content-Type'] = 'application/json';
         body = JSON.stringify(body);
       }
-      return xhr(options.method || 'GET', API_BASE + path, body, headers);
+      var method = options.method || 'GET';
+      var url = API_BASE + path;
+      if (method === 'GET') url += (url.indexOf('?') >= 0 ? '&' : '?') + '_t=' + Date.now();
+      return xhr(method, url, body, headers);
     }
     return once().catch(function (err) {
       if (err.status === 401 && !retried && state.refreshToken) {
@@ -704,17 +710,23 @@
     else box.style.display = 'none';
   }
 
+  var loadSeq = 0;
+  var lastLoadStartedAt = 0;
   function load() {
     if (!state.accessToken) { showLogin(''); return Promise.resolve(); }
+    var seq = ++loadSeq;
+    lastLoadStartedAt = Date.now();
     state.loading = true;
     setError('');
     $('loadingHint').textContent = 'обновление…';
     return api('/autoservice/planner/week?week_start=' + weekStartIso()).then(function (data) {
+      if (seq !== loadSeq) return;
       state.plannerData = data;
       state.loading = false;
       $('loadingHint').textContent = '';
       render();
     }).catch(function (err) {
+      if (seq !== loadSeq) return;
       state.loading = false;
       $('loadingHint').textContent = '';
       if (err.status === 401 || err.status === 403) {
@@ -726,6 +738,19 @@
       }
       render();
     });
+  }
+
+  function scheduledReload() {
+    if (state.loading) return;
+    if (!state.accessToken || $('loginOverlay').style.display !== 'none') return;
+    load();
+  }
+
+  function reloadOnReturn() {
+    if (state.loading) return;
+    if (!state.accessToken || $('loginOverlay').style.display !== 'none') return;
+    if (Date.now() - lastLoadStartedAt < FOCUS_RELOAD_GAP_MS) return;
+    load();
   }
 
   // ---------- layout sizing (без flex/grid — высоту main считаем вручную) ----------
@@ -823,12 +848,6 @@
     $('grid').innerHTML = html;
     fitLayout();
 
-    // Клики по полосам
-    var bars = $('grid').querySelectorAll('.tv-bar');
-    for (var b = 0; b < bars.length; b++) {
-      bars[b].onclick = function () { openItemByKey(this.getAttribute('data-tv-key')); };
-    }
-
     // Фокус: точечная подсветка по уже вычисленному ключу
     var allBars = $('grid').querySelectorAll('.tv-bar');
     for (var fb = 0; fb < allBars.length; fb++) {
@@ -856,6 +875,7 @@
   function modalOpen() { return !!(state.modalItem || state.modalKind); }
 
   function openItemByKey(key) {
+    if (modalOpen()) return;
     var items = focusableItems();
     for (var i = 0; i < items.length; i++) {
       if (itemKey(items[i].item) === key) { openItem(items[i].item); return; }
@@ -863,7 +883,7 @@
   }
 
   function openItem(item) {
-    if (!item) return;
+    if (!item || modalOpen()) return;
     if (item.kind === 'inspection') {
       state.modalKind = 'inspection';
       state.modalItem = item;
@@ -1005,8 +1025,21 @@
     $('themeBtn').className = 'tv-btn' + (state.themeFocused ? ' tv-focused' : '');
   }
 
+  // Старые ТВ-браузеры могут не отдавать ev.key — только числовой keyCode
+  var KEYCODE_MAP = {
+    4: 'BrowserBack',
+    8: 'Backspace', 13: 'Enter', 27: 'Escape',
+    33: 'PageUp', 34: 'PageDown', 35: 'End', 36: 'Home',
+    37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown',
+  };
+  function eventKey(ev) {
+    if (ev.key) return ev.key === 'Esc' ? 'Escape' : ev.key;
+    var code = ev.keyCode || ev.which;
+    return KEYCODE_MAP[code] || code;
+  }
+
   function onKeyDown(ev) {
-    var key = ev.key || ev.keyCode;
+    var key = eventKey(ev);
     if (modalOpen()) {
       if (key === 'Escape' || key === 'Enter' || key === 'Backspace' || key === 'BrowserBack') {
         ev.preventDefault(); closeModal();
@@ -1059,11 +1092,79 @@
   setInterval(tickClock, 15000);
   tickClock();
 
+  // ---------- pointer / touch / mouse ----------
+  function closestTvBar(el) {
+    while (el && el !== document.documentElement) {
+      var cn = el.className;
+      if (typeof cn === 'string' && cn.split(/\s+/).indexOf('tv-bar') >= 0) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function barKeyFromEvent(ev) {
+    var bar = closestTvBar(ev.target);
+    return bar ? bar.getAttribute('data-tv-key') : null;
+  }
+
+  // Тап без синтетического click на части ТВ-браузеров: запоминаем точку касания
+  var touchStart = null;
+  document.addEventListener('touchstart', function (ev) {
+    var t = ev.changedTouches && ev.changedTouches[0];
+    touchStart = t ? { x: t.clientX, y: t.clientY } : null;
+  }, false);
+
+  var gridEl = $('grid');
+  gridEl.addEventListener('click', function (ev) {
+    if (modalOpen()) return;
+    var key = barKeyFromEvent(ev);
+    if (key) { ev.preventDefault(); openItemByKey(key); }
+  });
+  gridEl.addEventListener('touchend', function (ev) {
+    if (modalOpen()) return;
+    var key = barKeyFromEvent(ev);
+    if (!key) return;
+    var t = ev.changedTouches && ev.changedTouches[0];
+    var moved = touchStart && t
+      ? Math.abs(t.clientX - touchStart.x) + Math.abs(t.clientY - touchStart.y)
+      : 0;
+    if (moved > 14) return;
+    ev.preventDefault();
+    openItemByKey(key);
+  });
+
+  // Курсор/мышь: полоса под указателем получает фокус — Enter/OK пульта открывает её
+  var hoverKey = null;
+  function syncHoverFocus(clientX, clientY) {
+    if (modalOpen() || $('loginOverlay').style.display !== 'none') { hoverKey = null; return; }
+    var el = null;
+    try { el = document.elementFromPoint(clientX, clientY); } catch (e) {}
+    var bar = closestTvBar(el);
+    var key = bar ? bar.getAttribute('data-tv-key') : null;
+    if (key === hoverKey) return;
+    hoverKey = key;
+    if (!key) return;
+    var items = focusableItems();
+    for (var i = 0; i < items.length; i++) {
+      if (itemKey(items[i].item) === key) {
+        if (state.focusIndex !== i) { state.focusIndex = i; applyFocus(); }
+        return;
+      }
+    }
+  }
+  document.addEventListener('mousemove', function (ev) { syncHoverFocus(ev.clientX, ev.clientY); });
+
   // ---------- boot ----------
   $('themeBtn').onclick = function () { toggleTheme(); };
   $('logoutBtn').onclick = function () { logout(); };
+  // Закрытие по клику на подложку — только если нажатие началось на ней самой
+  // (иначе клик, «приземлившийся» на оверлей после открытия модалки, закроет её)
+  var overlayPressed = false;
+  function overlayPressStart(ev) { overlayPressed = (ev.target === $('modalOverlay')); }
+  $('modalOverlay').addEventListener('mousedown', overlayPressStart);
+  $('modalOverlay').addEventListener('touchstart', overlayPressStart);
   $('modalOverlay').onclick = function (ev) {
-    if (ev.target === $('modalOverlay')) closeModal();
+    if (ev.target === $('modalOverlay') && overlayPressed) closeModal();
+    overlayPressed = false;
   };
   $('loginForm').onsubmit = function (ev) {
     ev.preventDefault();
@@ -1083,9 +1184,13 @@
   } else {
     showLogin('');
   }
-  setInterval(function () {
-    if (state.accessToken && $('loginOverlay').style.display === 'none') load();
-  }, RELOAD_MS);
+  setInterval(scheduledReload, RELOAD_MS);
+  if (document.addEventListener) {
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) reloadOnReturn();
+    });
+    window.addEventListener('focus', reloadOnReturn);
+  }
 })();
 </script>
 </body>
