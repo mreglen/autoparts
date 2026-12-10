@@ -405,12 +405,12 @@ export default function AutoserviceFinancePage() {
   const [dateTo, setDateTo] = useState(() => (
     clampFinanceDate(storedFilters.dateTo || defaults.dateTo, todayDate)
   ));
-  const [loading, setLoading] = useState(() => !initialCache);
   const [error, setError] = useState('');
   const cacheScope = user?.organization_id || user?.id || 'boot';
   const [initialCache] = useState(() => readStaleCache(
     `aso-finance:${cacheScope}:${storedFilters.dateFrom || ''}:${storedFilters.dateTo || ''}`,
   ));
+  const [loading, setLoading] = useState(() => !initialCache);
   const [data, setData] = useState(() => initialCache || { totals: {}, total_amount: 0, count: 0, items: [] });
 
   const [selectedMethod, setSelectedMethod] = useState(() => (

@@ -72,12 +72,12 @@ function ExpenseMobileCard({ row, onClick }) {
 export default function AutoserviceWarehouseExpensesPage({ embedded = false }) {
   const { isReady, isAuthenticated, user } = useAuthReady();
   const cacheScope = user?.organization_id || user?.id || 'boot';
+  const [storedFilters] = useState(() => readPageFilters(EXPENSES_FILTERS_KEY));
   const [initialCache] = useState(() => readStaleCache(`aso-expenses:${cacheScope}:${(storedFilters.supplierFilter || '').trim()}`));
   const [rows, setRows] = useState(() => initialCache || []);
   const [loading, setLoading] = useState(() => !initialCache);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [storedFilters] = useState(() => readPageFilters(EXPENSES_FILTERS_KEY));
   const [dateFrom, setDateFrom] = useState(storedFilters.dateFrom || '');
   const [dateTo, setDateTo] = useState(storedFilters.dateTo || '');
   const [supplierFilter, setSupplierFilter] = useState(storedFilters.supplierFilter || '');

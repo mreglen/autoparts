@@ -2,7 +2,7 @@
 import { Suspense, useEffect } from 'react';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { prefetchKeyChunks } from './utils/prefetchChunks';
-import { BrowserRouter, Routes, Route, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchProfile, logout } from './redux/slices/AuthSlice';
 import { clearAuthTokens } from './utils/apiClient';
@@ -476,6 +476,15 @@ function RedirectLegacyProfileRoute() {
   return <Navigate to={`/users/${encodeURIComponent(publicCode || '')}`} replace />;
 }
 
+function RoutedErrorBoundary({ children }) {
+  const location = useLocation();
+  return (
+    <ErrorBoundary resetKey={location.pathname} onError={captureBoundaryError}>
+      {children}
+    </ErrorBoundary>
+  );
+}
+
 function App() {
   const dispatch = useDispatch();
   const { token, user } = useSelector((state) => state.auth);
@@ -519,9 +528,9 @@ function App() {
   }, [dispatch, token, user]);
 
   return (
-    <ErrorBoundary onError={captureBoundaryError}>
-      <BrowserRouter>
-        <AuthSessionRenew />
+    <BrowserRouter>
+    <RoutedErrorBoundary>
+      <AuthSessionRenew />
         <PullToRefresh />
       <CookieBanner />
       <RouteManifestSwitcher />
@@ -1286,8 +1295,8 @@ function App() {
           />
         </Route>
       </Routes>
-      </BrowserRouter>
-    </ErrorBoundary>
+    </RoutedErrorBoundary>
+    </BrowserRouter>
   );
 }
 
