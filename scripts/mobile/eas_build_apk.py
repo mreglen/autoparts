@@ -25,10 +25,24 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BACKEND_DIR = REPO_ROOT / "backend"
-MOBILE_DIR = REPO_ROOT / "mobile" / "app"
 PUBLIC_DOWNLOADS = REPO_ROOT / "frontend" / "my-autoparts" / "public" / "downloads"
 WEB_ROOT = Path(os.environ.get("MOBILE_APK_WEB_ROOT", "/var/www/my-autoparts"))
+
+# Приложение по умолчанию — автосервис; переопределяется аргументом --app.
+MOBILE_DIR = REPO_ROOT / "mobile" / "app"
 STATE_PATH = BACKEND_DIR / "var" / "mobile-app-build-job.json"
+APK_NAME_PREFIX = "sg-autoservice"
+SITE_SETTINGS_PREFIX = "mobile_"
+
+
+def configure_app(app: str) -> None:
+    """Переключает пути на приложение продавца (mobile/seller)."""
+    global MOBILE_DIR, STATE_PATH, APK_NAME_PREFIX, SITE_SETTINGS_PREFIX
+    if app == "seller":
+        MOBILE_DIR = REPO_ROOT / "mobile" / "seller"
+        STATE_PATH = BACKEND_DIR / "var" / "mobile-seller-app-build-job.json"
+        APK_NAME_PREFIX = "sg-seller"
+        SITE_SETTINGS_PREFIX = "mobile_seller_"
 
 _BUILD_URL_RE = re.compile(r"builds/([0-9a-fA-F-]{36})")
 _APK_URL_RE = re.compile(r'"(?:buildUrl|applicationArchiveUrl|archiveUrl)"\s*:\s*"(https?://[^"]+)"')
@@ -133,7 +147,7 @@ def download_apk(url: str, dest: Path) -> None:
 
 
 def publish_apk(version: str, apk_path: Path, notes: str | None, build_id: str | None) -> str:
-    name = f"sg-autoservice-{version}.apk"
+    name = f"{APK_NAME_PREFIX}-{version}.apk"
     PUBLIC_DOWNLOADS.mkdir(parents=True, exist_ok=True)
     targets = [PUBLIC_DOWNLOADS / name]
     web_dir = WEB_ROOT / "downloads"
@@ -155,10 +169,10 @@ def publish_apk(version: str, apk_path: Path, notes: str | None, build_id: str |
     db = SessionLocal()
     try:
         row = get_or_create_site_settings(db)
-        row.mobile_apk_version = version
-        row.mobile_apk_url = f"/downloads/{name}"
+        setattr(row, f"{SITE_SETTINGS_PREFIX}apk_version", version)
+        setattr(row, f"{SITE_SETTINGS_PREFIX}apk_url", f"/downloads/{name}")
         if notes:
-            row.mobile_apk_notes = notes
+            setattr(row, f"{SITE_SETTINGS_PREFIX}apk_notes", notes)
         db.commit()
     finally:
         db.close()
@@ -170,7 +184,14 @@ def publish_apk(version: str, apk_path: Path, notes: str | None, build_id: str |
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--notes", default=None, help="Примечание к обновлению в приложении")
+    parser.add_argument(
+        "--app",
+        choices=["autoservice", "seller"],
+        default="autoservice",
+        help="Какое приложение собирать (mobile/app или mobile/seller)",
+    )
     args = parser.parse_args()
+    configure_app(args.app)
 
     if os.name == "nt":
         print("Сборка доступна только на Linux-сервере", flush=True)
@@ -179,7 +200,7 @@ def main() -> int:
         print("EXPO_TOKEN не задан (нужен в backend/.env на сервере)", flush=True)
         return 1
     if not (MOBILE_DIR / "app.json").is_file():
-        print(f"mobile/app не найден: {MOBILE_DIR}", flush=True)
+        print(f"{MOBILE_DIR.name} не найден: {MOBILE_DIR}", flush=True)
         return 1
 
     version = app_version()
@@ -215,7 +236,7 @@ def main() -> int:
 
         artifact_url = find_artifact_url(build_id, env, started_at)
         with tempfile.TemporaryDirectory(prefix="sg-apk-") as tmp:
-            apk_tmp = Path(tmp) / f"sg-autoservice-{version}.apk"
+            apk_tmp = Path(tmp) / f"{APK_NAME_PREFIX}-{version}.apk"
             download_apk(artifact_url, apk_tmp)
             url_path = publish_apk(version, apk_tmp, args.notes, build_id)
 

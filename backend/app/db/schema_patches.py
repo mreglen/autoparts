@@ -238,6 +238,10 @@ def ensure_site_settings_mobile_app_columns() -> None:
         ("mobile_apk_version", "VARCHAR(32)"),
         ("mobile_apk_url", "VARCHAR(500)"),
         ("mobile_apk_notes", "TEXT"),
+        ("mobile_seller_min_app_version", "VARCHAR(32)"),
+        ("mobile_seller_apk_version", "VARCHAR(32)"),
+        ("mobile_seller_apk_url", "VARCHAR(500)"),
+        ("mobile_seller_apk_notes", "TEXT"),
     ):
         if name not in columns:
             statements.append(f"ALTER TABLE site_settings ADD COLUMN {name} {ddl_type}")

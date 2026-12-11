@@ -1,16 +1,29 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
 
-import { ApiError } from "../../api/errors";
-import { cachedGet, invalidateEntities, setCacheStore } from "../cache";
-import { pendingMigrations, CACHE_MIGRATIONS } from "../migrations";
-import { policyForPath } from "../policies";
-import { createMemoryStore, selectEvictionKeys } from "../store";
+import { ApiError } from "@sg/shared/api/errors";
+import {
+  cachedGet,
+  invalidateEntities,
+  setCacheStore,
+  policyForPath,
+  registerCachePolicies,
+} from "@sg/shared/offline";
+import {
+  pendingMigrations,
+  CACHE_MIGRATIONS,
+} from "@sg/shared/offline/migrations";
+import {
+  createMemoryStore,
+  selectEvictionKeys,
+} from "@sg/shared/offline/store";
+import { APP_CACHE_POLICIES } from "../appPolicies";
 
 const offlineFetcher = <T>(): Promise<T> =>
   Promise.reject(new ApiError("network", 0, null));
 
 describe("offline cache", () => {
   beforeEach(() => {
+    registerCachePolicies(APP_CACHE_POLICIES);
     setCacheStore(createMemoryStore());
   });
 

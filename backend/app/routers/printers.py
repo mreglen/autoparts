@@ -723,6 +723,83 @@ def _resolve_label_qr_url(payload: dict, current_user: User, db: Session) -> str
     return f"{base_url}{path}" if base_url else path
 
 
+@router.get("/label-data")
+async def get_label_data(
+    source: str = "product",
+    product_id: Optional[int] = None,
+    pending_product_id: Optional[int] = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Данные этикетки для клиентской печати (BLE-термопринтер из приложения продавца).
+    Возвращает поля макета label_print + qr_url; storage_cells — плоский список.
+    """
+    org_id = current_user.organization_id
+    normalized_source = (source or "product").strip().lower()
+
+    if normalized_source == "pending":
+        pending_id = pending_product_id or product_id
+        if not pending_id:
+            raise HTTPException(status_code=422, detail="pending_product_id is required")
+        row = (
+            db.query(PendingProduct)
+            .filter(
+                PendingProduct.id == pending_id,
+                PendingProduct.organization_id == org_id,
+            )
+            .first()
+        )
+        if not row:
+            raise HTTPException(status_code=404, detail="Pending product not found")
+        storage_rows = _load_pending_storage_cell_rows(db, row.id, org_id)
+        entity_id = row.id
+    elif normalized_source == "product":
+        if not product_id:
+            raise HTTPException(status_code=422, detail="product_id is required")
+        row = (
+            db.query(ProductModel)
+            .filter(
+                ProductModel.id == product_id,
+                ProductModel.organization_id == org_id,
+            )
+            .first()
+        )
+        if not row:
+            raise HTTPException(status_code=404, detail="Product not found")
+        storage_rows = _load_product_storage_cell_rows(db, row.id, org_id)
+        entity_id = row.id
+    else:
+        raise HTTPException(status_code=422, detail="source must be 'product' or 'pending'")
+
+    price_raw = getattr(row, "price", None)
+    try:
+        price = f"{float(price_raw):.0f} ₽" if price_raw is not None else "—"
+    except (TypeError, ValueError):
+        price = "—"
+
+    qr_url = _resolve_label_qr_url(
+        {
+            "source": normalized_source,
+            "product_id": entity_id,
+            "pending_product_id": entity_id if normalized_source == "pending" else None,
+            "internal_code": getattr(row, "internal_code", None),
+        },
+        current_user,
+        db,
+    )
+
+    return {
+        "brand": getattr(row, "brand", None) or "—",
+        "article": getattr(row, "article", None) or "—",
+        "name": getattr(row, "name", None) or "—",
+        "internal_code": getattr(row, "internal_code", None) or "—",
+        "price": price,
+        "qr_url": qr_url,
+        "storage_cells": storage_rows,
+    }
+
+
 @router.post("/id/{printer_id}/print-label")
 async def print_product_label(
     printer_id: str,

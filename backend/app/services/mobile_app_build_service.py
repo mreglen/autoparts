@@ -21,34 +21,52 @@ logger = logging.getLogger(__name__)
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 BACKEND_ROOT = REPO_ROOT / "backend"
 load_dotenv(BACKEND_ROOT / ".env")
-MOBILE_DIR = REPO_ROOT / "mobile" / "app"
 SCRIPT_PATH = REPO_ROOT / "scripts" / "mobile" / "eas_build_apk.py"
 PUBLIC_DOWNLOADS = REPO_ROOT / "frontend" / "my-autoparts" / "public" / "downloads"
 WEB_ROOT = Path(os.environ.get("MOBILE_APK_WEB_ROOT", "/var/www/my-autoparts"))
-STATE_PATH = BACKEND_ROOT / "var" / "mobile-app-build-job.json"
-LOG_PATH = BACKEND_ROOT / "var" / "mobile-app-build.log"
+
+APPS = {
+    "autoservice": {
+        "mobile_dir": REPO_ROOT / "mobile" / "app",
+        "state": BACKEND_ROOT / "var" / "mobile-app-build-job.json",
+        "log": BACKEND_ROOT / "var" / "mobile-app-build.log",
+        "apk_prefix": "sg-autoservice",
+    },
+    "seller": {
+        "mobile_dir": REPO_ROOT / "mobile" / "seller",
+        "state": BACKEND_ROOT / "var" / "mobile-seller-app-build-job.json",
+        "log": BACKEND_ROOT / "var" / "mobile-seller-app-build.log",
+        "apk_prefix": "sg-seller",
+    },
+}
+
+
+def _app_cfg(app: str) -> dict[str, Any]:
+    return APPS.get(app) or APPS["autoservice"]
 
 
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def _read_state() -> dict[str, Any] | None:
+def _read_state(app: str) -> dict[str, Any] | None:
     try:
-        if not STATE_PATH.is_file():
+        path = _app_cfg(app)["state"]
+        if not path.is_file():
             return None
-        data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else None
     except Exception:
         logger.exception("Failed to read mobile app build state")
         return None
 
 
-def _tail_log(max_lines: int = 60) -> list[str]:
+def _tail_log(app: str, max_lines: int = 60) -> list[str]:
     try:
-        if not LOG_PATH.is_file():
+        path = _app_cfg(app)["log"]
+        if not path.is_file():
             return []
-        lines = LOG_PATH.read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return []
     return [ln for ln in lines if ln.strip()][-max_lines:]
@@ -62,10 +80,10 @@ def _pid_alive(pid: int) -> bool:
     return True
 
 
-def is_build_running() -> bool:
+def is_build_running(app: str = "autoservice") -> bool:
     if os.name == "nt":
         return False
-    state = _read_state()
+    state = _read_state(app)
     if not state or state.get("status") != "running":
         return False
     pid = state.get("pid")
@@ -85,11 +103,12 @@ def is_build_running() -> bool:
         return False
 
 
-def _latest_published_apk() -> dict[str, Any] | None:
+def _latest_published_apk(app: str) -> dict[str, Any] | None:
+    prefix = _app_cfg(app)["apk_prefix"]
     best: Path | None = None
     for directory in (PUBLIC_DOWNLOADS, WEB_ROOT / "downloads"):
         try:
-            for apk in directory.glob("*.apk"):
+            for apk in directory.glob(f"{prefix}-*.apk"):
                 if best is None or apk.stat().st_mtime > best.stat().st_mtime:
                     best = apk
         except OSError:
@@ -107,15 +126,16 @@ def _latest_published_apk() -> dict[str, Any] | None:
     }
 
 
-def check_can_run() -> tuple[bool, str | None]:
+def check_can_run(app: str = "autoservice") -> tuple[bool, str | None]:
+    mobile_dir = _app_cfg(app)["mobile_dir"]
     if os.name == "nt":
         return False, "Сборка APK доступна только на Linux-сервере"
     if not SCRIPT_PATH.is_file():
         return False, f"Скрипт сборки не найден: {SCRIPT_PATH}"
-    if not (MOBILE_DIR / "app.json").is_file():
-        return False, "Каталог mobile/app не найден на сервере — нужен деплой репозитория"
-    if not (MOBILE_DIR / "node_modules").is_dir():
-        return False, "В mobile/app нет node_modules — запустите обновление на сервере"
+    if not (mobile_dir / "app.json").is_file():
+        return False, f"Каталог mobile/{mobile_dir.name} не найден на сервере — нужен деплой репозитория"
+    if not (mobile_dir / "node_modules").is_dir():
+        return False, f"В mobile/{mobile_dir.name} нет node_modules — запустите обновление на сервере"
     if not os.environ.get("EXPO_TOKEN", "").strip():
         return False, "EXPO_TOKEN не задан — добавьте его в backend/.env на сервере"
     try:
@@ -133,16 +153,16 @@ def check_can_run() -> tuple[bool, str | None]:
     return True, None
 
 
-def get_build_status() -> dict[str, Any]:
-    running = is_build_running()
-    state = _read_state() or {}
+def get_build_status(app: str = "autoservice") -> dict[str, Any]:
+    running = is_build_running(app)
+    state = _read_state(app) or {}
     status = state.get("status") or "idle"
     if running and status != "running":
         status = "running"
     elif not running and status == "running":
         # Процесс завершился, но state не обновлён (например, сервер перезагружался)
         status = "unknown"
-    can_run, reason = check_can_run()
+    can_run, reason = check_can_run(app)
     return {
         "status": status,
         "running": running,
@@ -152,30 +172,36 @@ def get_build_status() -> dict[str, Any]:
         "finished_at": state.get("finished_at"),
         "version": state.get("version"),
         "build_id": state.get("build_id"),
-        "apk": state.get("apk") or _latest_published_apk(),
+        "apk": state.get("apk") or _latest_published_apk(app),
         "error": state.get("error"),
-        "log_tail": _tail_log(),
+        "log_tail": _tail_log(app),
     }
 
 
-def start_build(*, user_id: int | None = None, notes: str | None = None) -> dict[str, Any]:
-    if is_build_running():
+def start_build(
+    *,
+    user_id: int | None = None,
+    notes: str | None = None,
+    app: str = "autoservice",
+) -> dict[str, Any]:
+    if is_build_running(app):
         raise RuntimeError("Сборка APK уже выполняется")
 
-    can_run, reason = check_can_run()
+    can_run, reason = check_can_run(app)
     if not can_run:
         raise RuntimeError(reason or "Сборка APK недоступна")
 
-    STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    cfg = _app_cfg(app)
+    cfg["state"].parent.mkdir(parents=True, exist_ok=True)
+    cfg["log"].parent.mkdir(parents=True, exist_ok=True)
 
     env = dict(os.environ)
     env.setdefault("EXPO_NO_TELEMETRY", "1")
-    cmd = [sys.executable, str(SCRIPT_PATH)]
+    cmd = [sys.executable, str(SCRIPT_PATH), "--app", app]
     if notes:
         cmd += ["--notes", notes]
 
-    with open(LOG_PATH, "ab") as log:
+    with open(cfg["log"], "ab") as log:
         log.write(f"\n--- {' '.join(cmd)} @ {_utc_now_iso()} ---\n".encode())
         log.flush()
         proc = subprocess.Popen(
@@ -189,12 +215,13 @@ def start_build(*, user_id: int | None = None, notes: str | None = None) -> dict
             env=env,
         )
 
-    _write_started_state(user_id=user_id, pid=proc.pid)
-    logger.warning("Mobile APK build started by user_id=%s pid=%s", user_id, proc.pid)
-    return get_build_status()
+    _write_started_state(app, user_id=user_id, pid=proc.pid)
+    logger.warning("Mobile APK build started app=%s user_id=%s pid=%s", app, user_id, proc.pid)
+    return get_build_status(app)
 
 
-def _write_started_state(*, user_id: int | None, pid: int) -> None:
+def _write_started_state(app: str, *, user_id: int | None, pid: int) -> None:
+    state_path = _app_cfg(app)["state"]
     payload = {
         "status": "running",
         "started_at": _utc_now_iso(),
@@ -205,6 +232,6 @@ def _write_started_state(*, user_id: int | None, pid: int) -> None:
         "apk": None,
         "error": None,
     }
-    tmp = STATE_PATH.with_suffix(".tmp")
+    tmp = state_path.with_suffix(".tmp")
     tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(STATE_PATH)
+    tmp.replace(state_path)

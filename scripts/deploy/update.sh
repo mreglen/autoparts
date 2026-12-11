@@ -847,29 +847,38 @@ ensure_expo_env() {
 setup_mobile_app() {
   # Зависимости и runtime-каталог для «npx expo start --tunnel» (админка → Приложение).
   ensure_expo_env
-  [[ -d "$MOBILE_APP" ]] || { log "mobile/app отсутствует — пропуск"; return 0; }
-  mkdir -p "$MOBILE_APP/.expo-dev"
-  chown -R fast:fast "$MOBILE_APP/.expo-dev"
+  local dir
+  for dir in "$MOBILE_APP" "$ROOT/mobile/seller"; do
+    setup_mobile_app_dir "$dir"
+  done
+}
+
+setup_mobile_app_dir() {
+  local app_dir="$1"
+  local label="mobile/${app_dir##*/}"
+  [[ -d "$app_dir" ]] || { log "$label отсутствует — пропуск"; return 0; }
+  mkdir -p "$app_dir/.expo-dev"
+  chown -R fast:fast "$app_dir/.expo-dev"
   if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "Status: active"; then
     ufw allow 8081:8089/tcp >/dev/null 2>&1 || true
     log "ufw: открыт диапазон 8081-8089/tcp для expo dev"
   fi
-  local lock_hash marker="$MOBILE_APP/.expo-dev/deps.sha256"
-  lock_hash=$(sha256sum "$MOBILE_APP/package-lock.json" 2>/dev/null | awk '{print $1}')
-  [[ -n "$lock_hash" ]] || { log "mobile/app: нет package-lock.json — npm ci пропущен"; return 0; }
-  if [[ ! -d "$MOBILE_APP/node_modules" || ! -f "$marker" || "$(cat "$marker")" != "$lock_hash" ]]; then
-    log "mobile/app: npm ci (зависимости изменились или отсутствуют)..."
-    chown -R fast:fast "$MOBILE_APP"
+  local lock_hash marker="$app_dir/.expo-dev/deps.sha256"
+  lock_hash=$(sha256sum "$app_dir/package-lock.json" 2>/dev/null | awk '{print $1}')
+  [[ -n "$lock_hash" ]] || { log "$label: нет package-lock.json — npm ci пропущен"; return 0; }
+  if [[ ! -d "$app_dir/node_modules" || ! -f "$marker" || "$(cat "$marker")" != "$lock_hash" ]]; then
+    log "$label: npm ci (зависимости изменились или отсутствуют)..."
+    chown -R fast:fast "$app_dir"
     sudo -u fast env bash -lc "
       set -e
-      cd '$MOBILE_APP'
+      cd '$app_dir'
       npm ci --no-audit --no-fund
     "
     echo "$lock_hash" > "$marker"
     chown fast:fast "$marker"
-    log "mobile/app: зависимости установлены"
+    log "$label: зависимости установлены"
   else
-    log "mobile/app: зависимости актуальны"
+    log "$label: зависимости актуальны"
   fi
 }
 

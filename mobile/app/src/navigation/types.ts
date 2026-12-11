@@ -6,6 +6,7 @@ import type { SectionRouteParams } from "../screens/SectionScreen";
 export type RootStackParamList = {
   Login: undefined;
   ChangePassword: undefined;
+  WrongApp: undefined;
   Main: { screen?: string } | undefined;
   Section: SectionRouteParams;
   Search: undefined;

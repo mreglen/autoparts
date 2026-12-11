@@ -1,0 +1,11 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "@sg/shared/*": ["../app/shared/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", "nativewind-env.d.ts", "../app/shared/**/*.ts", "../app/shared/**/*.tsx"],
+  "exclude": ["node_modules", "dist", ".expo"]
+}

@@ -7,7 +7,7 @@ const web = require('../../frontend/my-autoparts/tailwind.config.js');
  */
 module.exports = {
   presets: [require('nativewind/preset')],
-  content: ['./index.ts', './App.tsx', './src/**/*.{ts,tsx}'],
+  content: ['./index.ts', './App.tsx', './src/**/*.{ts,tsx}', './shared/**/*.{ts,tsx}'],
   darkMode: 'media',
   theme: {
     ...web.theme,

@@ -1,24 +1,14 @@
-/** Реестр актуальности кэша — таблица этапа 3.
+/** Таблица актуальности кэша автосервисного приложения.
+ *  Регистрируется в shared-движке из App.tsx до bootstrapOfflineCache.
  *  Документ: mobile/docs/stages/03-offline.md — держать в синхроне. */
 
-export interface CachePolicy {
-  /** Сущность для инвалидации после мутаций (например 'repair-orders'). */
-  entity: string;
-  /** Префикс пути API без query; выбирается самое длинное совпадение. */
-  pathPrefix: string;
-  /** Через сколько мс запись считается протухшей (влияет на флаг stale при онлайне). */
-  ttlMs: number;
-  /** Разрешено ли показывать запись без сети. false — только свежие данные с сервера. */
-  offlineReadable: boolean;
-  /** Горячие сущности вытеснение щадит дольше остальных. */
-  hot?: boolean;
-}
+import type { CachePolicy } from "@sg/shared/offline";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
-export const CACHE_POLICIES: CachePolicy[] = [
+export const APP_CACHE_POLICIES: CachePolicy[] = [
   // --- Сегодня / дашборд ---
   {
     entity: "dashboard",
@@ -169,22 +159,3 @@ export const CACHE_POLICIES: CachePolicy[] = [
     offlineReadable: false,
   },
 ];
-
-export function policyForPath(path: string): CachePolicy | undefined {
-  const clean = path.split("?")[0];
-  let best: CachePolicy | undefined;
-  for (const policy of CACHE_POLICIES) {
-    if (
-      clean.startsWith(policy.pathPrefix) &&
-      (!best || policy.pathPrefix.length > best.pathPrefix.length)
-    ) {
-      best = policy;
-    }
-  }
-  return best;
-}
-
-/** Только для тестов: подмена/добавление политик. */
-export function __registerPolicyForTest(policy: CachePolicy): void {
-  CACHE_POLICIES.push(policy);
-}

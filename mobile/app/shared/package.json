@@ -1,0 +1,6 @@
+{
+  "name": "@sg/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Общий код мобильных приложений «Свой Гараж» (автосервис + продавец). Подключается через Metro extraNodeModules/watchFolders и tsconfig paths."
+}

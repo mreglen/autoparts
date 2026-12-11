@@ -27,3 +27,7 @@ class SiteSettings(Base):
     mobile_apk_version = Column(String(32), nullable=True)
     mobile_apk_url = Column(String(500), nullable=True)
     mobile_apk_notes = Column(Text, nullable=True)
+    mobile_seller_min_app_version = Column(String(32), nullable=True)
+    mobile_seller_apk_version = Column(String(32), nullable=True)
+    mobile_seller_apk_url = Column(String(500), nullable=True)
+    mobile_seller_apk_notes = Column(Text, nullable=True)

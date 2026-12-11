@@ -19,7 +19,7 @@ import {
 import { queryClient } from "../api/queryClient";
 import { describeError } from "../api/errors";
 import { disconnect as disconnectChatSocket } from "../realtime/chatSocket";
-import { deviceInfo } from "../app/appIdentity";
+import { deviceInfo, USER_AGENT } from "../app/appIdentity";
 import { readJson, writeJson } from "../storage/kv";
 import { LAST_LOGIN_KEY } from "../storage/keys";
 import { clearTokens, readTokens, saveTokens } from "./tokenStore";
@@ -35,6 +35,12 @@ export interface SessionUser {
   isDirector: boolean;
   isSeller: boolean;
   isEmployee: boolean;
+  organizationId?: string | null;
+  organizationName?: string | null;
+  organizationIsAutoservice: boolean;
+  organizationIsSellerBusiness: boolean;
+  cabinetSellerEnabled: boolean;
+  cabinetAutoserviceEnabled: boolean;
 }
 
 interface SessionContextValue {
@@ -66,6 +72,12 @@ interface LoginResponse {
     is_seller?: boolean;
     is_employee?: boolean;
     can_see_rossko_sales_report?: boolean;
+    organization_id?: string | null;
+    organization_name?: string | null;
+    organization_is_autoservice?: boolean;
+    organization_is_seller_business?: boolean;
+    cabinet_seller_enabled?: boolean;
+    cabinet_autoservice_enabled?: boolean;
   } | null;
 }
 
@@ -78,6 +90,12 @@ interface ProfileResponse {
   is_seller?: boolean;
   is_employee?: boolean;
   can_see_rossko_sales_report?: boolean;
+  organization_id?: string | null;
+  organization_name?: string | null;
+  organization_is_autoservice?: boolean;
+  organization_is_seller_business?: boolean;
+  cabinet_seller_enabled?: boolean;
+  cabinet_autoservice_enabled?: boolean;
 }
 
 function toSessionUser(
@@ -92,6 +110,14 @@ function toSessionUser(
     isDirector: Boolean(profile.is_director),
     isSeller: Boolean(profile.is_seller),
     isEmployee: Boolean(profile.is_employee),
+    organizationId: profile.organization_id ?? null,
+    organizationName: profile.organization_name ?? null,
+    organizationIsAutoservice: Boolean(profile.organization_is_autoservice),
+    organizationIsSellerBusiness: Boolean(
+      profile.organization_is_seller_business,
+    ),
+    cabinetSellerEnabled: Boolean(profile.cabinet_seller_enabled),
+    cabinetAutoserviceEnabled: Boolean(profile.cabinet_autoservice_enabled),
   };
 }
 
@@ -146,7 +172,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       form: {
         username: trimmed,
         password,
-        user_agent: "sg-autoservice-mobile",
+        user_agent: USER_AGENT,
         device_info: deviceInfo(),
       },
       auth: false,

@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it } from "@jest/globals";
 
-import { ApiError } from "../../api/errors";
-import { cachedGet, invalidateEntities, setCacheStore } from "../cache";
-import { policyForPath } from "../policies";
-import { createMemoryStore } from "../store";
+import { ApiError } from "@sg/shared/api/errors";
+import {
+  cachedGet,
+  invalidateEntities,
+  setCacheStore,
+  policyForPath,
+  registerCachePolicies,
+} from "@sg/shared/offline";
+import { createMemoryStore } from "@sg/shared/offline/store";
+import { APP_CACHE_POLICIES } from "../appPolicies";
 
 const offlineFetcher = <T>(): Promise<T> =>
   Promise.reject(new ApiError("network", 0, null));
@@ -11,6 +17,7 @@ const offlineFetcher = <T>(): Promise<T> =>
 /** Этап 31: клиентский контур читается офлайн там, где политика разрешает. */
 describe("offline cache — клиентский контур", () => {
   beforeEach(() => {
+    registerCachePolicies(APP_CACHE_POLICIES);
     setCacheStore(createMemoryStore());
   });
 

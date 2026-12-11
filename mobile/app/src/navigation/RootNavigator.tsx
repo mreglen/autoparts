@@ -6,9 +6,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { ActivityIndicator, AppState, View } from "react-native";
 
 import { canAccessSection } from "../auth/access";
+import { canUseApp } from "@sg/shared/auth/appKind";
 import { currentPermissionCodes } from "../auth/permissions";
 import { useAppRole } from "../auth/roles";
 import { useSession } from "../auth/session";
+import { WrongAppScreen } from "@sg/shared/screens/WrongAppScreen";
 import { OrderDetailScreen } from "../screens/OrderDetailScreen";
 import { OrderFormScreen } from "../screens/OrderFormScreen";
 import { OrdersScreen } from "../screens/OrdersScreen";
@@ -240,6 +242,10 @@ export function RootNavigator() {
               component={ChangePasswordScreen}
               options={{ headerShown: false }}
             />
+          ) : user && !canUseApp(user, "autoservice") ? (
+            <Stack.Screen name="WrongApp" options={{ headerShown: false }}>
+              {() => <WrongAppScreen appKind="autoservice" />}
+            </Stack.Screen>
           ) : (
             <>
               <Stack.Screen

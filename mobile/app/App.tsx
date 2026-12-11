@@ -5,7 +5,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClientProvider } from "@tanstack/react-query";
 
 import { queryClient } from "./src/api/queryClient";
-import { bootstrapOfflineCache } from "./src/offline";
+import { bootstrapOfflineCache, registerCachePolicies } from "./src/offline";
+import { APP_CACHE_POLICIES } from "./src/offline/appPolicies";
 import { initThemeMode, useTheme } from "./src/theme/useTheme";
 import { SessionProvider } from "./src/auth/session";
 import { RoleProvider } from "./src/auth/roles";
@@ -21,6 +22,7 @@ function ThemedStatusBar() {
 
 export default function App() {
   useEffect(() => {
+    registerCachePolicies(APP_CACHE_POLICIES);
     void bootstrapOfflineCache();
     void initThemeMode();
   }, []);

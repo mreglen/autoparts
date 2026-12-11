@@ -20,15 +20,17 @@ SERVER_TIMEZONE = "Europe/Moscow"
 
 @router.get("/meta", response_model=MobileMetaResponse)
 def get_mobile_meta(
+    app: str = "autoservice",
     db: Session = Depends(get_db),
 ):
     now = datetime.now()
     offset = now.astimezone().utcoffset() or timedelta(0)
     row = get_or_create_site_settings(db)
 
-    version = (getattr(row, "mobile_apk_version", None) or "").strip()
-    url = (getattr(row, "mobile_apk_url", None) or "").strip()
-    notes = (getattr(row, "mobile_apk_notes", None) or "").strip()
+    prefix = "mobile_seller_" if (app or "").strip().lower() == "seller" else "mobile_"
+    version = (getattr(row, f"{prefix}apk_version", None) or "").strip()
+    url = (getattr(row, f"{prefix}apk_url", None) or "").strip()
+    notes = (getattr(row, f"{prefix}apk_notes", None) or "").strip()
     latest_apk = None
     if version or url:
         latest_apk = LatestApkInfo(
@@ -43,7 +45,7 @@ def get_mobile_meta(
         utc_offset_minutes=int(offset.total_seconds() // 60),
         public_base_url=(settings.PUBLIC_BASE_URL or "").rstrip("/"),
         min_supported_app_version=(
-            getattr(row, "mobile_min_app_version", None) or ""
+            getattr(row, f"{prefix}min_app_version", None) or ""
         ).strip()
         or None,
         latest_apk=latest_apk,

@@ -1,0 +1,20 @@
+export type RootStackParamList = {
+  Login: undefined;
+  ChangePassword: undefined;
+  WrongApp: undefined;
+  Main: { screen?: string } | undefined;
+  Notifications: undefined;
+  OrderDetail: { kind: "used" | "new" | "avito"; id: number };
+  PartDetail: { id: number };
+  PartEdit: { id: number };
+  PartCreate: undefined;
+  PendingParts: undefined;
+  PendingPartDetail: { id: number };
+  StockInNew: undefined;
+  StockOutNew: undefined;
+  InventorySession: { id: number };
+  Scan: undefined;
+  ChatThread: { chatId: number; title?: string };
+  PrinterSettings: undefined;
+  PrintLabel: { source: "product" | "pending"; id: number };
+};

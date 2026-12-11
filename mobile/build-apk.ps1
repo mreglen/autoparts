@@ -1,20 +1,27 @@
-﻿# Сборка release APK «Свой Гараж · Автосервис».
-# Копирует исходники mobile/app в ASCII-каталог C:\s (кириллица/пробелы в пути
+﻿# Сборка release APK «Свой Гараж» (автосервис или продавец).
+# Копирует исходники mobile/<app> в ASCII-каталог (кириллица/пробелы в пути
 # ломают prebuild/Gradle), при необходимости патчит подпись релиза и запускает
 # gradlew assembleRelease. Готовый APK копируется в mobile/releases/.
 #
-# Использование:  powershell -File mobile\build-apk.ps1 [-SkipSync] [-Bump]
+# Использование:  powershell -File mobile\build-apk.ps1 [-App autoservice|seller] [-SkipSync] [-Bump]
+#   -App   seller — собрать приложение продавца из mobile/seller (в C:\s-seller)
 #   -Bump  увеличить patch-версию в app.json (1.0.1 -> 1.0.2) и versionCode
 #          в android/app/build.gradle перед сборкой
 param(
+    [ValidateSet("autoservice", "seller")]
+    [string]$App = "autoservice",
     [switch]$SkipSync,
     [switch]$Bump,
-    [string]$BuildDir = "C:\s"
+    [string]$BuildDir = ""
 )
 
 $ErrorActionPreference = "Stop"
 $mobileDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$appDir = Join-Path $mobileDir "app"
+if (-not $BuildDir) {
+    $BuildDir = if ($App -eq "seller") { "C:\s-seller" } else { "C:\s" }
+}
+$appDir = Join-Path $mobileDir $(if ($App -eq "seller") { "seller" } else { "app" })
+$apkPrefix = if ($App -eq "seller") { "sg-seller" } else { "sg-autoservice" }
 $keysDir = Join-Path $mobileDir "keys"
 $releasesDir = Join-Path $mobileDir "releases"
 $appJsonPath = Join-Path $appDir "app.json"
@@ -34,6 +41,15 @@ if (-not $SkipSync) {
     Write-Host "==> Синхронизация исходников в $BuildDir"
     robocopy $appDir $BuildDir /MIR /XD node_modules android .expo dist web-build /XF *.log /NFL /NDL /NJH /NJS | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed: $LASTEXITCODE" }
+}
+
+# Приложение продавца импортирует общий код из mobile/app/shared — Metro в
+# BuildDir резолвит ../app/shared, поэтому shared копируем рядом с BuildDir.
+if ($App -eq "seller") {
+    $sharedSrc = Join-Path $mobileDir "app\shared"
+    $sharedDst = Join-Path (Split-Path $BuildDir -Parent) "app\shared"
+    robocopy $sharedSrc $sharedDst /MIR /NFL /NDL /NJH /NJS | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "robocopy shared failed: $LASTEXITCODE" }
 }
 
 # Подпись релиза: keystore и properties из mobile/keys -> android/app,
@@ -104,6 +120,6 @@ try {
 $apk = Join-Path $BuildDir "android\app\build\outputs\apk\release\app-release.apk"
 $appJson = Get-Content (Join-Path $appDir "app.json") -Raw | ConvertFrom-Json
 $version = $appJson.expo.version
-$target = Join-Path $releasesDir "sg-autoservice-$version.apk"
+$target = Join-Path $releasesDir "$apkPrefix-$version.apk"
 Copy-Item $apk $target -Force
 Write-Host "==> Готово: $target"
