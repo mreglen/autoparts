@@ -347,21 +347,41 @@ function ShopPartNameField({
   part,
   isManualEditable,
   isNameLocked,
-  onEdit,
   onChange,
   action,
+  selected = false,
+  navIndex,
+  onSelect,
+  onActivate,
+  onKeyNav,
 }) {
   const { primary, secondary } = shopPartNameParts(part);
   const label = [primary, secondary].filter(Boolean).join(' ') || shopPartDisplayName(part) || '—';
   const boxClass = action ? `${shopPartNameBoxClass} pr-8` : shopPartNameBoxClass;
+  const selectedClass = selected ? ' border-brand-400 bg-brand-50' : '';
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      onKeyNav?.(e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      onActivate?.();
+    } else if (e.key === 'Escape') {
+      e.currentTarget.blur();
+    }
+  };
 
   if (isManualEditable) {
     return (
       <div className="relative min-w-0">
         <button
           type="button"
-          className={`${boxClass} text-left hover:bg-surface-muted/80`}
-          onClick={onEdit}
+          className={`${boxClass}${selectedClass} text-left hover:bg-surface-muted/80`}
+          onClick={() => onSelect?.()}
+          onFocus={() => onSelect?.()}
+          onKeyDown={handleKeyDown}
+          data-shoppart-name={navIndex}
           title={label}
         >
           <span className="block min-w-0 font-medium max-lg:whitespace-normal max-lg:break-words max-lg:line-clamp-2 lg:truncate">{label}</span>
@@ -375,7 +395,13 @@ function ShopPartNameField({
     return (
       <div className="relative min-w-0">
         <div
-          className={`${boxClass} cursor-default bg-surface-muted/80 opacity-90`}
+          role="button"
+          tabIndex={0}
+          className={`${boxClass}${selectedClass} cursor-pointer bg-surface-muted/80 opacity-90 hover:bg-surface-muted`}
+          onClick={() => onSelect?.()}
+          onFocus={() => onSelect?.()}
+          onKeyDown={handleKeyDown}
+          data-shoppart-name={navIndex}
           title={label}
         >
           <span className="block min-w-0 font-medium max-lg:whitespace-normal max-lg:break-words max-lg:line-clamp-2 lg:truncate">{label}</span>
@@ -388,10 +414,13 @@ function ShopPartNameField({
   return (
     <div className="relative min-w-0">
       <input
-        className={`${boxClass} focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-0`}
+        className={`${boxClass}${selectedClass} focus:border-brand-400 focus:bg-white focus:outline-none focus:ring-0`}
         placeholder="Бренд, артикул, наименование"
         value={shopPartLineValue(part)}
         onChange={onChange}
+        onFocus={() => onSelect?.()}
+        onKeyDown={handleKeyDown}
+        data-shoppart-name={navIndex}
         title={shopPartLineValue(part)}
       />
       {action ? <div className="absolute right-2 top-1/2 -translate-y-1/2">{action}</div> : null}
@@ -1043,6 +1072,7 @@ export default function AutoserviceOrderFormPage() {
   const [shopPartManualOpen, setShopPartManualOpen] = useState(false);
   const [shopPartManualDraft, setShopPartManualDraft] = useState(null);
   const [shopPartEditIndex, setShopPartEditIndex] = useState(null);
+  const [selectedShopPartIndex, setSelectedShopPartIndex] = useState(null);
   const [shopPartEditSubmitting, setShopPartEditSubmitting] = useState(false);
 
   useEffect(() => {
@@ -1235,6 +1265,31 @@ export default function AutoserviceOrderFormPage() {
     }
     return fieldDetailModal;
   }, [fieldDetailModal, works, clientParts, shopParts]);
+
+  const activateShopPartRow = useCallback((index) => {
+    const part = shopParts[index];
+    if (!part) return;
+    if (isManualEditableShopPart(part)) {
+      setShopPartEditIndex(index);
+    } else {
+      setFieldDetailModal({ type: 'shopPart', index });
+    }
+  }, [shopParts]);
+
+  const navigateShopPartRows = useCallback((index, direction) => {
+    const next = index + direction;
+    if (next < 0 || next >= shopParts.length) return;
+    setSelectedShopPartIndex(next);
+    requestAnimationFrame(() => {
+      document.querySelector(`[data-shoppart-name="${next}"]`)?.focus();
+    });
+  }, [shopParts.length]);
+
+  useEffect(() => {
+    if (selectedShopPartIndex != null && selectedShopPartIndex >= shopParts.length) {
+      setSelectedShopPartIndex(shopParts.length ? shopParts.length - 1 : null);
+    }
+  }, [shopParts.length, selectedShopPartIndex]);
 
   const captureFormSnapshot = useCallback(() => {
     const selectedClient = clientId
@@ -3108,7 +3163,11 @@ export default function AutoserviceOrderFormPage() {
                             part={p}
                             isManualEditable={isManualEditable}
                             isNameLocked={isNameLocked}
-                            onEdit={() => setShopPartEditIndex(index)}
+                            selected={selectedShopPartIndex === index}
+                            navIndex={index}
+                            onSelect={() => setSelectedShopPartIndex(index)}
+                            onActivate={() => activateShopPartRow(index)}
+                            onKeyNav={(direction) => navigateShopPartRows(index, direction)}
                             onChange={(e) => updateShopPart(index, {
                               title: e.target.value,
                               brand: '',
@@ -3118,13 +3177,7 @@ export default function AutoserviceOrderFormPage() {
                             })}
                             action={(
                               <MoreActionButton
-                                onClick={() => {
-                                  if (isManualEditable) {
-                                    setShopPartEditIndex(index);
-                                  } else {
-                                    setFieldDetailModal({ type: 'shopPart', index });
-                                  }
-                                }}
+                                onClick={() => activateShopPartRow(index)}
                                 title={isManualEditable ? 'Редактировать запчасть' : 'Детали запчасти'}
                               />
                             )}

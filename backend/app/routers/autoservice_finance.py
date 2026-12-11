@@ -326,6 +326,18 @@ def export_autoservice_payroll_report_xlsx(
     )
 
 
+def _economics_multi_values(values: list[str] | None) -> tuple[str, ...]:
+    if not values:
+        return ()
+    result: list[str] = []
+    for raw in values:
+        for part in str(raw).split(","):
+            part = part.strip()
+            if part and part != "all" and part not in result:
+                result.append(part)
+    return tuple(result)
+
+
 @router.get(
     "/autoservice/reports/order-economics",
     response_model=AutoserviceOrderEconomicsResponse,
@@ -333,8 +345,9 @@ def export_autoservice_payroll_report_xlsx(
 def get_autoservice_order_economics_report(
     date_from: date = Query(...),
     date_to: date = Query(...),
-    status: str = Query("all"),
-    payment: str = Query("all"),
+    status: list[str] | None = Query(None, explode=True),
+    payment: list[str] | None = Query(None, explode=True),
+    work_zone_id: list[str] | None = Query(None, explode=True),
     q: str | None = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -343,8 +356,9 @@ def get_autoservice_order_economics_report(
     filters = OrderEconomicsFilters(
         date_from=date_from,
         date_to=date_to,
-        status=status,
-        payment=payment,
+        statuses=_economics_multi_values(status),
+        payments=_economics_multi_values(payment),
+        work_zone_ids=_economics_multi_values(work_zone_id),
         q=q,
     )
     data = build_order_economics_report(db, org_id, filters)
@@ -364,8 +378,9 @@ def get_autoservice_order_economics_report(
 def export_autoservice_order_economics_xlsx(
     date_from: date = Query(...),
     date_to: date = Query(...),
-    status: str = Query("all"),
-    payment: str = Query("all"),
+    status: list[str] | None = Query(None, explode=True),
+    payment: list[str] | None = Query(None, explode=True),
+    work_zone_id: list[str] | None = Query(None, explode=True),
     q: str | None = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -374,8 +389,9 @@ def export_autoservice_order_economics_xlsx(
     filters = OrderEconomicsFilters(
         date_from=date_from,
         date_to=date_to,
-        status=status,
-        payment=payment,
+        statuses=_economics_multi_values(status),
+        payments=_economics_multi_values(payment),
+        work_zone_ids=_economics_multi_values(work_zone_id),
         q=q,
     )
     content = build_order_economics_workbook_bytes(db, org_id, filters)

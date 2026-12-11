@@ -22,7 +22,6 @@ import {
   warehousePillButtonClass,
   warehousePillControlClass,
   warehousePrimaryButtonClass,
-  warehouseToolbarClass,
   autoserviceListTableWrapClass,
   autoserviceListTableClass,
   autoserviceListTheadRowClass,
@@ -35,6 +34,8 @@ import {
   autoserviceListTdRightClass,
 } from '../../utils/warehouseListUi';
 import AutoserviceLiveSearchField from '../../components/Autoservice/AutoserviceLiveSearchField';
+import PillMultiSelect from '../../components/PillDropdown/PillMultiSelect';
+import { buildOrderZoneFilterOptions } from '../../utils/autoserviceOrderZoneFilter';
 import RepairOrderViewModal, {
   OrderStatusBadge,
   REPAIR_ORDER_STATUS_LABELS,
@@ -50,20 +51,13 @@ import { readPageFilters, usePersistedPageFilters } from '../../utils/pageFilter
 
 const REPORTS_FILTERS_KEY = 'autoservice-reports';
 
-const ECONOMICS_STATUS_FILTERS = [
-  { id: 'all', label: 'Все' },
-  { id: 'pending', label: 'Ожидание' },
-  { id: 'in_progress', label: 'В работе' },
-  { id: 'done', label: 'Выполнен' },
-  { id: 'completed', label: 'Закрыт' },
-  { id: 'cancelled', label: 'Отменён' },
-];
+const ECONOMICS_STATUS_OPTIONS = ['pending', 'in_progress', 'done', 'review', 'completed', 'cancelled']
+  .map((value) => ({ value, label: REPAIR_ORDER_STATUS_LABELS[value] }));
 
-const ECONOMICS_PAYMENT_FILTERS = [
-  { id: 'all', label: 'Все' },
-  { id: 'paid', label: 'Оплачено' },
-  { id: 'partial', label: 'Частично' },
-  { id: 'unpaid', label: 'Дебит' },
+const ECONOMICS_PAYMENT_OPTIONS = [
+  { value: 'paid', label: 'Оплачено' },
+  { value: 'partial', label: 'Частично' },
+  { value: 'unpaid', label: 'Дебит' },
 ];
 
 const PAYMENT_STATUS_LABELS = {
@@ -80,12 +74,17 @@ const SUMMARY_TONES = {
   danger: 'bg-danger-50 text-danger-700',
 };
 
-const tabFilterButtonClass = (active) =>
-  `inline-flex h-9 shrink-0 items-center rounded-full px-4 text-sm font-medium transition ${
-    active
-      ? 'bg-surface text-ink shadow-sm ring-1 ring-line'
-      : 'text-ink-muted hover:bg-surface/60 hover:text-ink'
-  }`;
+function economicsReportParams(dateFrom, dateTo, statuses, payments, zones, q) {
+  const params = new URLSearchParams({
+    date_from: dateFrom,
+    date_to: dateTo,
+  });
+  (statuses || []).forEach((value) => params.append('status', value));
+  (payments || []).forEach((value) => params.append('payment', value));
+  (zones || []).forEach((value) => params.append('work_zone_id', value));
+  if (q) params.set('q', q);
+  return params;
+}
 
 // Экспорт на всех вкладках стоит в одном месте — справа в строке тулбара.
 const reportsExportButtonClass = `${warehousePrimaryButtonClass} ml-auto shrink-0`;
@@ -339,21 +338,35 @@ export default function AutoserviceReportsPage() {
   const [payrollExporting, setPayrollExporting] = useState(false);
   const [expandedEmployeeId, setExpandedEmployeeId] = useState(null);
 
+  const initialEconomicsStatuses = Array.isArray(storedFilters.economicsStatuses)
+    ? storedFilters.economicsStatuses
+    : (storedFilters.economicsStatus && storedFilters.economicsStatus !== 'all'
+      ? [storedFilters.economicsStatus]
+      : []);
+  const initialEconomicsPayments = Array.isArray(storedFilters.economicsPayments)
+    ? storedFilters.economicsPayments
+    : (storedFilters.economicsPayment && storedFilters.economicsPayment !== 'all'
+      ? [storedFilters.economicsPayment]
+      : []);
+  const initialEconomicsZones = Array.isArray(storedFilters.economicsZones)
+    ? storedFilters.economicsZones
+    : [];
+  const initialEconomicsCacheKey = `aso-rep-econ:${repCacheScope}:${economicsReportParams(
+    clampFinanceDate(storedFilters.dateFrom || defaults.dateFrom, todayDate),
+    clampFinanceDate(storedFilters.dateTo || defaults.dateTo, todayDate),
+    initialEconomicsStatuses,
+    initialEconomicsPayments,
+    initialEconomicsZones,
+    '',
+  ).toString()}`;
+
   const [economicsLoading, setEconomicsLoading] = useState(false);
   const [economicsError, setEconomicsError] = useState('');
-  const [economics, setEconomics] = useState(() => readStaleCache(
-    `aso-rep-econ:${repCacheScope}:${storedFilters.dateFrom || ''}:${storedFilters.dateTo || ''}`,
-  ) || EMPTY_ECONOMICS);
-  const [economicsStatus, setEconomicsStatus] = useState(() => (
-    ECONOMICS_STATUS_FILTERS.some((item) => item.id === storedFilters.economicsStatus)
-      ? storedFilters.economicsStatus
-      : 'all'
-  ));
-  const [economicsPayment, setEconomicsPayment] = useState(() => (
-    ECONOMICS_PAYMENT_FILTERS.some((item) => item.id === storedFilters.economicsPayment)
-      ? storedFilters.economicsPayment
-      : 'all'
-  ));
+  const [economics, setEconomics] = useState(() => readStaleCache(initialEconomicsCacheKey) || EMPTY_ECONOMICS);
+  const [economicsStatuses, setEconomicsStatuses] = useState(initialEconomicsStatuses);
+  const [economicsPayments, setEconomicsPayments] = useState(initialEconomicsPayments);
+  const [economicsZones, setEconomicsZones] = useState(initialEconomicsZones);
+  const [workZones, setWorkZones] = useState([]);
   const [economicsSearchInput, setEconomicsSearchInput] = useState('');
   const [economicsSearch, setEconomicsSearch] = useState('');
   const [expandedOrderId, setExpandedOrderId] = useState(null);
@@ -385,10 +398,23 @@ export default function AutoserviceReportsPage() {
     dateFrom,
     dateTo,
     monthValue,
-    economicsStatus,
-    economicsPayment,
+    economicsStatuses,
+    economicsPayments,
+    economicsZones,
     warehouseStockHideZero,
   });
+
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest('/autoservice/repair-orders/work-zones-meta')
+      .then((data) => {
+        if (!cancelled) setWorkZones(Array.isArray(data?.work_zones) ? data.work_zones : []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const tabs = useMemo(() => {
     const items = [
@@ -474,40 +500,36 @@ export default function AutoserviceReportsPage() {
     }
   }, [monthValue]);
 
+  const buildEconomicsParams = useCallback(() => economicsReportParams(
+    dateFrom,
+    dateTo,
+    economicsStatuses,
+    economicsPayments,
+    economicsZones,
+    economicsSearch,
+  ), [dateFrom, dateTo, economicsStatuses, economicsPayments, economicsZones, economicsSearch]);
+
   const loadEconomics = useCallback(async () => {
     setEconomicsLoading(true);
     setEconomicsError('');
     try {
-      const params = new URLSearchParams({
-        date_from: dateFrom,
-        date_to: dateTo,
-        status: economicsStatus,
-        payment: economicsPayment,
-      });
-      if (economicsSearch) params.set('q', economicsSearch);
+      const params = buildEconomicsParams();
       const response = await apiRequest(`/autoservice/reports/order-economics?${params.toString()}`);
       const nextData = response || EMPTY_ECONOMICS;
       setEconomics(nextData);
-      writeStaleCache(`aso-rep-econ:${repCacheScope}:${dateFrom}:${dateTo}`, nextData);
+      writeStaleCache(`aso-rep-econ:${repCacheScope}:${params.toString()}`, nextData);
     } catch (e) {
       setEconomicsError(e?.message || 'Не удалось загрузить отчёт');
     } finally {
       setEconomicsLoading(false);
     }
-  }, [dateFrom, dateTo, economicsStatus, economicsPayment, economicsSearch, repCacheScope]);
+  }, [buildEconomicsParams, repCacheScope]);
 
   const exportEconomics = useCallback(async () => {
     setEconomicsExporting(true);
     try {
-      const params = {
-        date_from: dateFrom,
-        date_to: dateTo,
-        status: economicsStatus,
-        payment: economicsPayment,
-      };
-      if (economicsSearch) params.q = economicsSearch;
       const response = await apiAxios.get('/autoservice/reports/order-economics.xlsx', {
-        params,
+        params: buildEconomicsParams(),
         responseType: 'blob',
       });
       const blob = new Blob([response.data], {
@@ -526,7 +548,7 @@ export default function AutoserviceReportsPage() {
     } finally {
       setEconomicsExporting(false);
     }
-  }, [dateFrom, dateTo, economicsStatus, economicsPayment, economicsSearch]);
+  }, [dateFrom, dateTo, buildEconomicsParams]);
 
   const loadWarehouseStock = useCallback(async () => {
     const parsed = parseMonthValue(monthValue);
@@ -1070,41 +1092,56 @@ export default function AutoserviceReportsPage() {
                     />
                   </label>
                 </div>
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-ink-muted">Статус</p>
-                  <div className={`${warehouseToolbarClass} flex-wrap`}>
-                    {ECONOMICS_STATUS_FILTERS.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={tabFilterButtonClass(economicsStatus === item.id)}
-                        onClick={() => setEconomicsStatus(item.id)}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
+                <div className="flex flex-wrap items-end gap-3">
+                  <div className="w-44 min-w-0">
+                    <span className="mb-1.5 block text-xs font-medium text-ink-muted">Статус</span>
+                    <PillMultiSelect
+                      values={economicsStatuses}
+                      onChange={setEconomicsStatuses}
+                      options={ECONOMICS_STATUS_OPTIONS}
+                      placeholder="Все статусы"
+                      ariaLabel="Фильтр по статусу"
+                    />
                   </div>
-                </div>
-                <div className="space-y-2">
-                  <p className="text-xs font-medium text-ink-muted">Оплата</p>
-                  <div className={`${warehouseToolbarClass} flex-wrap`}>
-                    {ECONOMICS_PAYMENT_FILTERS.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={tabFilterButtonClass(economicsPayment === item.id)}
-                        onClick={() => setEconomicsPayment(item.id)}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
+                  <div className="w-44 min-w-0">
+                    <span className="mb-1.5 block text-xs font-medium text-ink-muted">Рабочая зона</span>
+                    <PillMultiSelect
+                      values={economicsZones}
+                      onChange={setEconomicsZones}
+                      options={buildOrderZoneFilterOptions(workZones)}
+                      placeholder="Все зоны"
+                      ariaLabel="Фильтр по рабочей зоне"
+                    />
                   </div>
+                  <div className="w-44 min-w-0">
+                    <span className="mb-1.5 block text-xs font-medium text-ink-muted">Оплата</span>
+                    <PillMultiSelect
+                      values={economicsPayments}
+                      onChange={setEconomicsPayments}
+                      options={ECONOMICS_PAYMENT_OPTIONS}
+                      placeholder="Любая оплата"
+                      ariaLabel="Фильтр по статусу оплаты"
+                    />
+                  </div>
+                  {economicsStatuses.length > 0 || economicsPayments.length > 0 || economicsZones.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEconomicsStatuses([]);
+                        setEconomicsPayments([]);
+                        setEconomicsZones([]);
+                      }}
+                      className={`${warehousePillButtonClass} shrink-0 text-ink-muted`}
+                    >
+                      Сбросить
+                    </button>
+                  ) : null}
                 </div>
               </>
             ) : null}
 
             <p className="text-sm text-ink-muted">
-              {economicsSummary.count ?? 0} заказ-наряд{economicsSummary.count === 1 ? '' : economicsSummary.count >= 2 && economicsSummary.count <= 4 ? 'а' : 'ов'} за период по дате закрытия
+              {economicsSummary.count ?? 0} заказ-наряд{economicsSummary.count === 1 ? '' : economicsSummary.count >= 2 && economicsSummary.count <= 4 ? 'а' : 'ов'} за период по дате окончания
             </p>
           </div>
 

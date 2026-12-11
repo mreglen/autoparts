@@ -19,7 +19,7 @@ from app.models.repair_order import (
     RepairOrderWork,
     RepairOrderWorkExecutor,
 )
-from app.schemas.repair_order import ALL_STATUSES, LEGACY_STATUS_MAP
+from app.schemas.repair_order import LEGACY_STATUS_MAP
 from app.services.autoservice_payment_service import batch_paid_amounts
 from app.utils.autoservice_access import display_client_phone
 
@@ -111,8 +111,9 @@ def _payment_status_label(payment_status: str) -> str:
 class OrderEconomicsFilters:
     date_from: date
     date_to: date
-    status: str = "all"
-    payment: str = "all"
+    statuses: tuple[str, ...] = ()
+    payments: tuple[str, ...] = ()
+    work_zone_ids: tuple[str, ...] = ()
     q: str | None = None
 
 
@@ -267,15 +268,18 @@ def _batch_payroll_totals(db: Session, order_ids: list[int]) -> dict[int, Decima
 
 def _order_report_date(order: RepairOrder) -> datetime:
     status = _normalize_status(order.status)
-    if status == "completed":
-        moment = getattr(order, "status_completed_at", None)
-        if moment:
-            return moment
     if status == "cancelled":
         moment = getattr(order, "status_cancelled_at", None)
         if moment:
             return moment
-    return getattr(order, "scheduled_end_at", None) or order.scheduled_at
+    moment = getattr(order, "scheduled_end_at", None) or order.scheduled_at
+    if moment:
+        return moment
+    if status == "completed":
+        completed_moment = getattr(order, "status_completed_at", None)
+        if completed_moment:
+            return completed_moment
+    return moment
 
 
 def _vehicle_brief(vehicle: GarageVehicle | None) -> dict | None:
@@ -328,19 +332,48 @@ def _build_order_row(
     }
 
 
-def _matches_payment_filter(row: dict, payment: str) -> bool:
-    if payment == "all":
+def _matches_payment_filter(row: dict, payment_filter: tuple[str, ...]) -> bool:
+    if not payment_filter:
         return True
-    return row["payment_status"] == payment
+    return row["payment_status"] in payment_filter
 
 
-def _matches_status_filter(status_value: str, status_filter: str) -> bool:
-    if status_filter == "all":
+def _matches_status_filter(status_value: str, status_filter: tuple[str, ...]) -> bool:
+    if not status_filter:
         return True
     normalized = _normalize_status(status_value)
-    if status_filter in ALL_STATUSES:
-        return normalized == status_filter
-    return normalized == _normalize_status(status_filter)
+    return normalized in {_normalize_status(value) for value in status_filter}
+
+
+def _apply_work_zone_filter(query, db: Session, org_id: str, zone_values: tuple[str, ...]):
+    from app.models.autoservice_work_zone import AutoserviceWorkZone
+
+    zone_ids: list[int] = []
+    zone_clauses = []
+    for raw_zone in zone_values:
+        if raw_zone == "none":
+            zone_clauses.append(RepairOrder.work_zone_id.is_(None))
+            continue
+        if not str(raw_zone).isdigit():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Недопустимый идентификатор рабочей зоны",
+            )
+        zone_ids.append(int(raw_zone))
+    if zone_ids:
+        zone_ids = list({*zone_ids})
+        matched = (
+            db.query(AutoserviceWorkZone.id)
+            .filter(
+                AutoserviceWorkZone.id.in_(zone_ids),
+                AutoserviceWorkZone.organization_id == org_id,
+            )
+            .count()
+        )
+        if matched != len(zone_ids):
+            raise HTTPException(status_code=404, detail="Рабочая зона не найдена")
+        zone_clauses.append(RepairOrder.work_zone_id.in_(zone_ids))
+    return query.filter(or_(*zone_clauses))
 
 
 def build_order_economics_report(
@@ -351,19 +384,19 @@ def build_order_economics_report(
     start, end = _period_bounds(filters.date_from, filters.date_to)
     report_date = case(
         (
-            RepairOrder.status.in_(tuple(_COMPLETED_STATUSES)),
-            func.coalesce(
-                RepairOrder.status_completed_at,
-                RepairOrder.scheduled_end_at,
-                RepairOrder.scheduled_at,
-            ),
-        ),
-        (
             RepairOrder.status == "cancelled",
             func.coalesce(
                 RepairOrder.status_cancelled_at,
                 RepairOrder.scheduled_end_at,
                 RepairOrder.scheduled_at,
+            ),
+        ),
+        (
+            RepairOrder.status.in_(tuple(_COMPLETED_STATUSES)),
+            func.coalesce(
+                RepairOrder.scheduled_end_at,
+                RepairOrder.scheduled_at,
+                RepairOrder.status_completed_at,
             ),
         ),
         else_=func.coalesce(RepairOrder.scheduled_end_at, RepairOrder.scheduled_at),
@@ -376,6 +409,8 @@ def build_order_economics_report(
             report_date <= end,
         )
     )
+    if filters.work_zone_ids:
+        query = _apply_work_zone_filter(query, db, org_id, filters.work_zone_ids)
     query = _apply_search_filter(query, filters.q)
     orders = query.order_by(report_date.desc(), RepairOrder.id.desc()).all()
 
@@ -427,9 +462,9 @@ def build_order_economics_report(
             payroll_total=payroll_total,
             is_preliminary=is_preliminary,
         )
-        if not _matches_payment_filter(row, filters.payment):
+        if not _matches_payment_filter(row, filters.payments):
             continue
-        if not _matches_status_filter(order.status, filters.status):
+        if not _matches_status_filter(order.status, filters.statuses):
             continue
         items.append(row)
         summary["count"] += 1

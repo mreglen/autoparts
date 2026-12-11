@@ -1423,6 +1423,7 @@ def update_receipt_line_details(
     unit_price: Decimal,
 ) -> AutoserviceWarehouseReceipt:
     from app.services.repair_order_stock_reserve import (
+        _qty_int,
         apply_shop_part_reservation,
         release_shop_part_reservation,
     )
@@ -1470,9 +1471,15 @@ def update_receipt_line_details(
     old_receipt_qty = int(receipt.quantity or 0)
     qty_delta = qty_int - old_receipt_qty
     new_item_qty = int(item.quantity or 0) + qty_delta
+    linked_parts = _shop_parts_for_receipt_line(db, receipt)
+    stock_linked_parts = [
+        part for part in linked_parts if part.source in ("warehouse", "autoservice_stock")
+    ]
+    own_reserved_qty = sum(_qty_int(part.qty) for part in stock_linked_parts)
     protected_item_qty = (
-        int(item.reserved_qty or 0)
+        max(0, int(item.reserved_qty or 0) - own_reserved_qty)
         + int(getattr(item, "return_reserved_qty", 0) or 0)
+        + len(stock_linked_parts) * _qty_int(qty_saved)
     )
     protected_receipt_qty = (
         int(getattr(receipt, "returned_qty", 0) or 0)
@@ -1523,7 +1530,6 @@ def update_receipt_line_details(
     receipt.quantity = qty_int
     receipt.unit_price = price
 
-    linked_parts = _shop_parts_for_receipt_line(db, receipt)
     for part in linked_parts:
         if part.source in ("warehouse", "autoservice_stock"):
             release_shop_part_reservation(db, part)
@@ -1678,6 +1684,7 @@ def update_manual_shop_part(
     receipt_date: date | None = None,
 ) -> RepairOrderShopPart:
     from app.services.repair_order_stock_reserve import (
+        _qty_int,
         apply_shop_part_reservation,
         release_shop_part_reservation,
     )
@@ -1757,9 +1764,13 @@ def update_manual_shop_part(
     old_receipt_qty = int(receipt.quantity or 0)
     qty_delta = qty_int - old_receipt_qty
     new_item_qty = int(item.quantity or 0) + qty_delta
+    own_reserved_qty = (
+        _qty_int(part.qty) if part.source in ("warehouse", "autoservice_stock") else 0
+    )
     protected_item_qty = (
-        int(item.reserved_qty or 0)
+        max(0, int(item.reserved_qty or 0) - own_reserved_qty)
         + int(getattr(item, "return_reserved_qty", 0) or 0)
+        + _qty_int(qty_saved)
     )
     protected_receipt_qty = (
         int(getattr(receipt, "returned_qty", 0) or 0)

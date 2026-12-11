@@ -191,7 +191,7 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
         result = self._run_report(
             [paid_order, partial_order],
             paid_map={101: Decimal("1600.00"), 102: Decimal("500.00")},
-            filters=self._filters(payment="partial"),
+            filters=self._filters(payments=("partial",)),
         )
 
         self.assertEqual(result["summary"]["count"], 1)
@@ -203,7 +203,7 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
         cancelled = _order(order_id=202, status="cancelled")
         result = self._run_report(
             [pending, cancelled],
-            filters=self._filters(status="pending"),
+            filters=self._filters(statuses=("pending",)),
         )
         self.assertEqual(len(result["items"]), 1)
         self.assertEqual(result["items"][0]["order_id"], 201)
@@ -225,10 +225,17 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
         self.assertEqual(row["client_name"], "Иванов И.")
         self.assertEqual(row["vehicle"]["plate"], "A123BC")
 
-    def test_report_date_uses_closing_date(self):
+    def test_report_date_uses_end_date_over_closing_date(self):
         order = _order(status="completed", scheduled_at=datetime(2026, 10, 28, 10, 0))
         order.status_completed_at = datetime(2026, 11, 3, 15, 30)
         order.scheduled_end_at = datetime(2026, 10, 30, 18, 0)
+        self.assertEqual(_order_report_date(order), datetime(2026, 10, 30, 18, 0))
+
+    def test_report_date_completed_without_dates_falls_back_to_closing_date(self):
+        order = _order(status="completed")
+        order.scheduled_at = None
+        order.scheduled_end_at = None
+        order.status_completed_at = datetime(2026, 11, 3, 15, 30)
         self.assertEqual(_order_report_date(order), datetime(2026, 11, 3, 15, 30))
 
     def test_report_date_fallbacks(self):

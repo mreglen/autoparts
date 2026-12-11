@@ -51,9 +51,15 @@ def _sheet_summary(wb: Workbook, report: dict, filters: OrderEconomicsFilters) -
     ws["A2"] = "Период"
     ws["B2"] = f"{report['date_from']} — {report['date_to']}"
     ws["A3"] = "Статус"
-    ws["B3"] = STATUS_LABELS.get(filters.status, filters.status)
+    ws["B3"] = (
+        ", ".join(STATUS_LABELS.get(value, value) for value in filters.statuses)
+        if filters.statuses else "Все"
+    )
     ws["A4"] = "Оплата"
-    ws["B4"] = PAYMENT_LABELS.get(filters.payment, filters.payment)
+    ws["B4"] = (
+        ", ".join(PAYMENT_LABELS.get(value, value) for value in filters.payments)
+        if filters.payments else "Все"
+    )
     if filters.q:
         ws["A5"] = "Поиск"
         ws["B5"] = filters.q
@@ -83,7 +89,7 @@ def _sheet_orders(wb: Workbook, items: list[dict]) -> None:
         "Заказ-наряд",
         "Клиент",
         "Автомобиль",
-        "Дата закрытия",
+        "Дата окончания",
         "Сумма заказа",
         "Себестоимость запчастей",
         "Зарплата",

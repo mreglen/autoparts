@@ -281,16 +281,17 @@ describe('AutoserviceReportsPage Rossko sales tab', () => {
     const filtersButton = await screen.findByRole('button', { name: 'Фильтры' });
     expect(filtersButton).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('Период с')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Отменён' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Дебит' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Фильтр по статусу' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Фильтр по статусу оплаты' })).not.toBeInTheDocument();
 
     fireEvent.click(filtersButton);
 
     expect(filtersButton).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByLabelText('Период с')).toBeInTheDocument();
     expect(screen.getByLabelText('Период по')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Отменён' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Дебит' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Фильтр по статусу' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Фильтр по рабочей зоне' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Фильтр по статусу оплаты' })).toBeInTheDocument();
   });
 
   it('keeps the Excel export in the toolbar row next to the filters button', async () => {
