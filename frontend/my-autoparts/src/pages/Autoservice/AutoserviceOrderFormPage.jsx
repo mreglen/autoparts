@@ -377,7 +377,7 @@ function ShopPartNameField({
       <div className="relative min-w-0">
         <button
           type="button"
-          className={`${boxClass}${selectedClass} text-left hover:bg-surface-muted/80`}
+          className={`${boxClass}${selectedClass} cursor-grab text-left hover:bg-surface-muted/80 active:cursor-grabbing`}
           onClick={() => onSelect?.()}
           onFocus={() => onSelect?.()}
           onKeyDown={handleKeyDown}
@@ -397,7 +397,7 @@ function ShopPartNameField({
         <div
           role="button"
           tabIndex={0}
-          className={`${boxClass}${selectedClass} cursor-pointer bg-surface-muted/80 opacity-90 hover:bg-surface-muted`}
+          className={`${boxClass}${selectedClass} cursor-grab bg-surface-muted/80 opacity-90 hover:bg-surface-muted active:cursor-grabbing`}
           onClick={() => onSelect?.()}
           onFocus={() => onSelect?.()}
           onKeyDown={handleKeyDown}
@@ -1181,7 +1181,12 @@ export default function AutoserviceOrderFormPage() {
     onMouseDown: (e) => {
       if (e.button !== 0) return;
       const target = e.target instanceof Element ? e.target : null;
-      const blocked = !!target && (
+      const nameEl = target ? target.closest('[data-shoppart-name]') : null;
+      const dragByName = !!nameEl && (
+        nameEl.tagName !== 'INPUT'
+        || (group === 'shopParts' && selectedShopPartIndex === index)
+      );
+      const blocked = !dragByName && !!target && (
         !!target.closest(LINE_DRAG_BLOCK_SELECTOR)
         || window.getComputedStyle(target).cursor === 'pointer'
       );
@@ -1206,7 +1211,7 @@ export default function AutoserviceOrderFormPage() {
       if (lineDrag?.group === group) moveLineTo(group, lineDrag.index, index);
       setLineDrag(null);
     },
-  }), [lineDrag, moveLineTo]);
+  }), [lineDrag, moveLineTo, selectedShopPartIndex]);
 
   // Сквозная навигация стрелками в detail-модалке: работы → запчасти клиента → запчасти исполнителя
   const lineNavSequence = useMemo(() => ([
