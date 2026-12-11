@@ -68,7 +68,7 @@ function AutoserviceExpenseModal({
       await onSubmit({
         type,
         article_id: articleId ? Number(articleId) : null,
-        amount: Number(amount),
+        amount: Math.round(Number(amount) * 100) / 100,
         expense_date: expenseDate,
         description: description || null,
         employee_id: type === 'salary' ? Number(employeeId) : null,

@@ -88,7 +88,7 @@ export default function AutoserviceExpenseFormPage() {
     };
   }, [isReady, isAuthenticated]);
 
-  const amountNumber = Number(String(amount || '').replace(',', '.'));
+  const amountNumber = Math.round(Number(String(amount || '').replace(',', '.')) * 100) / 100;
   const amountValid = Number.isFinite(amountNumber) && amountNumber > 0;
   const articleName = articleId
     ? (articles.find((a) => a.id === articleId)?.name || articleQuery.trim())
@@ -257,6 +257,7 @@ export default function AutoserviceExpenseFormPage() {
               <FieldLabel>Сумма, ₽</FieldLabel>
               <NumericInput
                 mode="decimal"
+                decimalPlaces={2}
                 className={pillInputClass}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}

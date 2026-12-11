@@ -8,13 +8,15 @@ function isDecimalMode(mode) {
   return mode === 'decimal';
 }
 
-function sanitizeValue(raw, { mode, maxLength }) {
+function sanitizeValue(raw, { mode, maxLength, decimalPlaces }) {
   let text = String(raw ?? '');
   if (isDecimalMode(mode)) {
     text = text.replace(/,/g, '.').replace(/[^0-9.]/g, '');
     const firstDot = text.indexOf('.');
     if (firstDot !== -1) {
-      text = text.slice(0, firstDot + 1) + text.slice(firstDot + 1).replace(/\./g, '');
+      let fraction = text.slice(firstDot + 1).replace(/\./g, '');
+      if (decimalPlaces != null) fraction = fraction.slice(0, decimalPlaces);
+      text = text.slice(0, firstDot + 1) + fraction;
     }
   } else {
     text = text.replace(/\D/g, '');
@@ -26,7 +28,7 @@ function sanitizeValue(raw, { mode, maxLength }) {
 }
 
 const NumericInput = forwardRef(function NumericInput(
-  { value, onChange, mode = 'numeric', maxLength, className = '', ...rest },
+  { value, onChange, mode = 'numeric', maxLength, decimalPlaces, className = '', ...rest },
   ref,
 ) {
   const inputRef = useRef(null);
@@ -61,7 +63,7 @@ const NumericInput = forwardRef(function NumericInput(
     const raw = input.value;
     const start = input.selectionStart ?? 0;
     const end = input.selectionEnd ?? 0;
-    const sanitized = sanitizeValue(raw, { mode, maxLength });
+    const sanitized = sanitizeValue(raw, { mode, maxLength, decimalPlaces });
 
     const diff = raw.length - sanitized.length;
     const nextStart = Math.max(0, start - diff);

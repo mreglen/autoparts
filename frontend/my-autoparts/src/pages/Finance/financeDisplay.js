@@ -6,11 +6,14 @@ export const CHANNEL_OPTIONS = [
 ];
 
 export function formatFinanceCurrency(amount) {
+  const n = Number(amount) || 0;
+  const hasKopecks = Math.abs(n - Math.round(n)) >= 0.005;
   return new Intl.NumberFormat('ru-RU', {
     style: 'currency',
     currency: 'RUB',
-    maximumFractionDigits: 0,
-  }).format(amount || 0);
+    minimumFractionDigits: hasKopecks ? 2 : 0,
+    maximumFractionDigits: hasKopecks ? 2 : 0,
+  }).format(n);
 }
 
 export function formatFinanceDate(value) {
