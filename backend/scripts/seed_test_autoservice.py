@@ -50,9 +50,9 @@ from app.models.repair_order import (
 from app.models.user import User
 from app.services.autoservice_counters import (
     COUNTER_AUTOSERVICE_PAYMENT,
-    COUNTER_REPAIR_ORDER,
     next_counter_value,
 )
+from app.utils.repair_order_number import allocate_repair_order_number
 from app.services.organization_employee_sync import (
     get_or_create_card_for_user,
     link_service_employee_card,
@@ -350,7 +350,7 @@ def main() -> None:
         for idx, status in enumerate(order_statuses):
             order = RepairOrder(
                 organization_id=org.id,
-                order_number=str(next_counter_value(db, org.id, COUNTER_REPAIR_ORDER)),
+                order_number=allocate_repair_order_number(db, org.id),
                 client_id=clients[idx].id,
                 vehicle_id=vehicles[idx].id,
                 scheduled_at=now + timedelta(days=idx),

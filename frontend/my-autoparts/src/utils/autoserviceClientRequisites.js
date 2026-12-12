@@ -104,6 +104,28 @@ export function clientRequisitesPatchPayload(form, { isGuest } = {}) {
   return payload;
 }
 
+const CONTACT_KEYS = ['name', 'phone', 'email', 'discount_percent'];
+
+export function clientContactPatchPayload(form, { isGuest } = {}) {
+  const payload = {
+    email: String(form?.email || '').trim().toLowerCase() || null,
+    discount_percent: String(form?.discount_percent || '').trim() === ''
+      ? null
+      : Number(form.discount_percent),
+  };
+  if (isGuest) {
+    payload.name = String(form?.name || '').trim();
+    payload.phone = form?.phone || '';
+  }
+  return payload;
+}
+
+export function clientContactChanged(a, b) {
+  return CONTACT_KEYS.some(
+    (key) => String(a?.[key] || '').trim() !== String(b?.[key] || '').trim(),
+  );
+}
+
 export function clientRequisitesChanged(a, b) {
   return REQUISITE_KEYS.some(
     (key) => String(a?.[key] || '').trim() !== String(b?.[key] || '').trim(),
@@ -144,10 +166,13 @@ export function findLegacyBuyerForClient(client, buyers) {
   );
 }
 
-export async function saveAutoserviceClientRequisites(clientId, form, { isGuest } = {}) {
+export async function saveAutoserviceClientRequisites(clientId, form, { isGuest, contactOnly = false } = {}) {
+  const payload = contactOnly
+    ? clientContactPatchPayload(form, { isGuest })
+    : clientRequisitesPatchPayload(form, { isGuest });
   return apiRequest(`/autoservice/clients/${clientId}`, {
     method: 'PATCH',
-    body: JSON.stringify(clientRequisitesPatchPayload(form, { isGuest })),
+    body: JSON.stringify(payload),
   });
 }
 

@@ -4696,8 +4696,7 @@ def ensure_repair_orders_tables() -> None:
             vat_rate NUMERIC(5,2) NOT NULL DEFAULT 22,
             status VARCHAR(32) NOT NULL DEFAULT 'open',
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            CONSTRAINT uq_repair_orders_org_order_number UNIQUE (organization_id, order_number)
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
         """
         assignees_ddl = """
@@ -4721,8 +4720,7 @@ def ensure_repair_orders_tables() -> None:
             vat_rate NUMERIC(5,2) NOT NULL DEFAULT 22,
             status VARCHAR(32) NOT NULL DEFAULT 'open',
             created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            CONSTRAINT uq_repair_orders_org_order_number UNIQUE (organization_id, order_number)
+            updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
         """
         assignees_ddl = """
@@ -5364,6 +5362,64 @@ def ensure_repair_order_numbers_per_org() -> None:
         )
 
     logger.info("Applied repair order per-organization numbering patch")
+
+
+def ensure_repair_order_yearly_numbering() -> None:
+    """Order numbers restart each year: uniqueness scoped to (org, number, created year)."""
+    inspector = inspect(engine)
+    if "repair_orders" not in inspector.get_table_names():
+        return
+
+    is_pg = engine.dialect.name == "postgresql"
+    year_expr = "EXTRACT(YEAR FROM created_at)" if is_pg else "strftime('%Y', created_at)"
+    new_index = "uq_repair_orders_org_order_number_year"
+    target_cols = ["organization_id", "order_number"]
+
+    constraint_names = [
+        uc["name"]
+        for uc in inspector.get_unique_constraints("repair_orders")
+        if list(uc.get("column_names") or []) == target_cols
+    ]
+    index_names = [
+        idx["name"]
+        for idx in inspector.get_indexes("repair_orders")
+        if idx.get("unique")
+        and list(idx.get("column_names") or []) == target_cols
+        and idx.get("name") != new_index
+    ]
+
+    with engine.begin() as conn:
+        if is_pg:
+            for name in constraint_names:
+                conn.execute(text(f'ALTER TABLE repair_orders DROP CONSTRAINT "{name}"'))
+            for name in index_names:
+                conn.execute(text(f'DROP INDEX IF EXISTS "{name}"'))
+        else:
+            for name in index_names:
+                try:
+                    conn.execute(text(f'DROP INDEX IF EXISTS "{name}"'))
+                except Exception:
+                    pass
+            for row in conn.execute(text("PRAGMA index_list('repair_orders')")).fetchall():
+                if not row[2]:
+                    continue
+                cols = [
+                    info[2]
+                    for info in conn.execute(text(f"PRAGMA index_info('{row[1]}')")).fetchall()
+                ]
+                if cols == target_cols and row[1] != new_index:
+                    try:
+                        conn.execute(text(f'DROP INDEX IF EXISTS "{row[1]}"'))
+                    except Exception:
+                        pass
+        conn.execute(
+            text(
+                f"CREATE UNIQUE INDEX IF NOT EXISTS {new_index} "
+                f"ON repair_orders (organization_id, order_number, ({year_expr}))"
+            )
+        )
+
+    logger.info("Applied repair order yearly numbering patch")
 
 
 def ensure_inspection_bookings_unified() -> None:
@@ -6536,6 +6592,87 @@ def ensure_autoservice_upd_documents_buyer_inn_column() -> None:
             text("ALTER TABLE autoservice_upd_documents ADD COLUMN buyer_inn VARCHAR(12)")
         )
     logger.info("Applied autoservice_upd_documents buyer_inn column patch")
+
+
+def ensure_autoservice_upd_documents_buyer_party_column() -> None:
+    """Add buyer_party_id link to autoservice_upd_documents."""
+    inspector = inspect(engine)
+    if "autoservice_upd_documents" not in inspector.get_table_names():
+        return
+    columns = {col["name"] for col in inspector.get_columns("autoservice_upd_documents")}
+    if "buyer_party_id" in columns:
+        return
+    with engine.begin() as conn:
+        conn.execute(
+            text("ALTER TABLE autoservice_upd_documents ADD COLUMN buyer_party_id INTEGER")
+        )
+    logger.info("Applied autoservice_upd_documents buyer_party_id column patch")
+
+
+def ensure_autoservice_client_parties_table() -> None:
+    """Юрлица/ИП клиентов для печатных документов + бэкфилл из реквизитов клиента."""
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    if "organizations" not in tables or "autoservice_clients" not in tables:
+        return
+
+    is_pg = engine.dialect.name == "postgresql"
+    ts_type = "TIMESTAMPTZ" if is_pg else "DATETIME"
+    pk = "SERIAL PRIMARY KEY" if is_pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    now_fn = "NOW()" if is_pg else "CURRENT_TIMESTAMP"
+
+    if "autoservice_client_parties" not in tables:
+        ddl = f"""
+            CREATE TABLE autoservice_client_parties (
+                id {pk},
+                organization_id VARCHAR(10) NOT NULL REFERENCES organizations(id),
+                client_id INTEGER NOT NULL REFERENCES autoservice_clients(id) ON DELETE CASCADE,
+                person_type VARCHAR(16) NOT NULL DEFAULT 'legal',
+                legal_name VARCHAR(255),
+                address TEXT,
+                inn VARCHAR(12),
+                kpp VARCHAR(9),
+                ogrn VARCHAR(15),
+                position INTEGER NOT NULL DEFAULT 0,
+                created_at {ts_type} NOT NULL DEFAULT {now_fn},
+                updated_at {ts_type} NOT NULL DEFAULT {now_fn}
+            )
+        """
+        with engine.begin() as conn:
+            conn.execute(text(ddl))
+            for idx in (
+                "CREATE INDEX IF NOT EXISTS ix_autoservice_client_parties_org "
+                "ON autoservice_client_parties (organization_id)",
+                "CREATE INDEX IF NOT EXISTS ix_autoservice_client_parties_client "
+                "ON autoservice_client_parties (client_id)",
+            ):
+                try:
+                    conn.execute(text(idx))
+                except Exception:
+                    pass
+        logger.info("Applied autoservice_client_parties table patch")
+
+    client_columns = {col["name"] for col in inspector.get_columns("autoservice_clients")}
+    required = {"person_type", "legal_name", "address", "inn", "kpp", "ogrn"}
+    if not required.issubset(client_columns):
+        return
+
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                f"""
+                INSERT INTO autoservice_client_parties
+                    (organization_id, client_id, person_type, legal_name, address, inn, kpp, ogrn, position, created_at, updated_at)
+                SELECT c.organization_id, c.id, c.person_type, c.legal_name, c.address, c.inn, c.kpp, c.ogrn, 0, {now_fn}, {now_fn}
+                FROM autoservice_clients c
+                WHERE c.person_type IN ('legal', 'ie')
+                  AND (c.inn IS NOT NULL OR c.legal_name IS NOT NULL OR c.address IS NOT NULL)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM autoservice_client_parties p WHERE p.client_id = c.id
+                  )
+                """
+            )
+        )
 
 
 def ensure_autoservice_clients_requisites_columns() -> None:

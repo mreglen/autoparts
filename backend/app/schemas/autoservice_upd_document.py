@@ -9,6 +9,7 @@ class AutoserviceUpdDocumentCreate(BaseModel):
     repair_order_id: int
     doc_date: Optional[date] = None
     number: Optional[int] = Field(None, ge=1)
+    buyer_party_id: Optional[int] = None
 
 
 class AutoserviceUpdDocumentUpdate(BaseModel):
@@ -25,6 +26,7 @@ class AutoserviceUpdDocumentView(BaseModel):
     order_number: Optional[str] = None
     buyer_name: Optional[str] = None
     buyer_inn: Optional[str] = None
+    buyer_party_id: Optional[int] = None
     total_amount: Optional[Decimal] = None
     created_by_user_id: Optional[int] = None
     created_by_name: Optional[str] = None

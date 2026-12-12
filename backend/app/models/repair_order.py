@@ -39,13 +39,6 @@ repair_order_assignees = Table(
 
 class RepairOrder(Base):
     __tablename__ = "repair_orders"
-    __table_args__ = (
-        UniqueConstraint(
-            "organization_id",
-            "order_number",
-            name="uq_repair_orders_org_order_number",
-        ),
-    )
 
     id = Column(Integer, primary_key=True)
     organization_id = Column(

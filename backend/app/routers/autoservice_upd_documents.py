@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.auth import get_current_user
 from app.db.database import get_db
+from app.models.autoservice_client_party import AutoserviceClientParty
 from app.models.autoservice_upd_document import AutoserviceUpdDocument
 from app.models.repair_order import RepairOrder
 from app.models.user import User
@@ -190,6 +191,25 @@ def create_upd_document(
     _check_number_free(db, org_id, year, number)
 
     client = order.client
+    party = None
+    if payload.buyer_party_id is not None and client is not None:
+        party = (
+            db.query(AutoserviceClientParty)
+            .filter(
+                AutoserviceClientParty.id == payload.buyer_party_id,
+                AutoserviceClientParty.client_id == client.id,
+                AutoserviceClientParty.organization_id == org_id,
+            )
+            .first()
+        )
+        if party is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Контрагент клиента не найден",
+            )
+    buyer_source_name = party.legal_name if party else (client.legal_name if client else None)
+    buyer_source_type = party.person_type if party else (client.person_type if client else None)
+    buyer_source_inn = party.inn if party else (client.inn if client else None)
     row = AutoserviceUpdDocument(
         organization_id=org_id,
         year=year,
@@ -198,15 +218,14 @@ def create_upd_document(
         repair_order_id=order.id,
         order_number=order.order_number,
         buyer_name=(
-            buyer_name(client.person_type, client.name, client.legal_name)[:255]
+            buyer_name(buyer_source_type, client.name if client else None, buyer_source_name)[:255]
             if client
             else None
         ),
         buyer_inn=(
-            "".join(ch for ch in str(client.inn or "") if ch.isdigit())[:12] or None
-            if client
-            else None
+            "".join(ch for ch in str(buyer_source_inn or "") if ch.isdigit())[:12] or None
         ),
+        buyer_party_id=party.id if party else None,
         total_amount=_order_total(db, order),
         created_by_user_id=current_user.id,
     )

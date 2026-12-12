@@ -9,6 +9,8 @@ from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.autoservice_client import AutoserviceClient
+from app.models.autoservice_contractor import AutoserviceContractor
+from app.models.autoservice_contractor_payout import AutoserviceContractorPayout
 from app.models.autoservice_payroll_accrual import AutoservicePayrollAccrual
 from app.models.autoservice_service_employee import AutoserviceServiceEmployee
 from app.models.garage_vehicle import GarageVehicle
@@ -236,6 +238,30 @@ def _preview_order_payroll(
     return _money(total)
 
 
+def _work_line_total(work: RepairOrderWork) -> Decimal:
+    return _money(Decimal(work.qty or 0) * _money(work.unit_price))
+
+
+def _preview_order_contractor_cost(
+    order: RepairOrder,
+    contractors_by_id: dict[int, AutoserviceContractor],
+) -> Decimal:
+    total = Decimal("0.00")
+    for work in _sorted_works(order):
+        line_total = _work_line_total(work)
+        for row in work.contractors or []:
+            contractor = contractors_by_id.get(row.contractor_id)
+            if contractor is None:
+                continue
+            if contractor.salary_type == "percent_work":
+                amount = _money(line_total * _money(contractor.work_percent) / Decimal("100"))
+            else:
+                amount = _money(row.amount)
+            if amount > 0:
+                total += amount
+    return _money(total)
+
+
 def _batch_payroll_totals(db: Session, order_ids: list[int]) -> dict[int, Decimal]:
     if not order_ids:
         return {}
@@ -253,6 +279,21 @@ def _batch_payroll_totals(db: Session, order_ids: list[int]) -> dict[int, Decima
             AutoserviceServiceEmployee.salary_type != "fixed",
         )
         .group_by(AutoservicePayrollAccrual.order_id)
+        .all()
+    )
+    return {order_id: _money(amount) for order_id, amount in rows}
+
+
+def _batch_contractor_payout_totals(db: Session, order_ids: list[int]) -> dict[int, Decimal]:
+    if not order_ids:
+        return {}
+    rows = (
+        db.query(
+            AutoserviceContractorPayout.order_id,
+            func.coalesce(func.sum(AutoserviceContractorPayout.amount), 0),
+        )
+        .filter(AutoserviceContractorPayout.order_id.in_(order_ids))
+        .group_by(AutoserviceContractorPayout.order_id)
         .all()
     )
     return {order_id: _money(amount) for order_id, amount in rows}
@@ -410,14 +451,18 @@ def build_order_economics_report(
     paid_map = batch_paid_amounts(db, order_ids)
     completed_ids = [order.id for order in orders if _is_completed(order.status)]
     payroll_map = _batch_payroll_totals(db, completed_ids)
+    contractor_map = _batch_contractor_payout_totals(db, completed_ids)
 
     preview_employee_ids: set[int] = set()
+    preview_contractor_ids: set[int] = set()
     for order in orders:
         if _is_completed(order.status):
             continue
         for work in _sorted_works(order):
             for row in work.executors or []:
                 preview_employee_ids.add(row.employee_id)
+            for row in work.contractors or []:
+                preview_contractor_ids.add(row.contractor_id)
     employees_by_id: dict[int, AutoserviceServiceEmployee] = {}
     if preview_employee_ids:
         employees = (
@@ -429,6 +474,17 @@ def build_order_economics_report(
             .all()
         )
         employees_by_id = {employee.id: employee for employee in employees}
+    contractors_by_id: dict[int, AutoserviceContractor] = {}
+    if preview_contractor_ids:
+        contractors = (
+            db.query(AutoserviceContractor)
+            .filter(
+                AutoserviceContractor.organization_id == org_id,
+                AutoserviceContractor.id.in_(preview_contractor_ids),
+            )
+            .all()
+        )
+        contractors_by_id = {contractor.id: contractor for contractor in contractors}
 
     items: list[dict] = []
     summary = {
@@ -445,9 +501,15 @@ def build_order_economics_report(
     for order in orders:
         is_preliminary = not _is_completed(order.status)
         if is_preliminary:
-            payroll_total = _preview_order_payroll(order, employees_by_id)
+            payroll_total = _money(
+                _preview_order_payroll(order, employees_by_id)
+                + _preview_order_contractor_cost(order, contractors_by_id)
+            )
         else:
-            payroll_total = payroll_map.get(order.id, Decimal("0.00"))
+            payroll_total = _money(
+                payroll_map.get(order.id, Decimal("0.00"))
+                + contractor_map.get(order.id, Decimal("0.00"))
+            )
         row = _build_order_row(
             order,
             paid_amount=paid_map.get(order.id, Decimal("0.00")),

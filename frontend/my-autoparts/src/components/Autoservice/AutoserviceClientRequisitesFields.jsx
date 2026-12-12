@@ -18,6 +18,7 @@ export default function AutoserviceClientRequisitesFields({
   isGuest = true,
   disabled = false,
   idPrefix = 'client-req',
+  contactOnly = false,
 }) {
   const personType = normalizePersonType(form?.person_type);
   const lockIdentity = !isGuest;
@@ -60,6 +61,7 @@ export default function AutoserviceClientRequisitesFields({
 
   return (
     <div className="space-y-4">
+      {contactOnly ? null : (
       <div>
         <FieldLabel>Тип</FieldLabel>
         <div className="grid grid-cols-3 gap-1 rounded-sg-sm border border-line bg-surface-muted p-1">
@@ -85,6 +87,7 @@ export default function AutoserviceClientRequisitesFields({
           })}
         </div>
       </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className={personType === 'legal' ? 'sm:col-span-2' : ''}>
@@ -126,7 +129,7 @@ export default function AutoserviceClientRequisitesFields({
         </div>
       </div>
 
-      {personType === 'legal' ? (
+      {contactOnly ? null : personType === 'legal' ? (
         <div>
           <FieldLabel htmlFor={`${idPrefix}-legal-name`}>Наименование организации</FieldLabel>
           <Input
@@ -140,7 +143,7 @@ export default function AutoserviceClientRequisitesFields({
         </div>
       ) : null}
 
-      {personType === 'ie' ? (
+      {contactOnly ? null : personType === 'ie' ? (
         <div>
           <FieldLabel htmlFor={`${idPrefix}-legal-name`}>Наименование ИП</FieldLabel>
           <Input
@@ -168,6 +171,7 @@ export default function AutoserviceClientRequisitesFields({
         <FieldHint>Подставится в новые заказ-наряды</FieldHint>
       </div>
 
+      {contactOnly ? null : (
       <div>
         <FieldLabel htmlFor={`${idPrefix}-address`}>
           {personType === 'legal' ? 'Юридический адрес' : 'Адрес'}
@@ -181,7 +185,9 @@ export default function AutoserviceClientRequisitesFields({
           disabled={disabled}
         />
       </div>
+      )}
 
+      {contactOnly ? null : (
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <FieldLabel htmlFor={`${idPrefix}-inn`}>ИНН</FieldLabel>
@@ -249,6 +255,7 @@ export default function AutoserviceClientRequisitesFields({
           </div>
         ) : null}
       </div>
+      )}
     </div>
   );
 }

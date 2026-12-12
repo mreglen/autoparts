@@ -4,6 +4,7 @@ import { apiRequest } from '../../utils/apiClient';
 import Modal, { ConfirmDialog } from '../UI/Modal';
 import { NumericInput, UnderlineTabs } from '../UI';
 import AutoserviceClientRequisitesFields from './AutoserviceClientRequisitesFields';
+import ClientPartiesSection from './ClientPartiesSection';
 import RepairOrderViewModal, { OrderStatusBadge, vehicleLabel } from './RepairOrderViewModal';
 import { validateEmail, validatePhoneOptional } from '../../utils/contactValidation';
 import { formatServerDate, formatServerDateTime, formatWallClockDateTime } from '../../utils/serverDate';
@@ -11,7 +12,7 @@ import { sanitizeVinInput, VIN_INPUT_MAX_LENGTH } from '../../utils/laximoVin';
 import { useDebouncedValue } from '../../hooks/useDebouncedCallback';
 import { withBackTo } from '../../hooks/useHistoryBack';
 import {
-  clientRequisitesChanged,
+  clientContactChanged,
   createAutoserviceClientAccount,
   emptyClientRequisites,
   fetchClientAccountCandidates,
@@ -19,7 +20,6 @@ import {
   linkAutoserviceClientAccount,
   personTypeLabel,
   saveAutoserviceClientRequisites,
-  validateInn,
 } from '../../utils/autoserviceClientRequisites';
 
 const inputClass = 'sg-pill-input mt-1';
@@ -482,24 +482,19 @@ function ClientProfileModal({
         return;
       }
     }
-    const innErr = validateInn(form.inn);
-    if (innErr) {
-      setError(innErr);
-      return;
-    }
     const discountRaw = String(form.discount_percent || '').trim();
     const discountNum = Number(discountRaw);
     if (discountRaw && (!Number.isFinite(discountNum) || discountNum < 0 || discountNum > 100)) {
       setError('Скидка: от 0 до 100');
       return;
     }
-    if (!clientRequisitesChanged(form, emptyClientRequisites(client))) {
+    if (!clientContactChanged(form, emptyClientRequisites(client))) {
       setEditing(false);
       return;
     }
     setSaving(true);
     try {
-      const updated = await saveAutoserviceClientRequisites(client.id, form, { isGuest });
+      const updated = await saveAutoserviceClientRequisites(client.id, form, { isGuest, contactOnly: true });
       onSaved?.(updated);
       setForm(emptyClientRequisites(updated));
       setEditing(false);
@@ -517,8 +512,8 @@ function ClientProfileModal({
     setAccountMessage('');
     setCreatingAccount(true);
     try {
-      if (editing && clientRequisitesChanged(form, emptyClientRequisites(client))) {
-        const saved = await saveAutoserviceClientRequisites(client.id, form, { isGuest });
+      if (editing && clientContactChanged(form, emptyClientRequisites(client))) {
+        const saved = await saveAutoserviceClientRequisites(client.id, form, { isGuest, contactOnly: true });
         onSaved?.(saved);
         setForm(emptyClientRequisites(saved));
       }
@@ -748,6 +743,13 @@ function ClientProfileModal({
                     isGuest={isGuest}
                     disabled={saving}
                     idPrefix="client-card"
+                    contactOnly
+                  />
+                  <ClientPartiesSection
+                    clientId={client.id}
+                    clientName={form.name || client.name}
+                    disabled={saving}
+                    onChanged={() => onSaved?.(client)}
                   />
                   {error ? <p className="text-sm text-danger-600">{error}</p> : null}
                   {accountMessage ? <p className="text-sm text-success-700">{accountMessage}</p> : null}

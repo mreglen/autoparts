@@ -51,7 +51,8 @@ def accrue_order_contractor_payouts(
             if not contractor:
                 continue
             if contractor.salary_type == "percent_work":
-                amount = _money(work.price * contractor.work_percent / 100)
+                line_total = _money(Decimal(work.qty or 0) * _money(work.unit_price))
+                amount = _money(line_total * contractor.work_percent / 100)
             else:
                 amount = _money(row.amount)
             if amount <= 0:
@@ -63,7 +64,7 @@ def accrue_order_contractor_payouts(
                     order_id=order.id,
                     work_id=work.id,
                     work_title=work.title,
-                    accrual_type="percent_work" if contractor.salary_type == "percent_work" else "fixed",
+                    accrual_type="percent_work" if contractor.salary_type == "percent_work" else ACCRUAL_TYPE,
                     amount=amount,
                     accrued_at=accrued_at,
                 )

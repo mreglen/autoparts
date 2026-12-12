@@ -81,6 +81,15 @@ class NextCounterValueTests(unittest.TestCase):
 
         self.assertEqual(allocate_repair_order_number(db, "ORG1"), "5")
 
+    def test_year_scoped_counter_seeds_from_order_numbers(self):
+        db = _db(order_numbers=["7", "abc", "12"])
+
+        result = next_counter_value(db, "ORG1", "repair_order:2026")
+
+        self.assertEqual(result, 13)
+        added = db.add.call_args[0][0]
+        self.assertEqual(added.kind, "repair_order:2026")
+
 
 if __name__ == "__main__":
     unittest.main()

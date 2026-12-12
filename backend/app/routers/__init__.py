@@ -62,6 +62,7 @@ from app.routers.site_payments import router as site_payments_router
 from app.routers.site_reviews import router as site_reviews_router
 from app.routers.autoservice_inspections import router as autoservice_inspections_router
 from app.routers.autoservice_clients import router as autoservice_clients_router
+from app.routers.autoservice_client_parties import router as autoservice_client_parties_router
 from app.routers.autoservice_garage import router as autoservice_garage_router
 from app.routers.autoservice_settings import router as autoservice_settings_router
 from app.routers.autoservice_work_zones import router as autoservice_work_zones_router
@@ -168,6 +169,7 @@ api_router.include_router(site_reviews_router)
 api_router.include_router(autoservice_inspections_router)
 api_router.include_router(autoservice_caldav_router)
 api_router.include_router(autoservice_clients_router)
+api_router.include_router(autoservice_client_parties_router)
 api_router.include_router(autoservice_garage_router)
 api_router.include_router(autoservice_settings_router)
 api_router.include_router(autoservice_work_zones_router)

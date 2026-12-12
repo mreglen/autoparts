@@ -1,6 +1,8 @@
 """Atomic per-organization counters backed by a locked counter row."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -10,7 +12,21 @@ from app.models.autoservice_payment import AutoservicePayment
 from app.models.repair_order import RepairOrder
 
 COUNTER_REPAIR_ORDER = "repair_order"
+REPAIR_ORDER_COUNTER_PREFIX = "repair_order:"
 COUNTER_AUTOSERVICE_PAYMENT = "autoservice_payment"
+
+
+def repair_order_counter_kind(year: int) -> str:
+    return f"{COUNTER_REPAIR_ORDER}:{year}"
+
+
+def _max_digit_order_number(rows) -> int:
+    max_seq = 0
+    for (num,) in rows:
+        s = str(num or "").strip()
+        if s.isdigit():
+            max_seq = max(max_seq, int(s))
+    return max_seq
 
 
 def _initial_value(db: Session, organization_id: str, kind: str) -> int:
@@ -22,18 +38,25 @@ def _initial_value(db: Session, organization_id: str, kind: str) -> int:
             .scalar()
         )
         return int(current or 0)
+    if kind.startswith(REPAIR_ORDER_COUNTER_PREFIX):
+        year = int(kind[len(REPAIR_ORDER_COUNTER_PREFIX):])
+        rows = (
+            db.query(RepairOrder.order_number)
+            .filter(
+                RepairOrder.organization_id == organization_id,
+                RepairOrder.created_at >= datetime(year, 1, 1),
+                RepairOrder.created_at < datetime(year + 1, 1, 1),
+            )
+            .all()
+        )
+        return _max_digit_order_number(rows)
     if kind == COUNTER_REPAIR_ORDER:
         rows = (
             db.query(RepairOrder.order_number)
             .filter(RepairOrder.organization_id == organization_id)
             .all()
         )
-        max_seq = 0
-        for (num,) in rows:
-            s = str(num or "").strip()
-            if s.isdigit():
-                max_seq = max(max_seq, int(s))
-        return max_seq
+        return _max_digit_order_number(rows)
     raise ValueError(f"Unknown autoservice counter kind: {kind}")
 
 

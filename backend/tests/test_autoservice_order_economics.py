@@ -36,13 +36,14 @@ def _executor(employee_id=5, percent=Decimal("50.00")):
     return SimpleNamespace(employee_id=employee_id, percent=percent, employee=employee)
 
 
-def _work(work_id=1, qty=1, unit_price=Decimal("1000.00"), executors=None):
+def _work(work_id=1, qty=1, unit_price=Decimal("1000.00"), executors=None, contractors=None):
     return SimpleNamespace(
         id=work_id,
         position=work_id,
         qty=qty,
         unit_price=unit_price,
         executors=executors or [_executor()],
+        contractors=contractors or [],
     )
 
 
@@ -90,7 +91,7 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
         defaults.update(kwargs)
         return OrderEconomicsFilters(**defaults)
 
-    def _run_report(self, orders, *, accruals=None, employees=None, paid_map=None, filters=None):
+    def _run_report(self, orders, *, accruals=None, employees=None, paid_map=None, filters=None, contractor_payouts=None, contractors=None):
         db = MagicMock()
         query = MagicMock()
         query.filter.return_value = query
@@ -100,10 +101,16 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
         accruals = accruals or []
         employees = employees or []
         paid_map = paid_map or {}
+        contractor_payouts = contractor_payouts or []
+        contractors = contractors or []
 
         payroll_rows = {}
         for accrual in accruals:
             payroll_rows[accrual.order_id] = payroll_rows.get(accrual.order_id, Decimal("0.00")) + accrual.amount
+
+        contractor_rows = {}
+        for payout in contractor_payouts:
+            contractor_rows[payout.order_id] = contractor_rows.get(payout.order_id, Decimal("0.00")) + payout.amount
 
         def query_side_effect(*args, **kwargs):
             q = MagicMock()
@@ -113,6 +120,8 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
             model_name = getattr(model, "__name__", "")
             if model_name == "AutoserviceServiceEmployee":
                 q.all.return_value = employees
+            elif model_name == "AutoserviceContractor":
+                q.all.return_value = contractors
             else:
                 q.all.return_value = list(payroll_rows.items()) if payroll_rows else []
             return q
@@ -121,6 +130,7 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
         filters = filters or self._filters()
 
         payroll_map = {order_id: _money(amount) for order_id, amount in payroll_rows.items()}
+        contractor_map = {order_id: _money(amount) for order_id, amount in contractor_rows.items()}
 
         with patch("app.services.autoservice_order_economics._order_economics_query", return_value=query), patch(
             "app.services.autoservice_order_economics.batch_paid_amounts",
@@ -128,6 +138,9 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
         ), patch(
             "app.services.autoservice_order_economics._batch_payroll_totals",
             return_value=payroll_map,
+        ), patch(
+            "app.services.autoservice_order_economics._batch_contractor_payout_totals",
+            return_value=contractor_map,
         ):
             return build_order_economics_report(db, "ORG1", filters)
 
@@ -182,6 +195,48 @@ class AutoserviceOrderEconomicsTests(unittest.TestCase):
         self.assertTrue(row["is_preliminary"])
         self.assertEqual(row["payroll_total"], Decimal("2000.00"))
         self.assertEqual(row["payment_status"], "unpaid")
+
+    def test_completed_order_payroll_includes_contractor_payouts(self):
+        order = _order()
+        result = self._run_report(
+            [order],
+            accruals=[SimpleNamespace(order_id=100, amount=Decimal("100.00"))],
+            contractor_payouts=[SimpleNamespace(order_id=100, amount=Decimal("250.00"))],
+        )
+
+        self.assertEqual(result["summary"]["payroll_total"], Decimal("350.00"))
+        self.assertEqual(result["items"][0]["payroll_total"], Decimal("350.00"))
+        self.assertEqual(result["summary"]["net_profit"], Decimal("750.00"))
+
+    def test_open_order_preview_includes_contractor_cost(self):
+        fixed_contractor = SimpleNamespace(
+            id=7,
+            organization_id="ORG1",
+            salary_type="fixed",
+            work_percent=Decimal("0.00"),
+        )
+        percent_contractor = SimpleNamespace(
+            id=8,
+            organization_id="ORG1",
+            salary_type="percent_work",
+            work_percent=Decimal("10.00"),
+        )
+        work = _work(
+            unit_price=Decimal("1000.00"),
+            executors=[_executor(percent=Decimal("0.00"))],
+            contractors=[
+                SimpleNamespace(contractor_id=7, amount=Decimal("300.00")),
+                SimpleNamespace(contractor_id=8, amount=Decimal("0.00")),
+            ],
+        )
+        order = _order(status="in_progress", works=[work], shop_parts=[])
+        result = self._run_report(
+            [order],
+            contractors=[fixed_contractor, percent_contractor],
+        )
+
+        # 300 fixed + 10% of 1000 work line = 400 total contractor cost
+        self.assertEqual(result["items"][0]["payroll_total"], Decimal("400.00"))
 
     def test_payment_filter_partial(self):
         paid_order = _order(order_id=101, status="done")

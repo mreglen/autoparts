@@ -35,6 +35,11 @@ import {
   resolveClientForDocuments,
   saveAutoserviceClientRequisites,
 } from '../../utils/autoserviceClientRequisites';
+import {
+  listClientParties,
+  partyOptionLabel,
+  partyToSheetBuyerFields,
+} from '../../utils/autoserviceClientParties';
 
 const EMPTY_FORM = {
   invoiceNumber: '',
@@ -295,6 +300,10 @@ function buyerSheetFields(clientLike) {
   };
 }
 
+function partySheetFields(party, clientLike) {
+  return partyToSheetBuyerFields(party, clientLike);
+}
+
 function parseUpdDocDate(value) {
   const raw = String(value || '').slice(0, 10);
   const [y, m, d] = raw.split('-').map(Number);
@@ -302,7 +311,7 @@ function parseUpdDocDate(value) {
   return new Date(y, m - 1, d);
 }
 
-function buildAutoForm(order, org, client, updDoc = null, sellerKind = null) {
+function buildAutoForm(order, org, client, updDoc = null, sellerKind = null, party = null) {
   const sellerName = org?.legal_name || org?.name || '';
   const sellerAddress = org?.legal_address || org?.address || '';
   const sellerInnKpp = innKpp(org?.inn, org?.kpp);
@@ -314,7 +323,9 @@ function buildAutoForm(order, org, client, updDoc = null, sellerKind = null) {
   const shortDate = formatServerDate(order.created_at || order.scheduled_at);
   const updDate = updDoc ? parseUpdDocDate(updDoc.doc_date) : null;
   const docDate = updDate || orderDate;
-  const buyerFields = buyerSheetFields(client || order?.client);
+  const buyerFields = party
+    ? partySheetFields(party, client || order?.client)
+    : buyerSheetFields(client || order?.client);
   return {
     ...EMPTY_FORM,
     invoiceNumber: updDoc ? String(updDoc.number) : String(order.order_number || ''),
@@ -378,6 +389,10 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
   const [pendingSellerKind, setPendingSellerKind] = useState(null);
   const [nextUpdPreview, setNextUpdPreview] = useState(null);
   const [updConfirmOpen, setUpdConfirmOpen] = useState(false);
+  const [parties, setParties] = useState([]);
+  const [partiesLoading, setPartiesLoading] = useState(false);
+  const [selectedPartyId, setSelectedPartyId] = useState(null);
+  const [pendingPartyId, setPendingPartyId] = useState(null);
 
   useEffect(() => {
     if (orgId) dispatch(fetchOrganization(orgId));
@@ -435,6 +450,8 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     setNextUpdPreview(null);
     setSellerKind(null);
     setPendingSellerKind(null);
+    setSelectedPartyId(null);
+    setPendingPartyId(null);
     seeded.current = false;
   }, [orderId, selectedUpdId, draftMode]);
 
@@ -488,6 +505,40 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     };
   }, [draftMode]);
 
+  useEffect(() => {
+    const clientId = client?.id;
+    if (!clientId) {
+      setParties([]);
+      setPartiesLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setPartiesLoading(true);
+    listClientParties(clientId)
+      .then((rows) => {
+        if (!cancelled) setParties(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (!cancelled) setParties([]);
+      })
+      .finally(() => {
+        if (!cancelled) setPartiesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client?.id]);
+
+  const activeParty = useMemo(() => {
+    if (draftMode) {
+      return parties.find((p) => p.id === selectedPartyId) || null;
+    }
+    if (updDoc?.buyer_party_id) {
+      return parties.find((p) => p.id === updDoc.buyer_party_id) || null;
+    }
+    return null;
+  }, [draftMode, parties, selectedPartyId, updDoc]);
+
   const draftUpdDoc = useMemo(
     () =>
       draftMode
@@ -506,12 +557,20 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     setUpdActionError('');
     setSellerKind(null);
     setPendingSellerKind(null);
+    setSelectedPartyId(null);
+    setPendingPartyId(null);
     seeded.current = false;
     setDraftMode(true);
   }, []);
 
   const pickSellerKind = useCallback((kind) => {
     setSellerKind(kind);
+    seeded.current = false;
+  }, []);
+
+  const pickParty = useCallback((partyId) => {
+    setSelectedPartyId(partyId);
+    setPendingPartyId(partyId);
     seeded.current = false;
   }, []);
 
@@ -532,7 +591,10 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     try {
       const created = await apiRequest('/autoservice/upd-documents', {
         method: 'POST',
-        body: JSON.stringify({ repair_order_id: Number(orderId) }),
+        body: JSON.stringify({
+          repair_order_id: Number(orderId),
+          buyer_party_id: activeParty?.id ?? null,
+        }),
       });
       preserveFormRef.current = true;
       setUpdConfirmOpen(false);
@@ -547,7 +609,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     } finally {
       setUpdCreating(false);
     }
-  }, [orderId, updCreating, applyCreatedUpdToForm]);
+  }, [orderId, updCreating, applyCreatedUpdToForm, activeParty]);
 
   useEffect(() => {
     if (!order || seeded.current) return;
@@ -558,13 +620,23 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     }
     if (selectedUpdId && !updReady) return;
     if (draftMode && !nextUpdPreview) return;
+    if (draftMode && !activeParty) return;
     if (draftMode && !sellerKind) return;
+    if (client?.id && partiesLoading) return;
+    if (updDoc?.buyer_party_id && partiesLoading) return;
     if (orgId && !org) return;
-    const next = buildAutoForm(order, org, client, updDoc || draftUpdDoc, draftMode ? sellerKind : null);
+    const next = buildAutoForm(
+      order,
+      org,
+      client,
+      updDoc || draftUpdDoc,
+      draftMode ? sellerKind : null,
+      activeParty,
+    );
     setAutoForm(next);
     setForm(next);
     seeded.current = true;
-  }, [order, org, orgId, client, selectedUpdId, updReady, updDoc, draftMode, sellerKind, nextUpdPreview, draftUpdDoc]);
+  }, [order, org, orgId, client, selectedUpdId, updReady, updDoc, draftMode, sellerKind, nextUpdPreview, draftUpdDoc, activeParty, partiesLoading]);
 
   const vatRate = orderVatRate(order);
 
@@ -876,8 +948,78 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
               ))}
             </div>
           )}
-          <Button type="button" onClick={handleCreateUpd} disabled={updListLoading}>
+          {partiesLoading ? (
+            <Skeleton className="h-12 w-full" />
+          ) : parties.length === 0 ? (
+            <p className="rounded-sg border border-line bg-surface px-4 py-3 text-sm text-ink-muted">
+              У клиента нет добавленных юрлиц или ИП — добавьте контрагента в карточке клиента,
+              чтобы создавать УПД.
+            </p>
+          ) : null}
+          <Button
+            type="button"
+            onClick={handleCreateUpd}
+            disabled={updListLoading || partiesLoading || parties.length === 0}
+          >
             Создать УПД
+          </Button>
+        </div>
+      ) : draftMode && !selectedPartyId ? (
+        <div className="mx-auto max-w-lg space-y-4 p-6">
+          <div>
+            <h2 className="text-base font-semibold text-ink">Новый УПД для заказ-наряда №{order.order_number}</h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              Выберите покупателя — юрлицо или ИП, добавленные в карточке клиента.
+            </p>
+          </div>
+          {updActionError ? (
+            <p className="rounded-sg bg-danger-50 px-4 py-3 text-sm text-danger-700">{updActionError}</p>
+          ) : null}
+          {partiesLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : !parties.length ? (
+            <p className="rounded-sg border border-line bg-surface px-4 py-3 text-sm text-ink-muted">
+              У клиента нет добавленных юрлиц или ИП — добавьте контрагента в карточке клиента.
+            </p>
+          ) : (
+            <div className="divide-y divide-line rounded-sg-lg border border-line bg-surface">
+              {parties.map((party) => {
+                const active = pendingPartyId === party.id;
+                return (
+                  <button
+                    key={party.id}
+                    type="button"
+                    onClick={() => setPendingPartyId(party.id)}
+                    className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                      active ? 'bg-brand-50' : 'hover:bg-surface-muted'
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-ink">
+                        {partyOptionLabel(party, client)}
+                      </span>
+                    </span>
+                    <span
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                        active ? 'border-brand-600 bg-brand-600' : 'border-line-strong bg-surface'
+                      }`}
+                    >
+                      {active ? <span className="h-2 w-2 rounded-full bg-white" /> : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <Button
+            type="button"
+            disabled={!pendingPartyId || partiesLoading}
+            onClick={() => pendingPartyId && pickParty(pendingPartyId)}
+          >
+            Далее
           </Button>
         </div>
       ) : draftMode && !sellerKind ? (
@@ -931,6 +1073,11 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
             Обязательные поля — {REQUIRED_FIELDS.map(([, label]) => label).join(', ')}.
             Заполнить и исправить можно через «Редактировать».
           </p>
+          {activeParty ? (
+            <p className="mt-1 text-ink-muted">
+              Покупатель: <span className="font-medium text-ink">{partyOptionLabel(activeParty, client)}</span>
+            </p>
+          ) : null}
           {missingRequired.length ? (
             <p className="mt-1 text-danger-600">
               Сейчас не заполнены: {missingRequired.map(([, label]) => label).join(', ')}.
@@ -1250,13 +1397,20 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
         }
       >
         <div className="space-y-3">
-          <AutoserviceDocumentClientEditor
-            client={client}
-            form={clientForm}
-            onChange={handleClientFormChange}
-            disabled={clientSaving}
-            idPrefix="upd-client"
-          />
+          {activeParty ? (
+            <p className="rounded-sg border border-line bg-surface-muted/70 px-3 py-2 text-xs text-ink-muted">
+              Покупатель: <span className="font-medium text-ink">{partyOptionLabel(activeParty, client)}</span>.
+              Реквизиты берутся из контрагента клиента — изменить его можно в карточке клиента.
+            </p>
+          ) : (
+            <AutoserviceDocumentClientEditor
+              client={client}
+              form={clientForm}
+              onChange={handleClientFormChange}
+              disabled={clientSaving}
+              idPrefix="upd-client"
+            />
+          )}
           {clientError ? <p className="text-sm text-red-600">{clientError}</p> : null}
           {MODAL_FIELDS.map((field) => (
             <label key={`${field.num}-${field.key}`} className="block text-sm">

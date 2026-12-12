@@ -51,6 +51,12 @@ class AutoserviceUpdDocument(Base):
     order_number = Column(String(32), nullable=True)
     buyer_name = Column(String(255), nullable=True)
     buyer_inn = Column(String(12), nullable=True)
+    buyer_party_id = Column(
+        Integer,
+        ForeignKey("autoservice_client_parties.id"),
+        nullable=True,
+        index=True,
+    )
     total_amount = Column(Numeric(12, 2), nullable=True)
     created_by_user_id = Column(
         Integer,

@@ -44,3 +44,11 @@ class AutoserviceClient(Base):
     organization = relationship("Organization", foreign_keys=[organization_id])
     user = relationship("User", foreign_keys=[user_id])
     created_by = relationship("User", foreign_keys=[created_by_user_id])
+    parties = relationship(
+        "AutoserviceClientParty",
+        back_populates="client",
+        cascade="all, delete-orphan",
+    )
+
+
+from app.models import autoservice_client_party  # noqa: F401,E402 — регистрирует mapper

@@ -24,6 +24,7 @@ import { AUTOSERVICE_PAYMENT_METHOD_LABELS } from '../../utils/autoservicePaymen
 import { normalizeVinForLookupOrNull } from '../../utils/laximoVin';
 import { openAutoserviceClientChat } from '../../redux/slices/ChatSlice';
 import { AUTOSERVICE_PERMISSION, hasAutoservicePermission } from '../../utils/autoservicePermissions';
+import { listClientParties } from '../../utils/autoserviceClientParties';
 
 const LazyClientProfileModal = lazy(() =>
   import('./ClientProfileModals').then((m) => ({ default: m.ClientProfileModal })),
@@ -739,6 +740,8 @@ export default function RepairOrderViewModal({
   const [clientVehiclesLoading, setClientVehiclesLoading] = useState(false);
   const [clientEditVehicle, setClientEditVehicle] = useState(null);
   const [clientAddVehicleOpen, setClientAddVehicleOpen] = useState(false);
+  const [clientParties, setClientParties] = useState([]);
+  const [clientPartiesLoading, setClientPartiesLoading] = useState(false);
 
   useEffect(() => {
     setPayOpen(false);
@@ -770,10 +773,35 @@ export default function RepairOrderViewModal({
     setClientVehiclesLoading(false);
     setClientEditVehicle(null);
     setClientAddVehicleOpen(false);
+    setClientParties([]);
+    setClientPartiesLoading(false);
   }, [order?.id]);
 
   const clientCardId = order?.client?.id || null;
   const printOpen = Boolean(printDoc && order?.id);
+
+  useEffect(() => {
+    if (!printPickerOpen || !clientCardId) {
+      setClientParties([]);
+      setClientPartiesLoading(false);
+      return undefined;
+    }
+    let cancelled = false;
+    setClientPartiesLoading(true);
+    listClientParties(clientCardId)
+      .then((rows) => {
+        if (!cancelled) setClientParties(Array.isArray(rows) ? rows : []);
+      })
+      .catch(() => {
+        if (!cancelled) setClientParties([]);
+      })
+      .finally(() => {
+        if (!cancelled) setClientPartiesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [printPickerOpen, clientCardId]);
 
   useFocusTrap(printOverlayRef, {
     active: printOpen,
@@ -1462,24 +1490,28 @@ export default function RepairOrderViewModal({
         >
           Заказ-наряд
         </button>
-        <div className="flex w-full gap-2">
-          <button
-            type="button"
-            className={`${secondaryBtnClass} min-w-0 flex-1`}
-            onClick={() => openPrintDoc('upd')}
-          >
-            УПД
-          </button>
-          <button
-            type="button"
-            className={`${secondaryBtnClass} shrink-0 px-3`}
-            onClick={handleCreateUpd}
-            title="Новый УПД"
-            aria-label="Новый УПД"
-          >
-            +
-          </button>
-        </div>
+        {clientPartiesLoading ? (
+          <div className={`${secondaryBtnClass} w-full animate-pulse`} />
+        ) : clientParties.length > 0 ? (
+          <div className="flex w-full gap-2">
+            <button
+              type="button"
+              className={`${secondaryBtnClass} min-w-0 flex-1`}
+              onClick={() => openPrintDoc('upd')}
+            >
+              УПД
+            </button>
+            <button
+              type="button"
+              className={`${secondaryBtnClass} shrink-0 px-3`}
+              onClick={handleCreateUpd}
+              title="Новый УПД"
+              aria-label="Новый УПД"
+            >
+              +
+            </button>
+          </div>
+        ) : null}
         <button
           type="button"
           className={`${secondaryBtnClass} w-full`}

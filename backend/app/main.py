@@ -59,6 +59,7 @@ from app.db.schema_patches import (
     ensure_repair_order_client_parts_unit,
     ensure_repair_order_stage10,
     ensure_repair_order_numbers_per_org,
+    ensure_repair_order_yearly_numbering,
     ensure_autoservice_lifts_tables,
     ensure_autoservice_work_zones_migration,
     ensure_autoservice_works_and_employees_tables,
@@ -75,6 +76,8 @@ from app.db.schema_patches import (
     ensure_autoservice_document_buyers_table,
     ensure_autoservice_upd_documents_table,
     ensure_autoservice_upd_documents_buyer_inn_column,
+    ensure_autoservice_upd_documents_buyer_party_column,
+    ensure_autoservice_client_parties_table,
     ensure_product_reserved_qty_column,
     ensure_repair_order_shop_parts_autoservice_stock,
     ensure_repair_order_shop_parts_warehouse_receipt_id,
@@ -228,6 +231,7 @@ import app.models.product_draft  # noqa: F401 — product drafts
 import app.models.user_engagement  # noqa: F401 — favorites, views, subscriptions
 import app.models.autoservice_warehouse  # noqa: F401 — autoservice warehouse
 import app.models.autoservice_upd_document  # noqa: F401 — УПД registry
+import app.models.autoservice_client_party  # noqa: F401 — юрлица/ИП клиентов
 import app.models.organization_employee  # noqa: F401 — unified org employee cards
 import app.models.payment_method  # noqa: F401 — org payment methods
 from fastapi.requests import Request
@@ -327,6 +331,7 @@ try:
     ensure_repair_order_client_parts_unit()
     ensure_repair_order_stage10()
     ensure_repair_order_numbers_per_org()
+    ensure_repair_order_yearly_numbering()
     ensure_autoservice_lifts_tables()
     ensure_autoservice_work_zones_migration()
     ensure_autoservice_works_and_employees_tables()
@@ -343,6 +348,8 @@ try:
     ensure_autoservice_document_buyers_table()
     ensure_autoservice_upd_documents_table()
     ensure_autoservice_upd_documents_buyer_inn_column()
+    ensure_autoservice_upd_documents_buyer_party_column()
+    ensure_autoservice_client_parties_table()
     ensure_product_reserved_qty_column()
     ensure_repair_order_shop_parts_autoservice_stock()
     ensure_repair_order_shop_parts_warehouse_receipt_id()
