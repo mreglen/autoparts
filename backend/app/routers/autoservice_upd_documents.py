@@ -148,6 +148,18 @@ def list_upd_documents(
     return [_to_view(row) for row in rows]
 
 
+@router.get("/autoservice/upd-documents/next-number")
+def next_upd_number(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    org_id = require_any_autoservice_permission(
+        db, current_user, AUTOSERVICE_PERMISSION_ORDERS, AUTOSERVICE_PERMISSION_REPORTS
+    )
+    year = date.today().year
+    return {"year": year, "number": _next_number(db, org_id, year)}
+
+
 @router.get("/autoservice/upd-documents/{upd_id}", response_model=AutoserviceUpdDocumentView)
 def get_upd_document(
     upd_id: int,
@@ -187,6 +199,11 @@ def create_upd_document(
         order_number=order.order_number,
         buyer_name=(
             buyer_name(client.person_type, client.name, client.legal_name)[:255]
+            if client
+            else None
+        ),
+        buyer_inn=(
+            "".join(ch for ch in str(client.inn or "") if ch.isdigit())[:12] or None
             if client
             else None
         ),
@@ -233,3 +250,16 @@ def update_upd_document(
         )
     db.refresh(row)
     return _to_view(_get_org_upd_or_404(db, org_id, row.id))
+
+
+@router.delete("/autoservice/upd-documents/{upd_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_upd_document(
+    upd_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    org_id = require_autoservice_permission(db, current_user, AUTOSERVICE_PERMISSION_ORDERS)
+    row = _get_org_upd_or_404(db, org_id, upd_id)
+    db.delete(row)
+    db.commit()
+    return None

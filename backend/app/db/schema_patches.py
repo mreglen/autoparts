@@ -6497,6 +6497,7 @@ def ensure_autoservice_upd_documents_table() -> None:
             repair_order_id INTEGER REFERENCES repair_orders(id),
             order_number VARCHAR(32),
             buyer_name VARCHAR(255),
+            buyer_inn VARCHAR(12),
             total_amount {num_type},
             created_by_user_id INTEGER REFERENCES users(id),
             created_at {ts_type} NOT NULL DEFAULT {"NOW()" if is_pg else "CURRENT_TIMESTAMP"},
@@ -6520,6 +6521,21 @@ def ensure_autoservice_upd_documents_table() -> None:
             except Exception:
                 pass
     logger.info("Applied autoservice_upd_documents table patch")
+
+
+def ensure_autoservice_upd_documents_buyer_inn_column() -> None:
+    """Add buyer_inn snapshot column to autoservice_upd_documents."""
+    inspector = inspect(engine)
+    if "autoservice_upd_documents" not in inspector.get_table_names():
+        return
+    columns = {col["name"] for col in inspector.get_columns("autoservice_upd_documents")}
+    if "buyer_inn" in columns:
+        return
+    with engine.begin() as conn:
+        conn.execute(
+            text("ALTER TABLE autoservice_upd_documents ADD COLUMN buyer_inn VARCHAR(12)")
+        )
+    logger.info("Applied autoservice_upd_documents buyer_inn column patch")
 
 
 def ensure_autoservice_clients_requisites_columns() -> None:

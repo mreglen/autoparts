@@ -12,6 +12,7 @@ import {
 import { formatServerDate, formatServerDateTime, formatWallClockDateTime } from '../../utils/serverDate';
 import { MOBILE_PULL_REFRESH_EVENT } from '../../utils/mobileRouteRefresh';
 import {
+  ConfirmDialog,
   EmptyState,
   PageHeader,
   Skeleton,
@@ -401,6 +402,8 @@ export default function AutoserviceReportsPage() {
   const [updEditDate, setUpdEditDate] = useState('');
   const [updSaving, setUpdSaving] = useState(false);
   const [updFormError, setUpdFormError] = useState('');
+  const [updDeleteDoc, setUpdDeleteDoc] = useState(null);
+  const [updDeleting, setUpdDeleting] = useState(false);
 
   const [viewOrder, setViewOrder] = useState(null);
   const [viewOrderLoading, setViewOrderLoading] = useState(false);
@@ -730,6 +733,22 @@ export default function AutoserviceReportsPage() {
       'noopener',
     );
   }, []);
+
+  const handleUpdDelete = useCallback(async () => {
+    if (!updDeleteDoc || updDeleting) return;
+    setUpdDeleting(true);
+    try {
+      await apiRequest(`/autoservice/upd-documents/${updDeleteDoc.id}`, { method: 'DELETE' });
+      setUpdDocs((prev) => prev.filter((d) => d.id !== updDeleteDoc.id));
+      setUpdDeleteDoc(null);
+      setUpdEditDoc(null);
+    } catch (e) {
+      setUpdError(e?.message || 'Не удалось удалить УПД');
+      setUpdDeleteDoc(null);
+    } finally {
+      setUpdDeleting(false);
+    }
+  }, [updDeleteDoc, updDeleting]);
 
   const openOrderView = useCallback(async (orderId) => {
     setViewOrderLoading(true);
@@ -1893,10 +1912,10 @@ export default function AutoserviceReportsPage() {
                       </p>
                     </div>
                     <div className="mt-1 grid grid-cols-2 gap-2 text-xs text-ink-muted">
-                      <ReportField label="Заказ-наряд">{doc.order_number || '—'}</ReportField>
                       <ReportField label="Покупатель">
                         <span className="block truncate">{doc.buyer_name || '—'}</span>
                       </ReportField>
+                      <ReportField label="ИНН">{doc.buyer_inn || '—'}</ReportField>
                     </div>
                   </button>
                 ))}
@@ -1909,10 +1928,9 @@ export default function AutoserviceReportsPage() {
                       <tr className={autoserviceListTheadRowClass}>
                         <th className={`w-20 whitespace-nowrap ${autoserviceListThClass}`}>№</th>
                         <th className={`w-28 whitespace-nowrap ${autoserviceListThClass}`}>Дата</th>
-                        <th className={`w-32 whitespace-nowrap ${autoserviceListThClass}`}>Заказ-наряд</th>
                         <th className={`min-w-0 ${autoserviceListThClass}`}>Покупатель</th>
+                        <th className={`w-36 whitespace-nowrap ${autoserviceListThClass}`}>ИНН</th>
                         <th className={`w-32 whitespace-nowrap ${autoserviceListThRightClass}`}>Сумма</th>
-                        <th className={`w-40 whitespace-nowrap ${autoserviceListThClass}`}>Создал</th>
                       </tr>
                     </thead>
                     <tbody className={autoserviceListTbodyClass}>
@@ -1937,20 +1955,14 @@ export default function AutoserviceReportsPage() {
                           <td className={`w-28 whitespace-nowrap ${autoserviceListTdClass} tabular-nums text-ink-muted`}>
                             {formatServerDate(doc.doc_date)}
                           </td>
-                          <td className={`w-32 whitespace-nowrap ${autoserviceListTdClass}`}>
-                            {doc.order_number || '—'}
-                          </td>
                           <td className={autoserviceListTdClass}>
                             <div className="w-0 min-w-full truncate text-ink-muted">{doc.buyer_name || '—'}</div>
                           </td>
+                          <td className={`w-36 whitespace-nowrap ${autoserviceListTdClass} tabular-nums text-ink-muted`}>
+                            {doc.buyer_inn || '—'}
+                          </td>
                           <td className={`w-32 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums font-semibold`}>
                             {formatFinanceCurrency(doc.total_amount)}
-                          </td>
-                          <td className={`w-40 whitespace-nowrap ${autoserviceListTdClass} text-ink-muted`}>
-                            <div className="w-0 min-w-full truncate">
-                              {doc.created_by_name || '—'}
-                              {doc.created_at ? ` · ${formatServerDate(doc.created_at)}` : ''}
-                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1972,8 +1984,8 @@ export default function AutoserviceReportsPage() {
         {updEditDoc ? (
           <div className="space-y-4">
             <div className="space-y-1 text-sm text-ink-muted">
-              <p>Заказ-наряд: <span className="text-ink">{updEditDoc.order_number || '—'}</span></p>
               <p>Покупатель: <span className="text-ink">{updEditDoc.buyer_name || '—'}</span></p>
+              <p>ИНН: <span className="text-ink">{updEditDoc.buyer_inn || '—'}</span></p>
               <p>Сумма: <span className="text-ink">{formatFinanceCurrency(updEditDoc.total_amount)}</span></p>
             </div>
             <label className="block text-xs font-medium text-ink-soft">
@@ -2001,6 +2013,14 @@ export default function AutoserviceReportsPage() {
             </label>
             {updFormError ? <p className="text-sm text-danger-600">{updFormError}</p> : null}
             <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setUpdDeleteDoc(updEditDoc)}
+                disabled={updSaving}
+                className="mr-auto rounded-sg-sm px-3 py-1.5 text-sm font-medium text-danger-600 transition hover:bg-danger-50 disabled:opacity-50"
+              >
+                Удалить
+              </button>
               {updEditDoc.repair_order_id ? (
                 <button
                   type="button"
@@ -2030,6 +2050,22 @@ export default function AutoserviceReportsPage() {
           </div>
         ) : null}
       </Modal>
+      <ConfirmDialog
+        open={Boolean(updDeleteDoc)}
+        onClose={() => {
+          if (!updDeleting) setUpdDeleteDoc(null);
+        }}
+        onConfirm={handleUpdDelete}
+        title="Удалить УПД?"
+        message={
+          updDeleteDoc
+            ? `УПД №${updDeleteDoc.number} от ${formatServerDate(updDeleteDoc.doc_date)} будет удалён из реестра.`
+            : ''
+        }
+        confirmLabel="Удалить"
+        danger
+        loading={updDeleting}
+      />
       <RepairOrderViewModal
         order={viewOrder}
         loading={viewOrderLoading}

@@ -74,6 +74,7 @@ from app.db.schema_patches import (
     ensure_autoservice_warehouse_item_internal_key,
     ensure_autoservice_document_buyers_table,
     ensure_autoservice_upd_documents_table,
+    ensure_autoservice_upd_documents_buyer_inn_column,
     ensure_product_reserved_qty_column,
     ensure_repair_order_shop_parts_autoservice_stock,
     ensure_repair_order_shop_parts_warehouse_receipt_id,
@@ -341,6 +342,7 @@ try:
     ensure_autoservice_warehouse_item_internal_key()
     ensure_autoservice_document_buyers_table()
     ensure_autoservice_upd_documents_table()
+    ensure_autoservice_upd_documents_buyer_inn_column()
     ensure_product_reserved_qty_column()
     ensure_repair_order_shop_parts_autoservice_stock()
     ensure_repair_order_shop_parts_warehouse_receipt_id()

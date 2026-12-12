@@ -24,6 +24,7 @@ class AutoserviceUpdDocumentView(BaseModel):
     repair_order_id: Optional[int] = None
     order_number: Optional[str] = None
     buyer_name: Optional[str] = None
+    buyer_inn: Optional[str] = None
     total_amount: Optional[Decimal] = None
     created_by_user_id: Optional[int] = None
     created_by_name: Optional[str] = None
