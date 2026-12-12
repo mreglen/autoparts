@@ -5296,6 +5296,8 @@ def ensure_repair_order_numbers_per_org() -> None:
         return
     if _has_repair_order_org_number_unique(inspector):
         return
+    if _index_exists(inspector, "repair_orders", "uq_repair_orders_org_order_number_year"):
+        return
 
     dialect = engine.dialect.name
 

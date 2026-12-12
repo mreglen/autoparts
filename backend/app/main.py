@@ -264,7 +264,7 @@ if sys.platform.startswith("win"):
 # Создаём в БД только те таблицы из metadata, которых ещё нет.
 # Раньше сравнивали len(existing) < len(metadata) — если в БД таблиц больше, чем в ORM,
 # create_all никогда не вызывался и новые модели не появлялись.
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 
 try:
     inspector = inspect(engine)
@@ -278,6 +278,9 @@ except Exception as e:
     logger.error(f"Error creating tables: {e}")
     raise
 
+_schema_patch_conn = engine.connect() if engine.dialect.name == "postgresql" else None
+if _schema_patch_conn is not None:
+    _schema_patch_conn.execute(text("SELECT pg_advisory_lock(7451217)"))
 try:
     ensure_organization_markup_columns()
     ensure_organizations_autoservice_columns()
@@ -461,6 +464,10 @@ try:
 except Exception as e:
     logger.error(f"Error applying schema patches: {e}")
     raise
+finally:
+    if _schema_patch_conn is not None:
+        _schema_patch_conn.execute(text("SELECT pg_advisory_unlock(7451217)"))
+        _schema_patch_conn.close()
 
 try:
     from app.db.database import SessionLocal
