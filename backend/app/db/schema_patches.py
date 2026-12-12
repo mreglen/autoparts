@@ -6476,6 +6476,52 @@ def ensure_autoservice_document_buyers_table() -> None:
     logger.info("Applied autoservice_document_buyers table patch")
 
 
+def ensure_autoservice_upd_documents_table() -> None:
+    """Registry of UPD (universal transfer) documents per organization and year."""
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    if "organizations" not in tables or "autoservice_upd_documents" in tables:
+        return
+
+    is_pg = engine.dialect.name == "postgresql"
+    ts_type = "TIMESTAMPTZ" if is_pg else "DATETIME"
+    pk = "SERIAL PRIMARY KEY" if is_pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    num_type = "NUMERIC(12,2)"
+    ddl = f"""
+        CREATE TABLE autoservice_upd_documents (
+            id {pk},
+            organization_id VARCHAR(10) NOT NULL REFERENCES organizations(id),
+            year INTEGER NOT NULL,
+            number INTEGER NOT NULL,
+            doc_date DATE NOT NULL,
+            repair_order_id INTEGER REFERENCES repair_orders(id),
+            order_number VARCHAR(32),
+            buyer_name VARCHAR(255),
+            total_amount {num_type},
+            created_by_user_id INTEGER REFERENCES users(id),
+            created_at {ts_type} NOT NULL DEFAULT {"NOW()" if is_pg else "CURRENT_TIMESTAMP"},
+            updated_at {ts_type} NOT NULL DEFAULT {"NOW()" if is_pg else "CURRENT_TIMESTAMP"},
+            CONSTRAINT uq_autoservice_upd_org_year_number
+                UNIQUE (organization_id, year, number)
+        )
+    """
+    with engine.begin() as conn:
+        conn.execute(text(ddl))
+        for idx in (
+            "CREATE INDEX IF NOT EXISTS ix_autoservice_upd_documents_org "
+            "ON autoservice_upd_documents (organization_id)",
+            "CREATE INDEX IF NOT EXISTS ix_autoservice_upd_documents_order "
+            "ON autoservice_upd_documents (repair_order_id)",
+            "CREATE INDEX IF NOT EXISTS ix_autoservice_upd_documents_creator "
+            "ON autoservice_upd_documents (created_by_user_id)",
+        ):
+            try:
+                conn.execute(text(idx))
+            except Exception:
+                pass
+    logger.info("Applied autoservice_upd_documents table patch")
+
+
 def ensure_autoservice_clients_requisites_columns() -> None:
     """Add optional legal requisites used on client cards and printed documents."""
     inspector = inspect(engine)

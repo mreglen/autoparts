@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { apiRequest } from '../../utils/apiClient';
@@ -294,7 +294,14 @@ function buyerSheetFields(clientLike) {
   };
 }
 
-function buildAutoForm(order, org, client) {
+function parseUpdDocDate(value) {
+  const raw = String(value || '').slice(0, 10);
+  const [y, m, d] = raw.split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+
+function buildAutoForm(order, org, client, updDoc = null) {
   const sellerName = org?.legal_name || org?.name || '';
   const sellerAddress = org?.legal_address || org?.address || '';
   const sellerInnKpp = innKpp(org?.inn, org?.kpp);
@@ -302,12 +309,14 @@ function buildAutoForm(order, org, client) {
   const directorName = org?.director_name || '';
   const accountantName = org?.accountant_name || '';
   const ogrnText = String(org?.ogrn || '').trim();
-  const docDate = parseServerDate(order.created_at || order.scheduled_at) || new Date();
+  const orderDate = parseServerDate(order.created_at || order.scheduled_at) || new Date();
   const shortDate = formatServerDate(order.created_at || order.scheduled_at);
+  const updDate = updDoc ? parseUpdDocDate(updDoc.doc_date) : null;
+  const docDate = updDate || orderDate;
   const buyerFields = buyerSheetFields(client || order?.client);
   return {
     ...EMPTY_FORM,
-    invoiceNumber: String(order.order_number || ''),
+    invoiceNumber: updDoc ? String(updDoc.number) : String(order.order_number || ''),
     invoiceDate: formatUpdLongDate(docDate),
     sellerName,
     sellerAddress,
@@ -327,11 +336,12 @@ function buildAutoForm(order, org, client) {
   };
 }
 
-export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, onClose = null }) {
+export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, updId: updIdProp = null, onClose = null }) {
   const { orderId: routeOrderId } = useParams();
   const orderId = orderIdProp || routeOrderId;
   const [searchParams] = useSearchParams();
   const buyerId = searchParams.get('buyerId');
+  const updParamId = searchParams.get('updId');
   const dispatch = useDispatch();
   const user = useSelector((state) => state.auth.user);
   const org = useSelector((state) => state.organization.data);
@@ -351,6 +361,13 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, o
   const [editOpen, setEditOpen] = useState(false);
   const [printHint, setPrintHint] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [selectedUpdId, setSelectedUpdId] = useState(() => updIdProp || updParamId || null);
+  const [updDoc, setUpdDoc] = useState(null);
+  const [updReady, setUpdReady] = useState(false);
+  const [updDocs, setUpdDocs] = useState([]);
+  const [updListLoading, setUpdListLoading] = useState(false);
+  const [updCreating, setUpdCreating] = useState(false);
+  const [updActionError, setUpdActionError] = useState('');
 
   useEffect(() => {
     if (orgId) dispatch(fetchOrganization(orgId));
@@ -397,13 +414,86 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, o
   }, [orderId, buyerId]);
 
   useEffect(() => {
+    if (updIdProp) setSelectedUpdId(updIdProp);
+  }, [updIdProp]);
+
+  useEffect(() => {
+    setUpdDoc(null);
+    setUpdReady(false);
+    setUpdDocs([]);
+    setUpdActionError('');
+    seeded.current = false;
+  }, [orderId, selectedUpdId]);
+
+  useEffect(() => {
+    if (!orderId) return undefined;
+    let cancelled = false;
+    if (selectedUpdId) {
+      setUpdReady(false);
+      apiRequest(`/autoservice/upd-documents/${selectedUpdId}`)
+        .then((data) => {
+          if (cancelled) return;
+          setUpdDoc(data || null);
+          setUpdReady(true);
+        })
+        .catch((e) => {
+          if (cancelled) return;
+          setUpdReady(true);
+          setUpdActionError(e?.message || 'Не удалось загрузить УПД');
+        });
+    } else {
+      setUpdListLoading(true);
+      const params = new URLSearchParams({ repair_order_id: String(orderId) });
+      apiRequest(`/autoservice/upd-documents?${params.toString()}`)
+        .then((data) => {
+          if (cancelled) return;
+          setUpdDocs(Array.isArray(data) ? data : []);
+        })
+        .catch((e) => {
+          if (cancelled) return;
+          setUpdActionError(e?.message || 'Не удалось загрузить список УПД');
+        })
+        .finally(() => {
+          if (!cancelled) setUpdListLoading(false);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [orderId, selectedUpdId]);
+
+  const handlePickUpd = useCallback((id) => {
+    setUpdActionError('');
+    setSelectedUpdId(id);
+  }, []);
+
+  const handleCreateUpd = useCallback(async () => {
+    if (!orderId || updCreating) return;
+    setUpdCreating(true);
+    setUpdActionError('');
+    try {
+      const created = await apiRequest('/autoservice/upd-documents', {
+        method: 'POST',
+        body: JSON.stringify({ repair_order_id: Number(orderId) }),
+      });
+      setUpdDocs((prev) => [created, ...prev.filter((d) => d.id !== created.id)]);
+      setSelectedUpdId(created.id);
+    } catch (e) {
+      setUpdActionError(e?.message || 'Не удалось создать УПД');
+    } finally {
+      setUpdCreating(false);
+    }
+  }, [orderId, updCreating]);
+
+  useEffect(() => {
     if (!order || seeded.current) return;
+    if (selectedUpdId && !updReady) return;
     if (orgId && !org) return;
-    const next = buildAutoForm(order, org, client);
+    const next = buildAutoForm(order, org, client, updDoc);
     setAutoForm(next);
     setForm(next);
     seeded.current = true;
-  }, [order, org, orgId, client]);
+  }, [order, org, orgId, client, selectedUpdId, updReady, updDoc]);
 
   const vatRate = orderVatRate(order);
 
@@ -459,7 +549,8 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, o
   );
 
   const missingRequired = REQUIRED_FIELDS.filter(([key]) => !String(form[key] || '').trim() || String(form[key]).trim() === '--');
-  const canPrint = missingRequired.length === 0 && lines.length > 0;
+  const chooserMode = !selectedUpdId;
+  const canPrint = missingRequired.length === 0 && lines.length > 0 && !chooserMode;
 
   const applyClientToSheet = (clientLike) => {
     const buyerFields = buyerSheetFields(clientLike);
@@ -545,7 +636,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, o
     try {
       await downloadPrintSheetPdf({
         element: sheetRef.current,
-        filename: `УПД №${order.order_number}`,
+        filename: `УПД №${updDoc ? updDoc.number : order.order_number}`,
         orientation: 'landscape',
       });
     } catch (e) {
@@ -595,7 +686,10 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, o
     <div className="upd-print-page min-h-screen bg-gray-100 text-black print:min-h-0 print:bg-white">
       <div className="upd-print-toolbar sticky top-0 z-10 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-[297mm] flex-wrap items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-ink">УПД №{order.order_number}</p>
+          <p className="text-sm font-semibold text-ink">
+            УПД №{updDoc ? updDoc.number : order.order_number}
+            {updDoc?.doc_date ? ` от ${formatServerDate(updDoc.doc_date)}` : ''}
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             {onClose ? (
               <Button type="button" variant="secondary" size="sm" onClick={onClose}>
@@ -624,13 +718,67 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, o
             </Button>
           </div>
         </div>
-        {!canPrint || printHint ? (
+        {!chooserMode && (!canPrint || printHint || updActionError) ? (
           <p className="mx-auto mt-2 max-w-[297mm] text-xs text-red-600">
-            {printHint || 'Печать недоступна: заполните обязательные поля или нажмите «Редактировать».'}
+            {printHint || updActionError || 'Печать недоступна: заполните обязательные поля или нажмите «Редактировать».'}
           </p>
         ) : null}
       </div>
 
+      {!selectedUpdId ? (
+        <div className="mx-auto max-w-lg space-y-4 p-6">
+          <div>
+            <h2 className="text-base font-semibold text-ink">УПД для заказ-наряда №{order.order_number}</h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              Выберите документ из реестра или создайте новый — номер присвоится автоматически.
+            </p>
+          </div>
+          {updActionError ? (
+            <p className="rounded-sg bg-danger-50 px-4 py-3 text-sm text-danger-700">{updActionError}</p>
+          ) : null}
+          {updListLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : !updDocs.length ? (
+            <p className="rounded-sg border border-line bg-surface px-4 py-3 text-sm text-ink-muted">
+              Для этого заказ-наряда УПД ещё не создано.
+            </p>
+          ) : (
+            <div className="divide-y divide-line rounded-sg-lg border border-line bg-surface">
+              {updDocs.map((doc) => (
+                <button
+                  key={doc.id}
+                  type="button"
+                  onClick={() => handlePickUpd(doc.id)}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-surface-muted"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-ink">
+                      УПД №{doc.number} от {formatServerDate(doc.doc_date)}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-ink-muted">
+                      {[doc.buyer_name, doc.total_amount != null ? `${formatUpdMoney(doc.total_amount)} ₽` : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-sm font-medium text-brand-600">Открыть</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <Button
+            type="button"
+            onClick={handleCreateUpd}
+            disabled={updCreating || updListLoading}
+            loading={updCreating}
+          >
+            Создать УПД
+          </Button>
+        </div>
+      ) : (
       <AutoservicePrintPreview>
       <article
         ref={sheetRef}
@@ -925,6 +1073,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, o
         </div>
       </article>
       </AutoservicePrintPreview>
+      )}
 
       <Modal
         open={editOpen}

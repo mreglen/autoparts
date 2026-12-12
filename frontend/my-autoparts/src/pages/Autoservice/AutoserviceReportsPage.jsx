@@ -34,6 +34,7 @@ import {
   autoserviceListTdRightClass,
 } from '../../utils/warehouseListUi';
 import AutoserviceLiveSearchField from '../../components/Autoservice/AutoserviceLiveSearchField';
+import Modal from '../../components/UI/Modal';
 import PillMultiSelect from '../../components/PillDropdown/PillMultiSelect';
 import { buildOrderZoneFilterOptions } from '../../utils/autoserviceOrderZoneFilter';
 import RepairOrderViewModal, {
@@ -308,7 +309,7 @@ export default function AutoserviceReportsPage() {
   const canSeeRosskoSales = ROSSKO_SALES_REPORT_ENABLED && Boolean(user?.can_see_rossko_sales_report);
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const requestedTab = tabParam === 'payroll' || tabParam === 'warehouse-stock' || tabParam === 'rossko-sales'
+  const requestedTab = tabParam === 'payroll' || tabParam === 'warehouse-stock' || tabParam === 'rossko-sales' || tabParam === 'upd'
     ? tabParam
     : 'economics';
   const tab = requestedTab === 'payroll' && !canSeePayroll
@@ -390,6 +391,17 @@ export default function AutoserviceReportsPage() {
   const [expandedRosskoOrderId, setExpandedRosskoOrderId] = useState(null);
   const [rosskoSalesExporting, setRosskoSalesExporting] = useState(false);
 
+  const [updLoading, setUpdLoading] = useState(false);
+  const [updError, setUpdError] = useState('');
+  const [updDocs, setUpdDocs] = useState(() => readStaleCache(`aso-rep-upd:${repCacheScope}`) || []);
+  const [updYear, setUpdYear] = useState(() => String(new Date().getFullYear()));
+  const [updSearch, setUpdSearch] = useState('');
+  const [updEditDoc, setUpdEditDoc] = useState(null);
+  const [updEditNumber, setUpdEditNumber] = useState('');
+  const [updEditDate, setUpdEditDate] = useState('');
+  const [updSaving, setUpdSaving] = useState(false);
+  const [updFormError, setUpdFormError] = useState('');
+
   const [viewOrder, setViewOrder] = useState(null);
   const [viewOrderLoading, setViewOrderLoading] = useState(false);
   const [viewOrderError, setViewOrderError] = useState('');
@@ -420,6 +432,7 @@ export default function AutoserviceReportsPage() {
     const items = [
       { id: 'economics', label: 'Экономика' },
       { id: 'warehouse-stock', label: 'Остатки на складе' },
+      { id: 'upd', label: 'УПД' },
     ];
     if (canSeePayroll) items.splice(2, 0, { id: 'payroll', label: 'Зарплаты' });
     if (canSeeRosskoSales) items.push({ id: 'rossko-sales', label: 'Продажи Росско' });
@@ -433,6 +446,10 @@ export default function AutoserviceReportsPage() {
     }
     if (next === 'warehouse-stock') {
       setSearchParams({ tab: 'warehouse-stock' });
+      return;
+    }
+    if (next === 'upd') {
+      setSearchParams({ tab: 'upd' });
       return;
     }
     if (next === 'rossko-sales' && canSeeRosskoSales) {
@@ -650,6 +667,70 @@ export default function AutoserviceReportsPage() {
     }
   }, [dateFrom, dateTo, rosskoSalesSearch]);
 
+  const loadUpd = useCallback(async () => {
+    setUpdLoading(true);
+    setUpdError('');
+    try {
+      const data = await apiRequest('/autoservice/upd-documents');
+      const nextData = Array.isArray(data) ? data : [];
+      setUpdDocs(nextData);
+      writeStaleCache(`aso-rep-upd:${repCacheScope}`, nextData);
+    } catch (e) {
+      setUpdError(e?.message || 'Не удалось загрузить УПД');
+    } finally {
+      setUpdLoading(false);
+    }
+  }, [repCacheScope]);
+
+  const openUpdEdit = useCallback((doc) => {
+    setUpdEditDoc(doc);
+    setUpdEditNumber(String(doc.number ?? ''));
+    setUpdEditDate(doc.doc_date ? String(doc.doc_date).slice(0, 10) : '');
+    setUpdFormError('');
+  }, []);
+
+  const closeUpdEdit = useCallback(() => {
+    if (updSaving) return;
+    setUpdEditDoc(null);
+    setUpdFormError('');
+  }, [updSaving]);
+
+  const saveUpdEdit = useCallback(async () => {
+    if (!updEditDoc) return;
+    const number = parseInt(String(updEditNumber).trim(), 10);
+    if (!Number.isFinite(number) || number < 1) {
+      setUpdFormError('Укажите корректный номер УПД');
+      return;
+    }
+    if (!updEditDate) {
+      setUpdFormError('Укажите дату УПД');
+      return;
+    }
+    setUpdSaving(true);
+    setUpdFormError('');
+    try {
+      const updated = await apiRequest(`/autoservice/upd-documents/${updEditDoc.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ number, doc_date: updEditDate }),
+      });
+      setUpdDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      setUpdEditDoc(null);
+    } catch (e) {
+      setUpdFormError(e?.message || 'Не удалось сохранить УПД');
+    } finally {
+      setUpdSaving(false);
+    }
+  }, [updEditDoc, updEditNumber, updEditDate]);
+
+  const openUpdPrint = useCallback((doc) => {
+    if (!doc?.repair_order_id) return;
+    window.open(
+      `/autoservice/orders/${doc.repair_order_id}/print/upd?updId=${doc.id}`,
+      '_blank',
+      'noopener',
+    );
+  }, []);
+
   const openOrderView = useCallback(async (orderId) => {
     setViewOrderLoading(true);
     setViewOrder(null);
@@ -699,6 +780,12 @@ export default function AutoserviceReportsPage() {
   }, [tab, loadRosskoSales]);
 
   useEffect(() => {
+    if (tab === 'upd') {
+      loadUpd();
+    }
+  }, [tab, loadUpd]);
+
+  useEffect(() => {
     debouncedSetEconomicsSearch(economicsSearchInput);
   }, [economicsSearchInput, debouncedSetEconomicsSearch]);
 
@@ -729,10 +816,11 @@ export default function AutoserviceReportsPage() {
       else if (tab === 'economics') loadEconomics();
       else if (tab === 'warehouse-stock') loadWarehouseStock();
       else if (tab === 'rossko-sales') loadRosskoSales();
+      else if (tab === 'upd') loadUpd();
     };
     window.addEventListener(MOBILE_PULL_REFRESH_EVENT, onPullRefresh);
     return () => window.removeEventListener(MOBILE_PULL_REFRESH_EVENT, onPullRefresh);
-  }, [tab, loadPayroll, loadEconomics, loadWarehouseStock, loadRosskoSales]);
+  }, [tab, loadPayroll, loadEconomics, loadWarehouseStock, loadRosskoSales, loadUpd]);
 
   const payrollRows = payroll.employees || [];
   const economicsItems = economics.items || [];
@@ -741,6 +829,28 @@ export default function AutoserviceReportsPage() {
   const warehouseStockSummary = warehouseStock.summary || EMPTY_WAREHOUSE_STOCK.summary;
   const rosskoSalesItems = rosskoSales.items || [];
   const rosskoSalesSummary = rosskoSales.summary || EMPTY_ROSSKO_SALES.summary;
+
+  const updYears = useMemo(() => {
+    const years = new Set(updDocs.map((d) => d.year).filter(Boolean));
+    years.add(new Date().getFullYear());
+    return [...years].sort((a, b) => b - a);
+  }, [updDocs]);
+
+  const filteredUpdDocs = useMemo(() => {
+    const term = updSearch.trim().toLowerCase();
+    return updDocs.filter((doc) => {
+      if (updYear && String(doc.year) !== updYear) return false;
+      if (!term) return true;
+      return [doc.number, doc.order_number, doc.buyer_name]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(term));
+    });
+  }, [updDocs, updYear, updSearch]);
+
+  const updTotalSum = useMemo(
+    () => filteredUpdDocs.reduce((sum, doc) => sum + (Number(doc.total_amount) || 0), 0),
+    [filteredUpdDocs],
+  );
 
   const toggleEmployeeExpand = (employeeId) => {
     setExpandedEmployeeId((prev) => (prev === employeeId ? null : employeeId));
@@ -812,6 +922,21 @@ export default function AutoserviceReportsPage() {
                 <>
                   <p className="text-2xl font-bold tabular-nums leading-none text-ink">
                     {formatFinanceCurrency(rosskoSalesSummary.organization_income)}
+                  </p>
+                </>
+              )}
+            </div>
+          ) : tab === 'upd' ? (
+            <div className="text-right">
+              {updLoading && !updDocs.length ? (
+                <Skeleton className="ml-auto h-8 w-24" />
+              ) : (
+                <>
+                  <p className="text-2xl font-bold tabular-nums leading-none text-ink">
+                    {formatFinanceCurrency(updTotalSum)}
+                  </p>
+                  <p className="mt-1.5 text-xs text-ink-muted sm:text-sm">
+                    {filteredUpdDocs.length} док. за {updYear || 'все годы'}
                   </p>
                 </>
               )}
@@ -1709,7 +1834,202 @@ export default function AutoserviceReportsPage() {
             </div>
           )}
         </>
+      ) : tab === 'upd' ? (
+        <>
+          <ReportsToolbar>
+            <ReportsToolbarSlot>
+              <AutoserviceLiveSearchField
+                value={updSearch}
+                onChange={setUpdSearch}
+                placeholder="Номер УПД, заказ-наряд, покупатель"
+                ariaLabel="Поиск УПД"
+              />
+            </ReportsToolbarSlot>
+            <select
+              value={updYear}
+              onChange={(e) => setUpdYear(e.target.value)}
+              className={`${warehousePillControlClass} shrink-0`}
+              aria-label="Год"
+            >
+              <option value="">Все годы</option>
+              {updYears.map((year) => (
+                <option key={year} value={String(year)}>{year}</option>
+              ))}
+            </select>
+          </ReportsToolbar>
+
+          {updError ? (
+            <div className="rounded-sg bg-danger-50 px-4 py-3 text-sm text-danger-700">{updError}</div>
+          ) : null}
+
+          {updLoading && !updDocs.length ? (
+            <div className="space-y-2">
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+              <Skeleton className="h-12 w-full" />
+            </div>
+          ) : !filteredUpdDocs.length ? (
+            <EmptyState
+              illustration="empty"
+              title="Нет данных"
+              description="УПД за выбранный период не найдены. Создайте УПД из карточки заказ-наряда."
+            />
+          ) : (
+            <>
+              <div className="space-y-3 md:hidden">
+                {filteredUpdDocs.map((doc) => (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => openUpdEdit(doc)}
+                    className="block w-full rounded-sg-lg border border-line bg-surface px-3 py-3 text-left"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-semibold text-ink">
+                        УПД №{doc.number} от {formatServerDate(doc.doc_date)}
+                      </p>
+                      <p className="shrink-0 text-sm font-semibold tabular-nums text-ink">
+                        {formatFinanceCurrency(doc.total_amount)}
+                      </p>
+                    </div>
+                    <div className="mt-1 grid grid-cols-2 gap-2 text-xs text-ink-muted">
+                      <ReportField label="Заказ-наряд">{doc.order_number || '—'}</ReportField>
+                      <ReportField label="Покупатель">
+                        <span className="block truncate">{doc.buyer_name || '—'}</span>
+                      </ReportField>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="hidden md:block">
+                <div className={autoserviceListTableWrapClass}>
+                  <table className={autoserviceListTableClass}>
+                    <thead>
+                      <tr className={autoserviceListTheadRowClass}>
+                        <th className={`w-20 whitespace-nowrap ${autoserviceListThClass}`}>№</th>
+                        <th className={`w-28 whitespace-nowrap ${autoserviceListThClass}`}>Дата</th>
+                        <th className={`w-32 whitespace-nowrap ${autoserviceListThClass}`}>Заказ-наряд</th>
+                        <th className={`min-w-0 ${autoserviceListThClass}`}>Покупатель</th>
+                        <th className={`w-32 whitespace-nowrap ${autoserviceListThRightClass}`}>Сумма</th>
+                        <th className={`w-40 whitespace-nowrap ${autoserviceListThClass}`}>Создал</th>
+                      </tr>
+                    </thead>
+                    <tbody className={autoserviceListTbodyClass}>
+                      {filteredUpdDocs.map((doc) => (
+                        <tr
+                          key={doc.id}
+                          className={autoserviceListTrClickableClass}
+                          onClick={() => openUpdEdit(doc)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              openUpdEdit(doc);
+                            }
+                          }}
+                          tabIndex={0}
+                          role="button"
+                          aria-label={`УПД №${doc.number} от ${formatServerDate(doc.doc_date)}`}
+                        >
+                          <td className={`w-20 whitespace-nowrap ${autoserviceListTdClass} font-semibold tabular-nums`}>
+                            №{doc.number}
+                          </td>
+                          <td className={`w-28 whitespace-nowrap ${autoserviceListTdClass} tabular-nums text-ink-muted`}>
+                            {formatServerDate(doc.doc_date)}
+                          </td>
+                          <td className={`w-32 whitespace-nowrap ${autoserviceListTdClass}`}>
+                            {doc.order_number || '—'}
+                          </td>
+                          <td className={autoserviceListTdClass}>
+                            <div className="w-0 min-w-full truncate text-ink-muted">{doc.buyer_name || '—'}</div>
+                          </td>
+                          <td className={`w-32 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums font-semibold`}>
+                            {formatFinanceCurrency(doc.total_amount)}
+                          </td>
+                          <td className={`w-40 whitespace-nowrap ${autoserviceListTdClass} text-ink-muted`}>
+                            <div className="w-0 min-w-full truncate">
+                              {doc.created_by_name || '—'}
+                              {doc.created_at ? ` · ${formatServerDate(doc.created_at)}` : ''}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </>
       ) : null}
+      <Modal
+        open={Boolean(updEditDoc)}
+        onClose={closeUpdEdit}
+        title={updEditDoc ? `УПД №${updEditDoc.number}` : 'УПД'}
+        size="sm"
+        wrapperClassName="z-[120]"
+      >
+        {updEditDoc ? (
+          <div className="space-y-4">
+            <div className="space-y-1 text-sm text-ink-muted">
+              <p>Заказ-наряд: <span className="text-ink">{updEditDoc.order_number || '—'}</span></p>
+              <p>Покупатель: <span className="text-ink">{updEditDoc.buyer_name || '—'}</span></p>
+              <p>Сумма: <span className="text-ink">{formatFinanceCurrency(updEditDoc.total_amount)}</span></p>
+            </div>
+            <label className="block text-xs font-medium text-ink-soft">
+              Номер УПД
+              <input
+                type="number"
+                min="1"
+                step="1"
+                inputMode="numeric"
+                value={updEditNumber}
+                onChange={(e) => setUpdEditNumber(e.target.value)}
+                disabled={updSaving}
+                className="sg-pill-input mt-1 w-full"
+              />
+            </label>
+            <label className="block text-xs font-medium text-ink-soft">
+              Дата УПД
+              <input
+                type="date"
+                value={updEditDate}
+                onChange={(e) => setUpdEditDate(e.target.value)}
+                disabled={updSaving}
+                className="sg-pill-input sg-native-date-input mt-1 w-full"
+              />
+            </label>
+            {updFormError ? <p className="text-sm text-danger-600">{updFormError}</p> : null}
+            <div className="flex flex-wrap justify-end gap-2">
+              {updEditDoc.repair_order_id ? (
+                <button
+                  type="button"
+                  onClick={() => openUpdPrint(updEditDoc)}
+                  className={warehousePillButtonClass}
+                >
+                  Печать
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={closeUpdEdit}
+                disabled={updSaving}
+                className={warehousePillButtonClass}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={saveUpdEdit}
+                disabled={updSaving}
+                className={warehousePrimaryButtonClass}
+              >
+                {updSaving ? 'Сохранение…' : 'Сохранить'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </Modal>
       <RepairOrderViewModal
         order={viewOrder}
         loading={viewOrderLoading}

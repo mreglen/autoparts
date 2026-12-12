@@ -73,6 +73,7 @@ from app.db.schema_patches import (
     ensure_autoservice_warehouse_expenses_repair_order_id,
     ensure_autoservice_warehouse_item_internal_key,
     ensure_autoservice_document_buyers_table,
+    ensure_autoservice_upd_documents_table,
     ensure_product_reserved_qty_column,
     ensure_repair_order_shop_parts_autoservice_stock,
     ensure_repair_order_shop_parts_warehouse_receipt_id,
@@ -225,6 +226,7 @@ import app.models.organization_ai_description_access  # noqa: F401 — AI descri
 import app.models.product_draft  # noqa: F401 — product drafts
 import app.models.user_engagement  # noqa: F401 — favorites, views, subscriptions
 import app.models.autoservice_warehouse  # noqa: F401 — autoservice warehouse
+import app.models.autoservice_upd_document  # noqa: F401 — УПД registry
 import app.models.organization_employee  # noqa: F401 — unified org employee cards
 import app.models.payment_method  # noqa: F401 — org payment methods
 from fastapi.requests import Request
@@ -338,6 +340,7 @@ try:
     ensure_autoservice_warehouse_expenses_repair_order_id()
     ensure_autoservice_warehouse_item_internal_key()
     ensure_autoservice_document_buyers_table()
+    ensure_autoservice_upd_documents_table()
     ensure_product_reserved_qty_column()
     ensure_repair_order_shop_parts_autoservice_stock()
     ensure_repair_order_shop_parts_warehouse_receipt_id()

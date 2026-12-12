@@ -717,6 +717,9 @@ export default function RepairOrderViewModal({
   const [completeConfirmOpen, setCompleteConfirmOpen] = useState(false);
   const [printPickerOpen, setPrintPickerOpen] = useState(false);
   const [printDoc, setPrintDoc] = useState(null);
+  const [printUpdId, setPrintUpdId] = useState(null);
+  const [updCreating, setUpdCreating] = useState(false);
+  const [updError, setUpdError] = useState('');
   const printOverlayRef = useRef(null);
   const [orderPayments, setOrderPayments] = useState([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
@@ -751,6 +754,9 @@ export default function RepairOrderViewModal({
     setCompleteConfirmOpen(false);
     setPrintPickerOpen(false);
     setPrintDoc(null);
+    setPrintUpdId(null);
+    setUpdCreating(false);
+    setUpdError('');
     setOrderPayments([]);
     setPaymentsError('');
     setCancelTarget(null);
@@ -784,10 +790,33 @@ export default function RepairOrderViewModal({
     };
   }, [printOpen]);
 
-  const openPrintDoc = useCallback((doc) => {
+  const openPrintDoc = useCallback((doc, updId = null) => {
     setPrintPickerOpen(false);
     setPrintDoc(doc);
+    setPrintUpdId(doc === 'upd' ? updId : null);
   }, []);
+
+  const closePrintDoc = useCallback(() => {
+    setPrintDoc(null);
+    setPrintUpdId(null);
+  }, []);
+
+  const handleCreateUpd = useCallback(async () => {
+    if (!order?.id || updCreating) return;
+    setUpdCreating(true);
+    setUpdError('');
+    try {
+      const created = await apiRequest('/autoservice/upd-documents', {
+        method: 'POST',
+        body: JSON.stringify({ repair_order_id: order.id }),
+      });
+      openPrintDoc('upd', created?.id ?? null);
+    } catch (e) {
+      setUpdError(e?.message || 'Не удалось создать УПД');
+    } finally {
+      setUpdCreating(false);
+    }
+  }, [order?.id, updCreating, openPrintDoc]);
 
   const loadClientVehicles = useCallback(async (clientId) => {
     if (!clientId) return;
@@ -1196,7 +1225,7 @@ export default function RepairOrderViewModal({
                   onClick={() => setPrintPickerOpen(true)}
                   className={secondaryBtnClass}
                 >
-                  Печать
+                  Документы
                 </button>
               ) : null}
               {onEdit && !payOpen && order?.status !== 'completed' && order?.status !== 'cancelled' ? (
@@ -1446,16 +1475,25 @@ export default function RepairOrderViewModal({
         >
           Заказ-наряд
         </button>
-        <button
-          type="button"
-          className={`${secondaryBtnClass} w-full`}
-          onClick={() => openPrintDoc('upd')}
-        >
-          УПД
-        </button>
-        <button type="button" disabled className={`${secondaryBtnClass} w-full cursor-not-allowed opacity-50`}>
-          ТОРГ-12
-        </button>
+        <div className="flex w-full gap-2">
+          <button
+            type="button"
+            className={`${secondaryBtnClass} min-w-0 flex-1`}
+            onClick={() => openPrintDoc('upd')}
+          >
+            УПД
+          </button>
+          <button
+            type="button"
+            className={`${secondaryBtnClass} shrink-0 px-3`}
+            onClick={handleCreateUpd}
+            disabled={updCreating}
+            title="Создать УПД"
+            aria-label="Создать УПД"
+          >
+            {updCreating ? '…' : '+'}
+          </button>
+        </div>
         <button
           type="button"
           className={`${secondaryBtnClass} w-full`}
@@ -1575,6 +1613,7 @@ export default function RepairOrderViewModal({
       </div>
     </Modal>
     <Toast message={cancelError} variant="error" onClose={() => setCancelError('')} />
+    <Toast message={updError} variant="error" onClose={() => setUpdError('')} />
 
     <Suspense fallback={null}>
       <LazyClientProfileModal
@@ -1629,13 +1668,13 @@ export default function RepairOrderViewModal({
               fallback={<p className="p-6 text-sm text-ink-muted">Загрузка документа…</p>}
             >
               {printDoc === 'order' ? (
-                <LazyRepairOrderPrintPage orderId={order.id} onClose={() => setPrintDoc(null)} />
+                <LazyRepairOrderPrintPage orderId={order.id} onClose={closePrintDoc} />
               ) : null}
               {printDoc === 'upd' ? (
-                <LazyRepairOrderUpdPrintPage orderId={order.id} onClose={() => setPrintDoc(null)} />
+                <LazyRepairOrderUpdPrintPage orderId={order.id} updId={printUpdId} onClose={closePrintDoc} />
               ) : null}
               {printDoc === 'invoice' ? (
-                <LazyRepairOrderInvoicePrintPage orderId={order.id} onClose={() => setPrintDoc(null)} />
+                <LazyRepairOrderInvoicePrintPage orderId={order.id} onClose={closePrintDoc} />
               ) : null}
             </Suspense>
           </div>,
