@@ -59,8 +59,10 @@ def _apply_party_fields(row: AutoserviceClientParty, data: dict) -> None:
         row.kpp = _digits_or_none(data["kpp"], 9)
     if "ogrn" in data:
         row.ogrn = _digits_or_none(data["ogrn"], 15)
-    if row.person_type == "ie":
+    if row.person_type != "legal":
         row.kpp = None
+    if row.person_type == "individual":
+        row.ogrn = None
 
 
 def sync_client_requisites_from_parties(db: Session, client: AutoserviceClient) -> None:

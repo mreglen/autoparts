@@ -2,33 +2,42 @@ import { apiRequest } from './apiClient';
 import { innKpp } from './updDocument';
 
 export const PARTY_TYPE_LABELS = {
+  individual: 'Физлицо',
   legal: 'Юрлицо',
   ie: 'ИП',
 };
 
+export const PARTY_TYPE_ORDER = ['individual', 'legal', 'ie'];
+
 export function partyTypeLabel(personType) {
-  return PARTY_TYPE_LABELS[personType] || 'Юрлицо';
+  return PARTY_TYPE_LABELS[personType] || 'Физлицо';
 }
 
-export function emptyPartyForm(party = null) {
+export function normalizePartyType(value) {
+  return value === 'legal' || value === 'ie' ? value : 'individual';
+}
+
+export function emptyPartyForm(party = null, personType = null) {
+  const type = personType || party?.person_type || 'individual';
   return {
-    person_type: party?.person_type === 'ie' ? 'ie' : 'legal',
+    person_type: normalizePartyType(type),
     legal_name: party?.legal_name || '',
     address: party?.address || '',
     inn: party?.inn || '',
-    kpp: party?.person_type === 'legal' ? party?.kpp || '' : '',
-    ogrn: party?.ogrn || '',
+    kpp: type === 'legal' ? party?.kpp || '' : '',
+    ogrn: type === 'individual' ? '' : party?.ogrn || '',
   };
 }
 
 export function partyToPayload(form) {
+  const personType = normalizePartyType(form?.person_type);
   return {
-    person_type: form?.person_type === 'ie' ? 'ie' : 'legal',
+    person_type: personType,
     legal_name: String(form?.legal_name || '').trim() || null,
     address: String(form?.address || '').trim() || null,
     inn: String(form?.inn || '').replace(/\D/g, '') || null,
-    kpp: form?.person_type === 'ie' ? null : (String(form?.kpp || '').replace(/\D/g, '') || null),
-    ogrn: String(form?.ogrn || '').replace(/\D/g, '') || null,
+    kpp: personType === 'legal' ? (String(form?.kpp || '').replace(/\D/g, '') || null) : null,
+    ogrn: personType === 'individual' ? null : (String(form?.ogrn || '').replace(/\D/g, '') || null),
   };
 }
 
@@ -67,10 +76,10 @@ export async function deleteClientParty(clientId, partyId) {
 export function partyBuyerName(party, clientName) {
   if (!party) return '';
   const legal = String(party.legal_name || '').trim();
-  if (party.person_type === 'legal') return legal || String(clientName || '').trim();
-  if (legal) return legal;
   const name = String(clientName || '').trim();
-  return name ? `ИП ${name}` : '';
+  if (party.person_type === 'legal') return legal || name;
+  if (party.person_type === 'ie') return legal || (name ? `ИП ${name}` : '');
+  return legal || name;
 }
 
 export function partyToBuyerFields(party, client) {

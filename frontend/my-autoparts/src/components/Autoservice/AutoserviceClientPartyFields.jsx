@@ -1,11 +1,19 @@
 import { useState } from 'react';
 import { Button, FieldHint, FieldLabel, Input, NumericInput, Textarea } from '../UI';
 import { lookupRequisitesByInn } from '../../utils/checkoLookup';
-import { PARTY_TYPE_LABELS } from '../../utils/autoserviceClientParties';
+import { normalizePartyType } from '../../utils/autoserviceClientParties';
 
-function cx(...parts) {
-  return parts.filter(Boolean).join(' ');
-}
+const NAME_LABELS = {
+  individual: 'ФИО',
+  legal: 'Наименование организации',
+  ie: 'Наименование ИП',
+};
+
+const NAME_PLACEHOLDERS = {
+  individual: 'Иванов Иван Иванович',
+  legal: 'ООО «Ромашка»',
+  ie: 'ИП Иванов Иван Иванович',
+};
 
 export default function AutoserviceClientPartyFields({
   form,
@@ -13,14 +21,15 @@ export default function AutoserviceClientPartyFields({
   disabled = false,
   idPrefix = 'party',
 }) {
-  const personType = form?.person_type === 'ie' ? 'ie' : 'legal';
+  const personType = normalizePartyType(form?.person_type);
   const setField = (name, value) => onChange?.({ ...form, [name]: value });
   const [innLookupBusy, setInnLookupBusy] = useState(false);
   const [innLookupError, setInnLookupError] = useState('');
   const [innLookupInfo, setInnLookupInfo] = useState('');
+  const canLookup = personType !== 'individual';
 
   const handleInnLookup = async () => {
-    if (innLookupBusy || disabled) return;
+    if (innLookupBusy || disabled || !canLookup) return;
     setInnLookupBusy(true);
     setInnLookupError('');
     setInnLookupInfo('');
@@ -54,45 +63,20 @@ export default function AutoserviceClientPartyFields({
   return (
     <div className="space-y-4">
       <div>
-        <FieldLabel>Тип</FieldLabel>
-        <div className="grid grid-cols-2 gap-1 rounded-sg-sm border border-line bg-surface-muted p-1">
-          {Object.entries(PARTY_TYPE_LABELS).map(([id, label]) => {
-            const active = personType === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                disabled={disabled}
-                onClick={() => setField('person_type', id)}
-                className={cx(
-                  'rounded-md px-2 py-2 text-sm font-medium transition',
-                  active
-                    ? 'bg-surface text-ink shadow-sm'
-                    : 'text-ink-muted hover:text-ink',
-                  disabled ? 'cursor-not-allowed opacity-60' : '',
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <FieldLabel htmlFor={`${idPrefix}-legal-name`}>
-          {personType === 'legal' ? 'Наименование организации' : 'Наименование ИП'}
-        </FieldLabel>
+        <FieldLabel htmlFor={`${idPrefix}-legal-name`}>{NAME_LABELS[personType]}</FieldLabel>
         <Input
           id={`${idPrefix}-legal-name`}
           value={form?.legal_name || ''}
           onChange={(e) => setField('legal_name', e.target.value)}
-          placeholder={personType === 'legal' ? 'ООО «Ромашка»' : 'ИП Иванов Иван Иванович'}
+          placeholder={NAME_PLACEHOLDERS[personType]}
           disabled={disabled}
           maxLength={255}
         />
         {personType === 'ie' ? (
           <FieldHint>Если пусто, в документах будет «ИП» и ФИО клиента</FieldHint>
+        ) : null}
+        {personType === 'individual' ? (
+          <FieldHint>Если пусто, в документах будет ФИО клиента</FieldHint>
         ) : null}
       </div>
 
@@ -120,17 +104,19 @@ export default function AutoserviceClientPartyFields({
               placeholder="10–12 цифр"
               disabled={disabled}
             />
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="shrink-0"
-              loading={innLookupBusy}
-              disabled={disabled}
-              onClick={handleInnLookup}
-            >
-              Найти
-            </Button>
+            {canLookup ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="shrink-0"
+                loading={innLookupBusy}
+                disabled={disabled}
+                onClick={handleInnLookup}
+              >
+                Найти
+              </Button>
+            ) : null}
           </div>
           {innLookupError ? <FieldHint error>{innLookupError}</FieldHint> : null}
           {innLookupInfo ? <FieldHint>{innLookupInfo}</FieldHint> : null}
@@ -148,17 +134,19 @@ export default function AutoserviceClientPartyFields({
             />
           </div>
         ) : null}
-        <div>
-          <FieldLabel htmlFor={`${idPrefix}-ogrn`}>{personType === 'legal' ? 'ОГРН' : 'ОГРНИП'}</FieldLabel>
-          <NumericInput
-            id={`${idPrefix}-ogrn`}
-            maxLength={personType === 'legal' ? 13 : 15}
-            value={form?.ogrn || ''}
-            onChange={(e) => setField('ogrn', e.target.value)}
-            placeholder={personType === 'legal' ? '13 цифр' : '15 цифр'}
-            disabled={disabled}
-          />
-        </div>
+        {personType !== 'individual' ? (
+          <div>
+            <FieldLabel htmlFor={`${idPrefix}-ogrn`}>{personType === 'legal' ? 'ОГРН' : 'ОГРНИП'}</FieldLabel>
+            <NumericInput
+              id={`${idPrefix}-ogrn`}
+              maxLength={personType === 'legal' ? 13 : 15}
+              value={form?.ogrn || ''}
+              onChange={(e) => setField('ogrn', e.target.value)}
+              placeholder={personType === 'legal' ? '13 цифр' : '15 цифр'}
+              disabled={disabled}
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   );

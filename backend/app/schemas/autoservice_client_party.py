@@ -6,8 +6,11 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 
+PartyPersonType = Literal["individual", "legal", "ie"]
+
+
 class AutoserviceClientPartyBase(BaseModel):
-    person_type: Literal["legal", "ie"] = "legal"
+    person_type: PartyPersonType = "legal"
     legal_name: Optional[str] = Field(default=None, max_length=255)
     address: Optional[str] = None
     inn: Optional[str] = Field(default=None, max_length=12)
@@ -20,7 +23,7 @@ class AutoserviceClientPartyCreate(AutoserviceClientPartyBase):
 
 
 class AutoserviceClientPartyUpdate(BaseModel):
-    person_type: Optional[Literal["legal", "ie"]] = None
+    person_type: Optional[PartyPersonType] = None
     legal_name: Optional[str] = Field(default=None, max_length=255)
     address: Optional[str] = None
     inn: Optional[str] = Field(default=None, max_length=12)

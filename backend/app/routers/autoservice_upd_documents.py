@@ -210,6 +210,9 @@ def create_upd_document(
     buyer_source_name = party.legal_name if party else (client.legal_name if client else None)
     buyer_source_type = party.person_type if party else (client.person_type if client else None)
     buyer_source_inn = party.inn if party else (client.inn if client else None)
+    buyer_plain_name = client.name if client else None
+    if party is not None and party.person_type == "individual":
+        buyer_plain_name = party.legal_name or buyer_plain_name
     row = AutoserviceUpdDocument(
         organization_id=org_id,
         year=year,
@@ -218,7 +221,7 @@ def create_upd_document(
         repair_order_id=order.id,
         order_number=order.order_number,
         buyer_name=(
-            buyer_name(buyer_source_type, client.name if client else None, buyer_source_name)[:255]
+            buyer_name(buyer_source_type, buyer_plain_name, buyer_source_name)[:255]
             if client
             else None
         ),
