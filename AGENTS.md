@@ -194,6 +194,13 @@ sudo update
 - **Сборка:** EAS Build для iOS → `eas build --platform ios` → загрузи `.ipa` в App Store Connect
 - **Настройки автообновления:** таблица `site_settings` (`mobile_min_app_version`, `mobile_apk_version`, `mobile_apk_url`, `mobile_apk_notes`) → `/api/mobile/meta` (публичный)
 
+### 5.7 Фичефлаги и системные заметки
+
+- `NEW_PARTS_SEO_SYNC_ENABLED=false` (backend `.env`) — выключает генерацию новых Rossko SEO-карточек: APScheduler не регистрирует джобы `new_parts_seo_sync_batch`/`seo_rossko_seed_precheck`/`seo_tecdoc_harvest`/`seo_rossko_seed_populate*`, а сами celery-таски возвращают `{skipped: 'disabled'}` (гасит backlog из очереди). `refresh_new_parts_seo_cards` НЕ выключается — существующие карточки продолжают обновлять цены/остатки, страницы работают. Данные не удаляются. Установлено на проде 12.12.2026 для снижения CPU-нагрузки.
+- Schema-patches в `main.py` выполняются под `pg_advisory_lock(7451217)` — воркеры gunicorn накатывают их последовательно (раньше дедлоки на конкурентных UPDATE/CREATE INDEX роняли бут в restart-цикл). Патч `ensure_repair_order_numbers_per_org` считается применённым, если существует `uq_repair_orders_org_order_number_year`.
+- Серверный journald ограничен `SystemMaxUse=300M` (`/etc/systemd/journald.conf`); snap `refresh.retain=2`.
+- Диагностика нагрузки: `docs/ops/server-load-2026-12-12.md`.
+
 ## 6. Соглашения по коду
 
 ### 6.1 Общие
