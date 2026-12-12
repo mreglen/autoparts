@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, time
-from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP
+from decimal import Decimal, ROUND_CEILING, ROUND_HALF_UP
 
 from fastapi import HTTPException, status
 from sqlalchemy import case, func, or_
@@ -43,26 +43,18 @@ def _line_sum(qty: int, unit_price: Decimal | int | float | str) -> Decimal:
 def _price_with_markup(
     unit_price: Decimal | int | float | str,
     markup_percent: Decimal | int | float | str,
-    *,
-    floor_rubles: bool = False,
 ) -> Decimal:
     price = _money(unit_price)
     markup = Decimal(str(markup_percent))
     result = price * (Decimal("1") + markup / Decimal("100"))
-    if floor_rubles:
-        return result.quantize(Decimal("1"), rounding=ROUND_DOWN).quantize(_TWOPLACES)
-    return _money(result)
+    return result.quantize(Decimal("1"), rounding=ROUND_CEILING).quantize(_TWOPLACES)
 
 
 def _effective_shop_unit_price(part: RepairOrderShopPart) -> Decimal:
     override = getattr(part, "client_unit_price_override", None)
     if override is not None:
         return _money(override)
-    return _price_with_markup(
-        part.unit_price,
-        part.markup_percent,
-        floor_rubles=part.source == "rossko",
-    )
+    return _price_with_markup(part.unit_price, part.markup_percent)
 
 
 def _shop_line_sum(
