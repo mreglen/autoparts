@@ -8061,3 +8061,23 @@ def ensure_users_cabinet_access_columns() -> None:
             )
         )
     logger.info("Applied users cabinet access columns patch")
+
+
+def ensure_evak_users_username_email_length() -> None:
+    """Allow evak admin usernames to store full email addresses."""
+    inspector = inspect(engine)
+    if "evak_users" not in inspector.get_table_names():
+        return
+    columns = {col["name"]: col for col in inspector.get_columns("evak_users")}
+    username_column = columns.get("username")
+    if not username_column:
+        return
+    length = getattr(username_column.get("type"), "length", None)
+    if length is None or length >= 255:
+        return
+    if engine.dialect.name != "postgresql":
+        return
+
+    with engine.begin() as conn:
+        conn.execute(text("ALTER TABLE evak_users ALTER COLUMN username TYPE VARCHAR(255)"))
+    logger.info("Applied evak_users username length patch")
