@@ -27,6 +27,7 @@ export default function AutoserviceSearchableSelect({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [listPos, setListPos] = useState(null);
+  const [activeIndex, setActiveIndex] = useState(-1);
 
   const updateListPos = useCallback(() => {
     const rect = rootRef.current?.getBoundingClientRect();
@@ -85,6 +86,73 @@ export default function AutoserviceSearchableSelect({
 
   const displayValue = open ? query : selected?.label || '';
   const listEmptyMessage = options.length === 0 ? emptyMessage : noResultsMessage;
+  const itemCount = filtered.length + (onAddClick ? 1 : 0);
+
+  useEffect(() => {
+    if (!open) {
+      setActiveIndex(-1);
+      return;
+    }
+    const el = activeIndex >= 0
+      ? listRef.current?.querySelector(`[data-opt-index="${activeIndex}"]`)
+      : null;
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, open, filtered]);
+
+  const chooseOption = (o) => {
+    onChange(String(o.value));
+    setOpen(false);
+    setQuery('');
+    setActiveIndex(-1);
+  };
+
+  const chooseAdd = () => {
+    setOpen(false);
+    setQuery('');
+    setActiveIndex(-1);
+    onAddClick();
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      if (open) {
+        e.preventDefault();
+        setOpen(false);
+        setQuery('');
+        setActiveIndex(-1);
+      }
+      return;
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        setActiveIndex(e.key === 'ArrowDown' ? 0 : Math.max(0, itemCount - 1));
+        return;
+      }
+      if (itemCount === 0) return;
+      setActiveIndex((i) => {
+        const next = e.key === 'ArrowDown' ? i + 1 : i - 1;
+        if (next < 0) return itemCount - 1;
+        if (next >= itemCount) return 0;
+        return next;
+      });
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (!open) {
+        setOpen(true);
+        return;
+      }
+      if (activeIndex < 0 || activeIndex >= itemCount) return;
+      if (activeIndex < filtered.length) {
+        chooseOption(filtered[activeIndex]);
+      } else {
+        chooseAdd();
+      }
+    }
+  };
 
   return (
     <div ref={rootRef} className={`relative min-w-0 ${className}`}>
@@ -101,10 +169,12 @@ export default function AutoserviceSearchableSelect({
         }}
         onFocus={() => {
           setOpen(true);
+          setActiveIndex(-1);
           if (!remoteSearch) {
             setQuery('');
           }
         }}
+        onKeyDown={handleKeyDown}
         autoComplete="off"
       />
       {action ? (
@@ -125,19 +195,16 @@ export default function AutoserviceSearchableSelect({
               {searching ? 'Введите ещё символы или дождитесь результатов' : listEmptyMessage}
             </li>
           ) : (
-            filtered.map((o) => (
-              <li key={String(o.value) || '__empty__'}>
+            filtered.map((o, idx) => (
+              <li key={String(o.value) || '__empty__'} data-opt-index={idx}>
                 <button
                   type="button"
                   className={`block w-full min-h-11 px-4 py-2.5 text-left text-sm hover:bg-brand-50 lg:min-h-0 ${
                     String(o.value) === String(value) ? 'bg-brand-50 font-medium text-brand-700' : 'text-ink-soft'
-                  }`}
+                  } ${idx === activeIndex ? 'bg-brand-50' : ''}`}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    onChange(String(o.value));
-                    setOpen(false);
-                    setQuery('');
-                  }}
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onClick={() => chooseOption(o)}
                 >
                   <span className="block font-medium">{o.label}</span>
                   {o.hint ? (
@@ -148,16 +215,15 @@ export default function AutoserviceSearchableSelect({
             ))
           )}
           {onAddClick ? (
-            <li className="sticky bottom-0 border-t border-line-soft bg-surface">
+            <li className="sticky bottom-0 border-t border-line-soft bg-surface" data-opt-index={filtered.length}>
               <button
                 type="button"
-                className="flex w-full min-h-11 items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-brand-600 hover:bg-brand-50 lg:min-h-0"
+                className={`flex w-full min-h-11 items-center gap-2 px-4 py-2.5 text-left text-sm font-medium text-brand-600 hover:bg-brand-50 lg:min-h-0 ${
+                  activeIndex === filtered.length ? 'bg-brand-50' : ''
+                }`}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  setOpen(false);
-                  setQuery('');
-                  onAddClick();
-                }}
+                onMouseEnter={() => setActiveIndex(filtered.length)}
+                onClick={chooseAdd}
               >
                 <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden>
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />

@@ -119,9 +119,6 @@ export default function ClientPartiesSection({ clientId, clientName, disabled = 
       <div className="mb-2 flex items-center justify-between gap-2">
         <div>
           <p className="text-sm font-semibold text-ink">Контрагенты</p>
-          <p className="text-xs text-ink-muted">
-            Физлица, юрлица и ИП для документов (УПД и др.). ИНН юрлица/ИП ищется автоматически.
-          </p>
         </div>
         <Button
           type="button"
@@ -137,9 +134,7 @@ export default function ClientPartiesSection({ clientId, clientName, disabled = 
       {loading ? (
         <p className="text-xs text-ink-muted">Загрузка…</p>
       ) : !parties.length ? (
-        <p className="text-xs text-ink-muted">
-          Не добавлено — УПД для этого клиента недоступен, пока не добавите контрагента.
-        </p>
+        <p className="text-xs text-ink-muted">Нет контрагентов</p>
       ) : (
         <div className="divide-y divide-line rounded-sg-sm border border-line bg-surface">
           {parties.map((party) => (

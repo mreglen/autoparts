@@ -1698,6 +1698,10 @@ export default function AutoserviceOrderFormPage() {
     [vehicles, vehicleId],
   );
 
+  const hasVehicleSelection = Boolean(
+    vehicleId || pendingVehicleMake.trim() || pendingVehicleModel.trim(),
+  );
+
   const handleVehicleSelect = useCallback((nextVehicleId) => {
     const nextId = String(nextVehicleId);
     setVehicleId(nextId);
@@ -2350,6 +2354,9 @@ export default function AutoserviceOrderFormPage() {
     if (endIso && iso && new Date(endIso) <= new Date(iso)) {
       return 'Дата конца должна быть позже даты начала';
     }
+    if (hasVehicleSelection && (mileageKm === '' || mileageKm == null)) {
+      return 'Укажите пробег автомобиля';
+    }
     if (mileageKm !== '' && mileageKm != null) {
       const mileage = Number(mileageKm);
       if (!Number.isInteger(mileage) || mileage < 0) {
@@ -2804,7 +2811,7 @@ export default function AutoserviceOrderFormPage() {
               ) : null}
             </div>
             <div className="min-w-0 lg:col-span-1">
-              <FieldLabel optional>Пробег, км</FieldLabel>
+              <FieldLabel optional={!hasVehicleSelection}>Пробег, км</FieldLabel>
               <NumericInput
                 mode="numeric"
                 className={pillInputClass}
@@ -2814,7 +2821,7 @@ export default function AutoserviceOrderFormPage() {
                   setMileageKm(e.target.value);
                 }}
                 placeholder="Например, 85000"
-                disabled={!vehicleId}
+                disabled={!hasVehicleSelection}
               />
               {selectedVehicle?.mileage_km != null && selectedVehicle.mileage_km !== '' && !mileageKm ? (
                 <p className="mt-1 text-xs text-ink-muted">
