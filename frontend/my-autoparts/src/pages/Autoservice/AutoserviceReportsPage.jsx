@@ -1265,9 +1265,9 @@ export default function AutoserviceReportsPage() {
                     <tr className={autoserviceListTheadRowClass}>
                       <th className={`w-10 ${autoserviceListThClass}`} aria-hidden="true" />
                       <th className={`w-20 ${autoserviceListThClass}`}>Заказ</th>
-                      <th className={`w-44 ${autoserviceListThClass}`}>Клиент</th>
+                      <th className={`w-56 ${autoserviceListThClass}`}>Клиент</th>
                       <th className={`min-w-0 ${autoserviceListThClass}`}>Автомобиль</th>
-                      <th className={`w-24 whitespace-nowrap ${autoserviceListThClass}`}>Дата</th>
+                      <th className={`w-20 whitespace-nowrap ${autoserviceListThClass}`}>Дата</th>
                       <th className={`w-28 whitespace-nowrap ${autoserviceListThRightClass}`}>Сумма</th>
                       <th className={`w-24 whitespace-nowrap ${autoserviceListThRightClass}`}>Запчасти</th>
                       <th className={`w-24 whitespace-nowrap ${autoserviceListThRightClass}`}>Зарплата</th>
@@ -1311,7 +1311,7 @@ export default function AutoserviceReportsPage() {
                             <td className={autoserviceListTdClass}>
                               <div className="w-0 min-w-full truncate text-ink-muted">{vehicleLabel(row.vehicle)}</div>
                             </td>
-                            <td className={`w-24 whitespace-nowrap ${autoserviceListTdClass} tabular-nums text-ink-muted`}>
+                            <td className={`w-20 whitespace-nowrap ${autoserviceListTdClass} tabular-nums text-ink-muted`}>
                               {(row.report_date || row.scheduled_at) ? formatServerDate(row.report_date || row.scheduled_at) : '—'}
                             </td>
                             <td className={`w-28 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums font-semibold`}>
