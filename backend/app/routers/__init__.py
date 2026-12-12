@@ -97,6 +97,9 @@ from app.routers.admin_sms import router as admin_sms_router
 from app.routers.autoservice_caldav import router as autoservice_caldav_router
 from app.routers.mobile import router as mobile_router
 from app.routers.tasks import router as tasks_router
+from app.routers.evak_auth import router as evak_auth_router, sso_router as evak_sso_router
+from app.routers.evak_api import router as evak_api_router
+from app.routers.evak_geo import router as evak_geo_router
 
 
 
@@ -198,6 +201,10 @@ api_router.include_router(public_users_router)
 api_router.include_router(dadata_router)
 api_router.include_router(checko_router)
 api_router.include_router(dashboard_router)
+api_router.include_router(evak_auth_router)
+api_router.include_router(evak_sso_router)
+api_router.include_router(evak_api_router)
+api_router.include_router(evak_geo_router)
 api_router.include_router(user_engagement_router)
 api_router.include_router(admin_sms_router)
 api_router.include_router(mobile_router)

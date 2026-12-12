@@ -62,6 +62,7 @@ from app.models.autoservice_expense import AutoserviceExpense, AutoserviceExpens
 from app.models.organization_employee import OrganizationEmployee
 from app.models.employee_work_zone import EmployeeWorkZone
 from app.models.garage_vehicle import GarageVehicle
+from app.models.evak import EvakCompany, EvakUser, EvakTruck, EvakRide, EvakExpense, EvakSsoToken
 from app.models.garage_vehicle_mileage_history import GarageVehicleMileageHistory
 from app.models.inspection_booking import InspectionBooking
 from app.models.sms_message import SmsMessage
