@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     # DaData (подсказки адреса)
     DADATA_API_KEY: Optional[str] = None
 
+    # checko.ru (поиск реквизитов по ИНН)
+    CHECKO_API_KEY: Optional[str] = None
+
     # CalDAV (Radicale): синхронизация записей на осмотр → Календарь/Напоминания iPhone
     CALDAV_STORAGE_DIR: str = "/var/lib/radicale/collections/collection-root"
     RADICALE_HTUSER_FILE: str = "/etc/radicale/users"

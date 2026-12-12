@@ -87,6 +87,7 @@ from app.routers.public_organizations import router as public_organizations_rout
 from app.routers.public_users import router as public_users_router
 
 from app.routers.dadata import router as dadata_router
+from app.routers.checko import router as checko_router
 from app.routers.dashboard import router as dashboard_router
 from app.routers.public_new_parts_cards import router as public_new_parts_cards_router
 from app.routers.seo_landing_pages import router as seo_landing_pages_router
@@ -193,6 +194,7 @@ api_router.include_router(public_product_seo_router)
 api_router.include_router(public_organizations_router)
 api_router.include_router(public_users_router)
 api_router.include_router(dadata_router)
+api_router.include_router(checko_router)
 api_router.include_router(dashboard_router)
 api_router.include_router(user_engagement_router)
 api_router.include_router(admin_sms_router)

@@ -1,5 +1,7 @@
-import { FieldHint, FieldLabel, Input, NumericInput, Textarea, PhoneInput } from '../UI';
+import { useState } from 'react';
+import { Button, FieldHint, FieldLabel, Input, NumericInput, Textarea, PhoneInput } from '../UI';
 import { formatEmailInput } from '../../utils/contactValidation';
+import { lookupRequisitesByInn } from '../../utils/checkoLookup';
 import {
   CLIENT_PLACEHOLDERS,
   PERSON_TYPES,
@@ -20,6 +22,41 @@ export default function AutoserviceClientRequisitesFields({
   const personType = normalizePersonType(form?.person_type);
   const lockIdentity = !isGuest;
   const setField = (name, value) => onChange?.({ ...form, [name]: value });
+  const [innLookupBusy, setInnLookupBusy] = useState(false);
+  const [innLookupError, setInnLookupError] = useState('');
+  const [innLookupInfo, setInnLookupInfo] = useState('');
+
+  const handleInnLookup = async () => {
+    if (innLookupBusy || disabled) return;
+    setInnLookupBusy(true);
+    setInnLookupError('');
+    setInnLookupInfo('');
+    try {
+      const data = await lookupRequisitesByInn(form?.inn);
+      const status = String(data.status || '').trim();
+      if (status && !/действ/i.test(status)) {
+        setInnLookupInfo(`Внимание: статус контрагента — «${status}»`);
+      }
+      const isCompany = data.kind === 'company';
+      onChange?.({
+        ...form,
+        person_type: isCompany ? 'legal' : 'ie',
+        legal_name: isCompany
+          ? data.name
+          : data.name
+            ? `ИП ${data.name}`
+            : '',
+        address: data.address || form?.address || '',
+        inn: data.inn || form?.inn || '',
+        kpp: isCompany ? data.kpp || '' : '',
+        ogrn: data.ogrn || '',
+      });
+    } catch (err) {
+      setInnLookupError(err?.message || 'Не удалось найти организацию');
+    } finally {
+      setInnLookupBusy(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -148,14 +185,29 @@ export default function AutoserviceClientRequisitesFields({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <FieldLabel htmlFor={`${idPrefix}-inn`}>ИНН</FieldLabel>
-          <NumericInput
-            id={`${idPrefix}-inn`}
-            maxLength={12}
-            value={form?.inn || ''}
-            onChange={(e) => setField('inn', e.target.value)}
-            placeholder={CLIENT_PLACEHOLDERS.inn}
-            disabled={disabled}
-          />
+          <div className="flex gap-2">
+            <NumericInput
+              id={`${idPrefix}-inn`}
+              maxLength={12}
+              value={form?.inn || ''}
+              onChange={(e) => setField('inn', e.target.value)}
+              placeholder={CLIENT_PLACEHOLDERS.inn}
+              disabled={disabled}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="shrink-0"
+              loading={innLookupBusy}
+              disabled={disabled}
+              onClick={handleInnLookup}
+            >
+              Найти
+            </Button>
+          </div>
+          {innLookupError ? <FieldHint error>{innLookupError}</FieldHint> : null}
+          {innLookupInfo ? <FieldHint>{innLookupInfo}</FieldHint> : null}
         </div>
         {personType === 'legal' ? (
           <div>

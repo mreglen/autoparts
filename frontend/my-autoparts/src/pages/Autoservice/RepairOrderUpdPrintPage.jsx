@@ -14,6 +14,7 @@ import { Button, ConfirmDialog, EmptyState, Modal, Skeleton } from '../../compon
 import AutoserviceDocumentClientEditor from '../../components/Autoservice/AutoserviceDocumentClientEditor';
 import AutoservicePrintPreview from '../../components/Autoservice/AutoservicePrintPreview';
 import { downloadPrintSheetPdf, printDocumentSheet } from '../../utils/downloadPrintPdf';
+import { lookupRequisitesByInn } from '../../utils/checkoLookup';
 import {
   UPD_UNIT_META,
   formatUpdLongDate,
@@ -301,11 +302,11 @@ function parseUpdDocDate(value) {
   return new Date(y, m - 1, d);
 }
 
-function buildAutoForm(order, org, client, updDoc = null) {
+function buildAutoForm(order, org, client, updDoc = null, sellerKind = null) {
   const sellerName = org?.legal_name || org?.name || '';
   const sellerAddress = org?.legal_address || org?.address || '';
   const sellerInnKpp = innKpp(org?.inn, org?.kpp);
-  const sellerIsIp = /ип|индивидуальн/i.test(sellerName);
+  const sellerIsIp = sellerKind ? sellerKind === 'ip' : /ип|индивидуальн/i.test(sellerName);
   const directorName = org?.director_name || '';
   const accountantName = org?.accountant_name || '';
   const ogrnText = String(org?.ogrn || '').trim();
@@ -360,6 +361,9 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
   const [form, setForm] = useState(EMPTY_FORM);
   const [autoForm, setAutoForm] = useState(EMPTY_FORM);
   const [editOpen, setEditOpen] = useState(false);
+  const [sellerInnBusy, setSellerInnBusy] = useState(false);
+  const [sellerInnError, setSellerInnError] = useState('');
+  const [sellerInnInfo, setSellerInnInfo] = useState('');
   const [printHint, setPrintHint] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
   const [selectedUpdId, setSelectedUpdId] = useState(() => updIdProp || updParamId || null);
@@ -370,6 +374,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
   const [updCreating, setUpdCreating] = useState(false);
   const [updActionError, setUpdActionError] = useState('');
   const [draftMode, setDraftMode] = useState(Boolean(draftProp));
+  const [sellerKind, setSellerKind] = useState(null);
   const [nextUpdPreview, setNextUpdPreview] = useState(null);
   const [updConfirmOpen, setUpdConfirmOpen] = useState(false);
 
@@ -427,6 +432,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     setUpdDocs([]);
     setUpdActionError('');
     setNextUpdPreview(null);
+    setSellerKind(null);
     seeded.current = false;
   }, [orderId, selectedUpdId, draftMode]);
 
@@ -496,7 +502,14 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
 
   const handleCreateUpd = useCallback(() => {
     setUpdActionError('');
+    setSellerKind(null);
+    seeded.current = false;
     setDraftMode(true);
+  }, []);
+
+  const pickSellerKind = useCallback((kind) => {
+    setSellerKind(kind);
+    seeded.current = false;
   }, []);
 
   const applyCreatedUpdToForm = useCallback((created) => {
@@ -542,12 +555,13 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     }
     if (selectedUpdId && !updReady) return;
     if (draftMode && !nextUpdPreview) return;
+    if (draftMode && !sellerKind) return;
     if (orgId && !org) return;
-    const next = buildAutoForm(order, org, client, updDoc || draftUpdDoc);
+    const next = buildAutoForm(order, org, client, updDoc || draftUpdDoc, draftMode ? sellerKind : null);
     setAutoForm(next);
     setForm(next);
     seeded.current = true;
-  }, [order, org, orgId, client, selectedUpdId, updReady, updDoc, draftMode, nextUpdPreview, draftUpdDoc]);
+  }, [order, org, orgId, client, selectedUpdId, updReady, updDoc, draftMode, sellerKind, nextUpdPreview, draftUpdDoc]);
 
   const vatRate = orderVatRate(order);
 
@@ -638,6 +652,36 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     }
     setEditOpen(false);
     if (draftMode) setUpdConfirmOpen(true);
+  };
+
+  const handleSellerInnLookup = async () => {
+    if (sellerInnBusy) return;
+    setSellerInnBusy(true);
+    setSellerInnError('');
+    setSellerInnInfo('');
+    try {
+      const data = await lookupRequisitesByInn(String(form.sellerInnKpp || '').split('/')[0]);
+      const status = String(data.status || '').trim();
+      if (status && !/действ/i.test(status)) {
+        setSellerInnInfo(`Внимание: статус контрагента — «${status}»`);
+      }
+      const isCompany = data.kind === 'company';
+      setForm((prev) => ({
+        ...prev,
+        sellerName: data.name || prev.sellerName,
+        sellerAddress: data.address || prev.sellerAddress,
+        sellerInnKpp: innKpp(data.inn, data.kpp) || prev.sellerInnKpp,
+        ogrn: data.ogrn || prev.ogrn,
+        directorName: isCompany ? data.director || prev.directorName : '',
+        accountantName: isCompany ? prev.accountantName : '',
+        ipName: isCompany ? '' : data.name || prev.ipName,
+        handedPosition: isCompany ? prev.handedPosition : 'ИП',
+      }));
+    } catch (err) {
+      setSellerInnError(err?.message || 'Не удалось найти организацию');
+    } finally {
+      setSellerInnBusy(false);
+    }
   };
 
   const setField = (name, value) => {
@@ -756,7 +800,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
                 Закрыть
               </Button>
             )}
-            <Button type="button" variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
+            <Button type="button" variant="secondary" size="sm" onClick={() => { setSellerInnError(''); setSellerInnInfo(''); setEditOpen(true); }}>
               Редактировать
             </Button>
             <Button type="button" size="sm" disabled={!canPrint} onClick={handlePrint}>
@@ -785,7 +829,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
         ) : null}
       </div>
 
-      {!selectedUpdId ? (
+      {chooserMode ? (
         <div className="mx-auto max-w-lg space-y-4 p-6">
           <div>
             <h2 className="text-base font-semibold text-ink">УПД для заказ-наряда №{order.order_number}</h2>
@@ -833,8 +877,43 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
             Создать УПД
           </Button>
         </div>
+      ) : draftMode && !sellerKind ? (
+        <div className="mx-auto max-w-lg space-y-4 p-6">
+          <div>
+            <h2 className="text-base font-semibold text-ink">Новый УПД для заказ-наряда №{order.order_number}</h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              Укажите, кем выставляется документ — от этого зависят заполняемые реквизиты продавца.
+            </p>
+          </div>
+          {updActionError ? (
+            <p className="rounded-sg bg-danger-50 px-4 py-3 text-sm text-danger-700">{updActionError}</p>
+          ) : null}
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button type="button" onClick={() => pickSellerKind('legal')}>
+              Юрлицо
+            </Button>
+            <Button type="button" variant="secondary" onClick={() => pickSellerKind('ip')}>
+              ИП
+            </Button>
+          </div>
+        </div>
       ) : (
-      <AutoservicePrintPreview>
+      <div className="space-y-3">
+      {draftMode ? (
+        <div className="mx-auto max-w-[297mm] rounded-sg border border-line bg-surface px-4 py-3 text-sm">
+          <p className="font-semibold text-ink">Реквизиты для УПД:</p>
+          <p className="mt-1 text-ink-muted">
+            Обязательные поля — {REQUIRED_FIELDS.map(([, label]) => label).join(', ')}.
+            Заполнить и исправить можно через «Редактировать».
+          </p>
+          {missingRequired.length ? (
+            <p className="mt-1 text-danger-600">
+              Сейчас не заполнены: {missingRequired.map(([, label]) => label).join(', ')}.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <AutoservicePrintPreview fitHeight>
       <article
         ref={sheetRef}
         data-print-sheet="true"
@@ -1128,16 +1207,24 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
         </div>
       </article>
       </AutoservicePrintPreview>
+      </div>
       )}
 
       <Modal
         open={editOpen}
-        onClose={() => setEditOpen(false)}
+        onClose={() => { setSellerInnError(''); setSellerInnInfo(''); setEditOpen(false); }}
         title="Реквизиты УПД"
         size="lg"
         wrapperClassName="z-[140]"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" size="sm" loading={clientSaving} onClick={handleConfirmEdit}>
+              Готово
+            </Button>
+          </div>
+        }
       >
-        <div className="max-h-[70vh] space-y-3 overflow-y-auto pr-1">
+        <div className="space-y-3">
           <AutoserviceDocumentClientEditor
             client={client}
             form={clientForm}
@@ -1153,19 +1240,41 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
                 {field.label}
                 {REQUIRED_FIELD_KEYS.has(field.key) ? <span className="ml-0.5 text-red-500">*</span> : null}
               </span>
-              <input
-                className="block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900"
-                value={form[field.key] ?? ''}
-                onChange={(e) => setField(field.key, e.target.value)}
-                placeholder={String(form[field.key] || '').trim() ? '' : 'Не заполнено'}
-              />
+              {field.key === 'sellerInnKpp' ? (
+                <div className="flex gap-2">
+                  <input
+                    className="block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900"
+                    value={form[field.key] ?? ''}
+                    onChange={(e) => setField(field.key, e.target.value)}
+                    placeholder={String(form[field.key] || '').trim() ? '' : 'Не заполнено'}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="shrink-0"
+                    loading={sellerInnBusy}
+                    onClick={handleSellerInnLookup}
+                  >
+                    Найти
+                  </Button>
+                </div>
+              ) : (
+                <input
+                  className="block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900"
+                  value={form[field.key] ?? ''}
+                  onChange={(e) => setField(field.key, e.target.value)}
+                  placeholder={String(form[field.key] || '').trim() ? '' : 'Не заполнено'}
+                />
+              )}
+              {field.key === 'sellerInnKpp' && sellerInnError ? (
+                <span className="mt-1 block text-xs text-red-600">{sellerInnError}</span>
+              ) : null}
+              {field.key === 'sellerInnKpp' && sellerInnInfo ? (
+                <span className="mt-1 block text-xs text-amber-600">{sellerInnInfo}</span>
+              ) : null}
             </label>
           ))}
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="secondary" size="sm" loading={clientSaving} onClick={handleConfirmEdit}>
-            Готово
-          </Button>
         </div>
       </Modal>
       <ConfirmDialog

@@ -48,7 +48,7 @@ function clampPan(nextPan, viewport, contentWidth, contentHeight) {
  * Предпросмотр документа: уменьшение под экран, pinch/ctrl+колёсико для зума,
  * перетаскивание мышью (любая кнопка) и пальцем. Печать/PDF не затрагивает.
  */
-export default function AutoservicePrintPreview({ children, className = '' }) {
+export default function AutoservicePrintPreview({ children, className = '', fitHeight = false }) {
   const viewportRef = useRef(null);
   const sheetRef = useRef(null);
   const dragRef = useRef(null);
@@ -94,9 +94,15 @@ export default function AutoservicePrintPreview({ children, className = '' }) {
     if (!naturalWidth || !naturalHeight) return;
 
     const available = Math.max(280, viewport.clientWidth);
-    const fitScale = naturalWidth > available ? available / naturalWidth : 1;
-    setMetrics({ width: naturalWidth, height: naturalHeight, fitScale });
-  }, []);
+    let fit = naturalWidth > available ? available / naturalWidth : 1;
+    if (fitHeight) {
+      const availableHeight = Math.max(240, viewport.clientHeight - 32);
+      if (naturalHeight * fit > availableHeight) {
+        fit = availableHeight / naturalHeight;
+      }
+    }
+    setMetrics({ width: naturalWidth, height: naturalHeight, fitScale: fit });
+  }, [fitHeight]);
 
   useEffect(() => {
     updateMetrics();
