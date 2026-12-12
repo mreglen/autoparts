@@ -67,6 +67,7 @@ export const TAB_PATH_MAP = {
     'autoservice-warehouse': '/autoservice/warehouse',
     'autoservice-warehouse-receipts': '/autoservice/warehouse/receipts',
     'autoservice-warehouse-expenses': '/autoservice/warehouse/expenses',
+    'evak-admin': '/autoservice/evak-sso',
 };
 
 const buildPurchasesSubmenu = () => [
@@ -181,6 +182,9 @@ const buildAutoserviceStaffTab = (user, options, hasPermission) => {
         submenu.push({ id: item.id, label: labels[item.id] || item.id });
     });
 
+    if (user.is_director || user.is_admin) {
+        submenu.push({ id: 'evak-admin', label: 'Эвакуатор' });
+    }
     if (submenu.length === 0) return null;
     return { id: 'autoservice-staff', label: 'Автосервис', submenu };
 };

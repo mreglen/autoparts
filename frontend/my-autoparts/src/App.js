@@ -133,6 +133,15 @@ const AutoserviceWelcomePage = lazyWithRetry(() => import('./pages/Autoservice/A
 const AutoserviceRepairBookingPage = lazyWithRetry(() => import('./pages/Autoservice/AutoserviceRepairBookingPage'));
 const AutoservicePlannerPage = lazyWithRetry(() => import('./pages/Autoservice/AutoservicePlannerPage'));
 const AutoservicePlannerTVPage = lazyWithRetry(() => import('./pages/Autoservice/AutoservicePlannerTVPage'));
+const EvakLoginPage = lazyWithRetry(() => import('./pages/Evak/EvakLoginPage'));
+const EvakSsoPage = lazyWithRetry(() => import('./pages/Evak/EvakSsoPage'));
+const EvakLayout = lazyWithRetry(() => import('./pages/Evak/EvakLayout'));
+const EvakDashboardPage = lazyWithRetry(() => import('./pages/Evak/EvakDashboardPage'));
+const EvakRidesPage = lazyWithRetry(() => import('./pages/Evak/EvakRidesPage'));
+const EvakExpensesPage = lazyWithRetry(() => import('./pages/Evak/EvakExpensesPage'));
+const EvakHistoryPage = lazyWithRetry(() => import('./pages/Evak/EvakHistoryPage'));
+const EvakDriversPage = lazyWithRetry(() => import('./pages/Evak/EvakDriversPage'));
+const EvakSsoBridgePage = lazyWithRetry(() => import('./pages/Evak/EvakSsoBridgePage'));
 const AutoserviceFinancePage = lazyWithRetry(() => import('./pages/Autoservice/AutoserviceFinancePage'));
 const AutoserviceExpenseFormPage = lazyWithRetry(() => import('./pages/Autoservice/AutoserviceExpenseFormPage'));
 const AutoserviceMyPayrollPage = lazyWithRetry(() => import('./pages/Autoservice/AutoserviceMyPayrollPage'));
@@ -549,6 +558,18 @@ function App() {
           }
         />
 
+        {/* Продукт «Эвакуатор» — полностью отдельная зона, без MainLayout */}
+        <Route path="/эвакуатор" element={<Navigate to="/эвакуатор/admin" replace />} />
+        <Route path="/эвакуатор/вход" element={<LazyRoute><EvakLoginPage /></LazyRoute>} />
+        <Route path="/эвакуатор/sso" element={<LazyRoute><EvakSsoPage /></LazyRoute>} />
+        <Route path="/эвакуатор/admin" element={<LazyRoute><EvakLayout /></LazyRoute>}>
+          <Route index element={<LazyRoute><EvakDashboardPage /></LazyRoute>} />
+          <Route path="reysy" element={<LazyRoute><EvakRidesPage /></LazyRoute>} />
+          <Route path="rashody" element={<LazyRoute><EvakExpensesPage /></LazyRoute>} />
+          <Route path="istoriya" element={<LazyRoute><EvakHistoryPage /></LazyRoute>} />
+          <Route path="voditeli" element={<LazyRoute><EvakDriversPage /></LazyRoute>} />
+        </Route>
+
         <Route path="/" element={<MainLayout />}>
           <Route index element={<PwaHomeRedirect />} />
           <Route path="/find" element={<FindRedirectPage />} />
@@ -729,6 +750,14 @@ function App() {
             element={(
               <LazyRoute>
                 <NotificationCenterPage />
+              </LazyRoute>
+            )}
+          />
+          <Route
+            path="/autoservice/evak-sso"
+            element={(
+              <LazyRoute>
+                <EvakSsoBridgePage />
               </LazyRoute>
             )}
           />
