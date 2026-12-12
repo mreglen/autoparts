@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { FlatList, Modal, Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { FlatList, Modal, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 
 import { describeError } from "@sg/shared/api/errors";
 import {
+  ScreenHeader,
   ListRow,
   Screen,
   SkeletonRows,
@@ -25,6 +25,10 @@ import {
 } from "../api/warehouse";
 import { NotificationsBell } from "../components/NotificationsBell";
 import type { RootStackParamList } from "../navigation/types";
+import {
+  QrCode,
+} from "lucide-react-native";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 function SectionTitle({
   title,
@@ -123,26 +127,27 @@ export function WarehouseScreen() {
 
   return (
     <Screen>
-      <View className="flex-row items-center justify-between pt-1">
-        <Text className="text-xl font-bold" style={{ color: colors.ink }}>
-          Склад
-        </Text>
-        <View className="flex-row items-center gap-2">
+      <ScreenHeader
+        title="Склад"
+        right={<View className="flex-row items-center gap-2">
           <NotificationsBell />
           <Pressable
             onPress={() => navigation.navigate("Scan")}
-            className="h-10 w-10 items-center justify-center rounded-full"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="items-center justify-center"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
             hitSlop={8}
           >
-            <Ionicons
-              name="qr-code-outline"
-              size={20}
-              color={colors.inkMuted}
-            />
+            <QrCode size={20} color={colors.inkMuted} />
           </Pressable>
-        </View>
-      </View>
+        </View>}
+      />
 
       {loading ? (
         <View className="mt-3">
@@ -216,8 +221,13 @@ export function WarehouseScreen() {
           {(locations.data?.data ?? []).map((loc) => (
             <View
               key={loc.id}
-              className="mb-2 rounded-xl px-4 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="mb-2 px-4 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
+              }}
             >
               <Text
                 className="text-sm font-semibold"

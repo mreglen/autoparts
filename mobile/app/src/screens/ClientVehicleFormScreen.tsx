@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
@@ -19,7 +13,14 @@ import {
   type VehicleDecodeResult,
 } from "../api/clientAccount";
 import { describeError } from "../api/errors";
-import { ListRow, Screen, useToast } from "../components/ui";
+import {
+  Button,
+  Chip,
+  DetailHeader,
+  ListRow,
+  Screen,
+  useToast,
+} from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { invalidateEntities } from "../offline";
 import {
@@ -36,6 +37,7 @@ import {
   type VehicleLookupKind,
 } from "../utils/vehicleLookup";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ClientVehicleForm">;
 
@@ -286,8 +288,12 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
   };
 
   const inputStyle = {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
     color: colors.ink,
+    minHeight: 48,
   } as const;
 
   const field = (
@@ -311,7 +317,7 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
       autoCorrect={false}
       maxLength={opts.maxLength}
       multiline={opts.multiline}
-      className="rounded-xl px-4 py-3 text-base"
+      className="px-3.5 text-sm"
       style={[
         inputStyle,
         opts.multiline ? { minHeight: 72, textAlignVertical: "top" } : null,
@@ -321,7 +327,11 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
-      <View className="gap-4">
+      <DetailHeader
+        title={editing ? "Редактировать авто" : "Новый автомобиль"}
+        onBack={() => navigation.goBack()}
+      />
+      <View className="mt-4 gap-4">
         {!isEdit ? (
           <>
             <View>
@@ -346,15 +356,16 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
                   maxLength={VIN_INPUT_MAX_LENGTH}
                   returnKeyType="search"
                   onSubmitEditing={() => void runLookup()}
-                  className="flex-1 rounded-xl px-4 py-3 text-base"
+                  className="flex-1 px-3.5 text-sm"
                   style={inputStyle}
                 />
                 <Pressable
                   onPress={() => void runLookup()}
                   disabled={lookupBusy}
-                  className="items-center justify-center rounded-xl px-4"
+                  className="items-center justify-center px-4"
                   style={{
                     backgroundColor: colors.brand,
+                    borderRadius: 14,
                     opacity: lookupBusy ? 0.6 : 1,
                   }}
                 >
@@ -404,8 +415,13 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
                     setCandidates([]);
                     setCandidate(null);
                   }}
-                  className="items-center rounded-xl py-2.5"
-                  style={{ borderWidth: 1, borderColor: colors.line }}
+                  className="items-center py-2.5"
+                  style={{
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 14,
+                    backgroundColor: colors.surface,
+                  }}
                 >
                   <Text className="text-sm font-medium" style={{ color: colors.ink }}>
                     Заполнить вручную
@@ -426,25 +442,12 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
                   {orgs.map((o) => {
                     const active = o.organization_id === orgId;
                     return (
-                      <Pressable
+                      <Chip
                         key={o.organization_id}
+                        title={o.organization_name ?? o.organization_id}
+                        active={active}
                         onPress={() => setOrgId(o.organization_id)}
-                        className="rounded-full px-3.5 py-2"
-                        style={{
-                          backgroundColor: active
-                            ? colors.brand
-                            : colors.surfaceSubtle,
-                        }}
-                      >
-                        <Text
-                          className="text-sm font-medium"
-                          style={{
-                            color: active ? "#fff" : colors.inkSoft,
-                          }}
-                        >
-                          {o.organization_name ?? o.organization_id}
-                        </Text>
-                      </Pressable>
+                      />
                     );
                   })}
                 </View>
@@ -488,20 +491,11 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
           </Text>
         ) : null}
 
-        <Pressable
+        <Button
+          title={editing ? "Сохранить изменения" : "Добавить автомобиль"}
           onPress={() => void submit()}
-          disabled={busy}
-          className="items-center rounded-xl py-3.5"
-          style={{ backgroundColor: colors.brand, opacity: busy ? 0.6 : 1 }}
-        >
-          <Text className="text-base font-semibold text-white">
-            {busy
-              ? "Сохранение…"
-              : editing
-                ? "Сохранить изменения"
-                : "Добавить автомобиль"}
-          </Text>
-        </Pressable>
+          loading={busy}
+        />
       </View>
     </Screen>
   );

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import { CalendarDays, Plus } from "lucide-react-native";
 
 import {
   cancelClientInspectionBooking,
@@ -12,10 +11,15 @@ import {
 } from "../api/clientAccount";
 import { describeError } from "../api/errors";
 import {
+  Badge,
+  Button,
   ConfirmDialog,
+  EmptyState,
   FadeSlideIn,
+  IconBubble,
   ListRow,
   Screen,
+  ScreenHeader,
   SearchField,
   SkeletonRows,
   StaleDataBadge,
@@ -40,6 +44,15 @@ function bookingSubtitle(b: ClientBooking): string {
   if (date) parts.push(time ? `${date} ${time}` : date);
   if (b.organization_name) parts.push(b.organization_name);
   return parts.join(" · ");
+}
+
+function statusVariant(
+  status?: string | null,
+): "success" | "warning" | "danger" | "neutral" {
+  if (status === "confirmed") return "success";
+  if (status === "cancelled" || status === "declined") return "danger";
+  if (status === "new") return "warning";
+  return "neutral";
 }
 
 function isCancellable(b: ClientBooking): boolean {
@@ -118,6 +131,10 @@ export function ClientBookingsScreen() {
 
   return (
     <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
+      <ScreenHeader
+        title="Мои записи"
+        subtitle="Осмотры в автосервисах"
+      />
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
       {rows.length > 0 ? (
         <SearchField
@@ -128,48 +145,44 @@ export function ClientBookingsScreen() {
         />
       ) : null}
       {visible.length === 0 ? (
-        <View className="items-center pt-16">
-          <Ionicons
-            name="calendar-outline"
-            size={40}
-            color={colors.inkFaint}
-            style={{ marginBottom: 8 }}
-          />
-          <Text className="text-base font-medium" style={{ color: colors.ink }}>
-            {rows.length === 0 ? "Записей пока нет" : "Ничего не найдено"}
-          </Text>
-          <Text
-            className="mt-1 text-center text-sm"
-            style={{ color: colors.inkMuted }}
-          >
-            {q
-              ? "Ничего не найдено."
-              : "Запишитесь на осмотр — автосервис подтвердит дату и время."}
-          </Text>
-        </View>
+        <EmptyState
+          icon={<CalendarDays size={26} color={colors.inkFaint} />}
+          title={rows.length === 0 ? "Записей пока нет" : "Ничего не найдено"}
+          subtitle={
+            q
+              ? "Попробуйте изменить поиск"
+              : "Запишитесь на осмотр — автосервис подтвердит дату и время"
+          }
+        />
       ) : (
         visible.map((b, i) => (
           <FadeSlideIn key={b.id} index={i} style={{ marginTop: 8 }}>
             <ListRow
+              icon={
+                <IconBubble>
+                  <CalendarDays size={18} color={colors.brand} />
+                </IconBubble>
+              }
               title={bookingTitle(b)}
               subtitle={bookingSubtitle(b)}
-              right={clientBookingStatusLabel(b.status)}
+              trailing={
+                <Badge
+                  title={clientBookingStatusLabel(b.status)}
+                  variant={statusVariant(b.status)}
+                />
+              }
               onPress={isCancellable(b) ? () => setCancelTarget(b) : undefined}
             />
           </FadeSlideIn>
         ))
       )}
 
-      <Pressable
+      <Button
+        title="Записаться на осмотр"
         onPress={() => navigation.navigate("ClientBookingNew")}
-        className="mt-6 flex-row items-center justify-center gap-2 rounded-xl py-3.5"
-        style={{ backgroundColor: colors.brand }}
-      >
-        <Ionicons name="add" size={20} color="#fff" />
-        <Text className="text-base font-semibold text-white">
-          Записаться на осмотр
-        </Text>
-      </Pressable>
+        icon={<Plus size={18} color="#fff" />}
+        style={{ marginTop: 20 }}
+      />
 
       <ConfirmDialog
         visible={cancelTarget != null}

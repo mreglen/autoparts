@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -15,6 +15,7 @@ import {
   type Product,
 } from "../api/products";
 import type { RootStackParamList } from "../navigation/types";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 function PartEditForm({ id, product }: { id: number; product: Product }) {
   const { colors } = useTheme();

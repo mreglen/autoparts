@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import { Car, Plus } from "lucide-react-native";
 
 import {
   fetchGarageVehicles,
@@ -12,9 +11,13 @@ import {
 } from "../api/clientAccount";
 import { describeError } from "../api/errors";
 import {
+  Button,
+  EmptyState,
   FadeSlideIn,
+  IconBubble,
   ListRow,
   Screen,
+  ScreenHeader,
   SearchField,
   SkeletonRows,
   StaleDataBadge,
@@ -139,6 +142,10 @@ export function ClientGarageScreen() {
 
   return (
     <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
+      <ScreenHeader
+        title="Мой гараж"
+        subtitle="Автомобили из всех ваших сервисов"
+      />
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
       {rows.length > 0 ? (
         <SearchField
@@ -149,25 +156,15 @@ export function ClientGarageScreen() {
         />
       ) : null}
       {visible.length === 0 ? (
-        <View className="items-center pt-16">
-          <Ionicons
-            name="car-outline"
-            size={40}
-            color={colors.inkFaint}
-            style={{ marginBottom: 8 }}
-          />
-          <Text className="text-base font-medium" style={{ color: colors.ink }}>
-            {rows.length === 0 ? "Автомобили не добавлены" : "Ничего не найдено"}
-          </Text>
-          {rows.length === 0 ? (
-            <Text
-              className="mt-1 text-center text-sm"
-              style={{ color: colors.inkMuted }}
-            >
-              Добавьте авто — подберём марку и модель по VIN или госномеру.
-            </Text>
-          ) : null}
-        </View>
+        <EmptyState
+          icon={<Car size={26} color={colors.inkFaint} />}
+          title={rows.length === 0 ? "Автомобили не добавлены" : "Ничего не найдено"}
+          subtitle={
+            rows.length === 0
+              ? "Добавьте авто — подберём марку и модель по VIN или госномеру"
+              : undefined
+          }
+        />
       ) : (
         visible.map((v, i) => (
           <FadeSlideIn
@@ -176,6 +173,11 @@ export function ClientGarageScreen() {
             style={{ marginTop: 8 }}
           >
             <ListRow
+              icon={
+                <IconBubble>
+                  <Car size={18} color={colors.brand} />
+                </IconBubble>
+              }
               title={vehicleTitle(v)}
               subtitle={vehicleSubtitle(v)}
               right={
@@ -194,16 +196,12 @@ export function ClientGarageScreen() {
         ))
       )}
 
-      <Pressable
+      <Button
+        title="Добавить автомобиль"
         onPress={() => navigation.navigate("ClientVehicleForm", {})}
-        className="mt-6 flex-row items-center justify-center gap-2 rounded-xl py-3.5"
-        style={{ backgroundColor: colors.brand }}
-      >
-        <Ionicons name="add" size={20} color="#fff" />
-        <Text className="text-base font-semibold text-white">
-          Добавить автомобиль
-        </Text>
-      </Pressable>
+        icon={<Plus size={18} color="#fff" />}
+        style={{ marginTop: 20 }}
+      />
     </Screen>
   );
 }

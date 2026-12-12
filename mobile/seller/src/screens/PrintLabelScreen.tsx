@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
 import {
   useNavigation,
   useRoute,
@@ -23,6 +22,10 @@ import { buildLabelEscpos } from "../printing/escpos";
 import { printRaw } from "../printing/ble";
 import { loadSavedPrinter, type SavedPrinter } from "../printing/printerStore";
 import type { RootStackParamList } from "../navigation/types";
+import {
+  Printer,
+} from "lucide-react-native";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 /** Предпросмотр этикетки 58×38 + печать на BLE-принтере. */
 export function PrintLabelScreen() {
@@ -137,7 +140,7 @@ export function PrintLabelScreen() {
           className="flex-row items-center justify-center rounded-xl py-3.5"
           style={{ backgroundColor: colors.brand, opacity: printing ? 0.6 : 1 }}
         >
-          <Ionicons name="print" size={18} color="#fff" />
+          <Printer size={18} color="#fff"  />
           <Text className="ml-2 text-base font-semibold text-white">
             {printing
               ? "Печать…"
@@ -148,8 +151,13 @@ export function PrintLabelScreen() {
         </Pressable>
         <Pressable
           onPress={() => navigation.navigate("PrinterSettings")}
-          className="items-center rounded-xl py-3"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="items-center py-3"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 17,
+          }}
         >
           <Text className="text-sm font-semibold" style={{ color: colors.ink }}>
             Настройки принтера

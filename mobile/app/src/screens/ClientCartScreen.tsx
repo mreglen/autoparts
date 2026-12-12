@@ -1,18 +1,18 @@
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import {
   useNavigation,
   type NavigationProp,
   type ParamListBase,
 } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  Minus,
+  Pencil,
+  Plus,
+  ShoppingCart,
+  SquareArrowRight,
+  Trash2,
+} from "lucide-react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -28,13 +28,17 @@ import {
 } from "../api/partsShop";
 import { describeError } from "../api/errors";
 import {
+  Button,
   ConfirmDialog,
+  EmptyState,
   Screen,
+  ScreenHeader,
   Sheet,
   SkeletonRows,
   useToast,
 } from "../components/ui";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 import {
   cartTotal,
   formatDeliveryText,
@@ -62,8 +66,13 @@ function CartRow({
 
   return (
     <View
-      className="mb-2 rounded-xl px-4 py-3"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="mb-2 px-4 py-3"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 17,
+      }}
     >
       <View className="flex-row items-start justify-between gap-3">
         <View className="min-w-0 flex-1">
@@ -84,14 +93,10 @@ function CartRow({
         </View>
         <View className="flex-row items-center gap-4">
           <Pressable onPress={onMove} disabled={busy} hitSlop={8}>
-            <Ionicons
-              name="file-tray-stacked-outline"
-              size={18}
-              color={colors.inkMuted}
-            />
+            <SquareArrowRight size={18} color={colors.inkMuted} />
           </Pressable>
           <Pressable onPress={onRemove} disabled={busy} hitSlop={8}>
-            <Ionicons name="trash-outline" size={18} color={colors.danger} />
+            <Trash2 size={18} color={colors.danger} />
           </Pressable>
         </View>
       </View>
@@ -107,9 +112,13 @@ function CartRow({
             onPress={() => onQty(-1)}
             disabled={busy}
             className="h-8 w-8 items-center justify-center rounded-full"
-            style={{ backgroundColor: colors.line }}
+            style={{
+              backgroundColor: colors.surfaceMuted,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
           >
-            <Ionicons name="remove" size={16} color={colors.ink} />
+            <Minus size={16} color={colors.ink} />
           </Pressable>
           <Text className="w-6 text-center text-base font-semibold" style={{ color: colors.ink }}>
             {item.quantity}
@@ -128,7 +137,7 @@ function CartRow({
             {busy ? (
               <ActivityIndicator size="small" color="#fff" />
             ) : (
-              <Ionicons name="add" size={16} color="#fff" />
+              <Plus size={16} color="#fff" />
             )}
           </Pressable>
         </View>
@@ -267,13 +276,17 @@ export function ClientCartScreen() {
               setNameValue(b.name);
               setNameSheet({ mode: "rename", basket: b });
             }}
-            className="flex-row items-center gap-1.5 rounded-full px-4 py-2"
+            className="flex-row items-center gap-1.5 px-4"
             style={{
-              backgroundColor: selected ? colors.brand : colors.surfaceSubtle,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: selected ? colors.brand : colors.surfaceMuted,
+              borderWidth: selected ? 0 : 1,
+              borderColor: colors.line,
             }}
           >
             <Text
-              className="text-sm font-medium"
+              className="text-xs font-medium"
               style={{ color: selected ? "#fff" : colors.ink }}
               numberOfLines={1}
             >
@@ -281,7 +294,7 @@ export function ClientCartScreen() {
             </Text>
             <Text
               className="text-xs"
-              style={{ color: selected ? "#fff" : colors.inkFaint }}
+              style={{ color: selected ? "#dbeafe" : colors.inkFaint }}
             >
               {b.item_count ?? b.items?.length ?? 0}
             </Text>
@@ -293,10 +306,16 @@ export function ClientCartScreen() {
           setNameValue("");
           setNameSheet({ mode: "create" });
         }}
-        className="flex-row items-center gap-1 rounded-full px-4 py-2"
-        style={{ borderWidth: 1, borderColor: colors.line }}
+        className="flex-row items-center gap-1 px-4"
+        style={{
+          height: 32,
+          borderRadius: 16,
+          borderWidth: 1,
+          borderColor: colors.line,
+          backgroundColor: colors.surface,
+        }}
       >
-        <Ionicons name="add" size={16} color={colors.brand} />
+        <Plus size={15} color={colors.brand} />
         <Text className="text-sm font-medium" style={{ color: colors.brand }}>
           Новая
         </Text>
@@ -314,7 +333,8 @@ export function ClientCartScreen() {
 
   return (
     <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
-      {basketChips}
+      <ScreenHeader title="Корзина" subtitle="Запчасти под заказ" />
+      <View className="mt-3">{basketChips}</View>
 
       {active && !active.is_default ? (
         <View className="mb-3 flex-row items-center gap-4">
@@ -326,7 +346,7 @@ export function ClientCartScreen() {
             className="flex-row items-center gap-1"
             hitSlop={8}
           >
-            <Ionicons name="pencil-outline" size={14} color={colors.inkMuted} />
+            <Pencil size={14} color={colors.inkMuted} />
             <Text className="text-xs" style={{ color: colors.inkMuted }}>
               Переименовать
             </Text>
@@ -336,7 +356,7 @@ export function ClientCartScreen() {
             className="flex-row items-center gap-1"
             hitSlop={8}
           >
-            <Ionicons name="trash-outline" size={14} color={colors.danger} />
+            <Trash2 size={14} color={colors.danger} />
             <Text className="text-xs" style={{ color: colors.danger }}>
               Удалить корзину
             </Text>
@@ -346,20 +366,16 @@ export function ClientCartScreen() {
 
       {items.length === 0 ? (
         <View className="items-center pt-12">
-          <Ionicons name="cart-outline" size={44} color={colors.inkFaint} />
-          <Text className="mt-3 text-base font-medium" style={{ color: colors.ink }}>
-            Корзина пуста
-          </Text>
-          <Text className="mt-1 text-center text-sm" style={{ color: colors.inkMuted }}>
-            Найдите запчасть по артикулу или VIN — привезём под заказ.
-          </Text>
-          <Pressable
+          <EmptyState
+            icon={<ShoppingCart size={30} color={colors.inkFaint} />}
+            title="Корзина пуста"
+            subtitle="Найдите запчасть по артикулу или VIN — привезём под заказ"
+          />
+          <Button
+            title="Перейти к поиску"
             onPress={() => navigation.navigate("ClientSearch")}
-            className="mt-6 rounded-xl px-6 py-3"
-            style={{ backgroundColor: colors.brand }}
-          >
-            <Text className="font-semibold text-white">Перейти к поиску</Text>
-          </Pressable>
+            style={{ marginTop: 24, alignSelf: "center" }}
+          />
         </View>
       ) : (
         <>
@@ -375,8 +391,13 @@ export function ClientCartScreen() {
           ))}
 
           <View
-            className="mt-4 rounded-xl px-4 py-4"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="mt-4 px-4 py-4"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 20,
+            }}
           >
             <View className="flex-row items-center justify-between">
               <Text className="text-base" style={{ color: colors.inkMuted }}>
@@ -389,21 +410,19 @@ export function ClientCartScreen() {
             <Text className="mt-2 text-xs" style={{ color: colors.inkFaint }}>
               Самовывоз · оплата после подтверждения наличия
             </Text>
-            <Pressable
+            <Button
+              title={
+                active && !active.is_default
+                  ? `Оформить «${active.name}»`
+                  : "Оформить заказ"
+              }
               onPress={() =>
                 navigation.navigate("ClientCheckout", {
                   basketId: active?.id,
                 })
               }
-              className="mt-4 items-center rounded-xl py-3.5"
-              style={{ backgroundColor: colors.brand }}
-            >
-              <Text className="text-base font-semibold text-white">
-                {active && !active.is_default
-                  ? `Оформить «${active.name}»`
-                  : "Оформить заказ"}
-              </Text>
-            </Pressable>
+              style={{ marginTop: 16 }}
+            />
           </View>
         </>
       )}
@@ -430,10 +449,10 @@ export function ClientCartScreen() {
                 }
               }}
               disabled={moveMutation.isPending}
-              className="mb-1 flex-row items-center gap-3 rounded-xl px-4 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="mb-1 flex-row items-center gap-3 px-4 py-3"
+              style={{ backgroundColor: colors.surfaceSubtle, borderRadius: 14 }}
             >
-              <Ionicons name="cart-outline" size={18} color={colors.brand} />
+              <ShoppingCart size={18} color={colors.brand} />
               <Text
                 className="min-w-0 flex-1 text-base"
                 style={{ color: colors.ink }}
@@ -464,23 +483,22 @@ export function ClientCartScreen() {
           onSubmitEditing={() => {
             if (nameValue.trim()) nameMutation.mutate();
           }}
-          className="rounded-xl px-4 py-3 text-base"
-          style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
+          className="px-3.5 text-sm"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 14,
+            color: colors.ink,
+            minHeight: 48,
+          }}
         />
-        <Pressable
+        <Button
+          title={nameSheet?.mode === "rename" ? "Сохранить" : "Создать"}
           onPress={() => nameMutation.mutate()}
-          disabled={nameMutation.isPending}
-          className="mt-3 items-center rounded-xl py-3.5"
-          style={{ backgroundColor: colors.brand }}
-        >
-          {nameMutation.isPending ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text className="font-semibold text-white">
-              {nameSheet?.mode === "rename" ? "Сохранить" : "Создать"}
-            </Text>
-          )}
-        </Pressable>
+          loading={nameMutation.isPending}
+          style={{ marginTop: 12 }}
+        />
       </Sheet>
 
       <ConfirmDialog

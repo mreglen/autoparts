@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
+import { CalendarDays } from "lucide-react-native";
 
 import { toIsoDate } from "../../utils/format";
 import { useTheme } from "../../theme/useTheme";
 import { NativeDatePicker } from "./NativeDatePicker";
+import { AppText as Text } from "./index";
 
 interface DatePickerFieldProps {
   value: string;
@@ -69,7 +70,7 @@ export function DatePickerField({
         >
           {selected ? formatIsoDate(value) : placeholder}
         </Text>
-        <Ionicons name="calendar-outline" size={18} color={colors.inkMuted} />
+        <CalendarDays size={18} color={colors.inkMuted} />
       </Pressable>
       <NativeDatePicker
         visible={open}

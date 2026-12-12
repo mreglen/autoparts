@@ -5,11 +5,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  Text,
-  TextInput,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { ChevronDown, ChevronRight, Send, Tag } from "lucide-react-native";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -26,6 +24,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import { formatTime, parseServerDate } from "../utils/format";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 function dayLabel(value: string): string {
   const date = parseServerDate(value);
@@ -181,12 +180,25 @@ export function ChatThreadScreen() {
     if (item.type === "day") {
       return (
         <View className="my-3 items-center">
-          <Text
-            className="rounded-full px-3 py-1 text-[11px] font-medium"
-            style={{ backgroundColor: colors.surfaceSubtle, color: colors.inkMuted }}
+          <View
+            className="px-3 py-1"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 12,
+            }}
           >
-            {item.label}
-          </Text>
+            <Text
+              style={{
+                color: colors.inkMuted,
+                fontSize: 11,
+                fontWeight: "600",
+              }}
+            >
+              {item.label}
+            </Text>
+          </View>
         </View>
       );
     }
@@ -195,24 +207,39 @@ export function ChatThreadScreen() {
     return (
       <View className={`mb-1.5 flex-row ${mine ? "justify-end" : "justify-start"}`}>
         <View
-          className="max-w-[78%] rounded-2xl px-3.5 py-2.5"
+          className="max-w-[78%] px-3.5 py-2.5"
           style={{
-            backgroundColor: mine ? colors.brand : colors.surfaceSubtle,
-            borderBottomRightRadius: mine ? 6 : 16,
-            borderBottomLeftRadius: mine ? 16 : 6,
+            backgroundColor: mine ? colors.brand : colors.surface,
+            borderWidth: mine ? 0 : 1,
+            borderColor: colors.line,
+            borderRadius: 18,
+            borderBottomRightRadius: mine ? 6 : 18,
+            borderBottomLeftRadius: mine ? 18 : 6,
           }}
         >
           {!mine && message.sender_name ? (
-            <Text className="mb-0.5 text-[11px] font-semibold" style={{ color: colors.brand }}>
+            <Text
+              className="mb-0.5"
+              style={{ color: colors.brand, fontSize: 11, fontWeight: "700" }}
+            >
               {message.sender_name}
             </Text>
           ) : null}
-          <Text className="text-[15px] leading-5" style={{ color: mine ? "#fff" : colors.ink }}>
+          <Text
+            style={{
+              color: mine ? "#ffffff" : colors.ink,
+              fontSize: 14.5,
+              lineHeight: 20,
+            }}
+          >
             {message.message}
           </Text>
           <Text
-            className="mt-1 text-right text-[10px]"
-            style={{ color: mine ? "rgba(255,255,255,0.7)" : colors.inkFaint }}
+            className="mt-1 text-right"
+            style={{
+              color: mine ? "rgba(255,255,255,0.7)" : colors.inkFaint,
+              fontSize: 10,
+            }}
           >
             {formatTime(message.created_at)}
             {mine ? (message.is_read ? " · прочитано" : " · отправлено") : ""}
@@ -223,19 +250,23 @@ export function ChatThreadScreen() {
   };
 
   return (
-    <View className="flex-1" style={{ backgroundColor: colors.surfaceMuted }}>
+    <View className="flex-1" style={{ backgroundColor: colors.background }}>
       {/* Плашка контекста */}
       {chat?.autoservice_context_label ? (
         <Pressable
           onPress={openContext}
           className="flex-row items-center gap-2 border-b px-4 py-2"
-          style={{ backgroundColor: colors.surface, borderColor: colors.line }}
+          style={{ backgroundColor: colors.brandSoft, borderColor: colors.line }}
         >
-          <Ionicons name="ribbon" size={16} color={colors.brand} />
-          <Text className="flex-1 text-sm" style={{ color: colors.ink }}>
+          <Tag size={14} color={colors.brand} />
+          <Text
+            className="flex-1"
+            style={{ color: colors.brand, fontSize: 12.5, fontWeight: "600" }}
+            numberOfLines={1}
+          >
             {chat.autoservice_context_label}
           </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.inkSoft} />
+          <ChevronRight size={15} color={colors.brand} />
         </Pressable>
       ) : null}
 
@@ -267,14 +298,25 @@ export function ChatThreadScreen() {
           {!atBottom && (
             <Pressable
               onPress={scrollToBottom}
-              className="absolute bottom-4 right-4 h-12 w-12 items-center justify-center rounded-full"
-              style={{ backgroundColor: colors.brand, elevation: 4 }}
+              className="absolute bottom-4 right-4 items-center justify-center"
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 22,
+                backgroundColor: colors.brand,
+                elevation: 4,
+              }}
             >
-              <Ionicons name="chevron-down" size={24} color="#fff" />
+              <ChevronDown size={22} color="#fff" />
               {hasNewMessages && (
                 <View
-                  className="absolute -right-1 -top-1 h-4 w-4 rounded-full"
-                  style={{ backgroundColor: colors.danger }}
+                  className="absolute -right-1 -top-1"
+                  style={{
+                    width: 14,
+                    height: 14,
+                    borderRadius: 7,
+                    backgroundColor: colors.danger,
+                  }}
                 />
               )}
             </Pressable>
@@ -299,16 +341,29 @@ export function ChatThreadScreen() {
             placeholder="Сообщение…"
             placeholderTextColor={colors.inkFaint}
             multiline
-            className="max-h-28 flex-1 rounded-2xl px-3.5 py-2.5 text-[15px]"
-            style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
+            className="max-h-28 flex-1 px-3.5 py-2.5"
+            style={{
+              backgroundColor: colors.surfaceSubtle,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 20,
+              color: colors.ink,
+              fontSize: 14.5,
+            }}
           />
           <Pressable
             onPress={() => void handleSend()}
             disabled={!draft.trim() || sending}
-            className="ml-2 h-11 w-11 items-center justify-center rounded-full"
-            style={{ backgroundColor: draft.trim() ? colors.brand : colors.line }}
+            className="ml-2 items-center justify-center"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 22,
+              backgroundColor: draft.trim() ? colors.brand : colors.line,
+            }}
+            accessibilityLabel="Отправить"
           >
-            <Ionicons name="send" size={18} color="#fff" />
+            <Send size={18} color="#fff" />
           </Pressable>
         </View>
       </KeyboardAvoidingView>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FlatList, Modal, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, Modal, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -20,6 +20,7 @@ import {
   fetchStorageLocations,
   type Product,
 } from "../api/products";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 import {
   createStockIn,
   createStockOut,
@@ -212,8 +213,13 @@ export function StockDocumentScreen({ kind }: { kind: "in" | "out" }) {
         }
         renderItem={({ item }) => (
           <View
-            className="mb-2 rounded-xl px-3.5 py-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="mb-2 px-3.5 py-3"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
             <View className="flex-row items-center justify-between">
               <Text

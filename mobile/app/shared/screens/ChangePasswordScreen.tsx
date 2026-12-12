@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { View } from "react-native";
 
 import { describeError } from "../api/errors";
 import { useSession } from "../auth/session";
-import { Screen, useToast } from "../components/ui";
+import { Button, Screen, useToast } from "../components/ui";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text, AppTextInput as TextInput } from "../components/ui/index";
 
 export function ChangePasswordScreen() {
   const { colors } = useTheme();
@@ -17,8 +18,12 @@ export function ChangePasswordScreen() {
   const [busy, setBusy] = useState(false);
 
   const inputStyle = {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
     color: colors.ink,
+    minHeight: 48,
   } as const;
 
   const submit = async () => {
@@ -48,8 +53,8 @@ export function ChangePasswordScreen() {
 
   return (
     <Screen scroll={false} className="justify-center">
-      <View className="w-full max-w-sm self-center gap-4">
-        <View className="mb-2 items-center">
+      <View className="w-full max-w-sm self-center">
+        <View className="mb-5 items-center">
           <Text className="text-xl font-bold" style={{ color: colors.ink }}>
             Смена пароля
           </Text>
@@ -60,6 +65,15 @@ export function ChangePasswordScreen() {
             Для продолжения работы задайте новый пароль
           </Text>
         </View>
+        <View
+          className="gap-3 p-5"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 28,
+          }}
+        >
 
         <TextInput
           value={current}
@@ -68,7 +82,7 @@ export function ChangePasswordScreen() {
           placeholderTextColor={colors.inkFaint}
           secureTextEntry
           editable={!busy}
-          className="rounded-xl px-4 py-3 text-base"
+          className="px-3.5 text-sm"
           style={inputStyle}
         />
         <TextInput
@@ -78,7 +92,7 @@ export function ChangePasswordScreen() {
           placeholderTextColor={colors.inkFaint}
           secureTextEntry
           editable={!busy}
-          className="rounded-xl px-4 py-3 text-base"
+          className="px-3.5 text-sm"
           style={inputStyle}
         />
         <TextInput
@@ -89,7 +103,7 @@ export function ChangePasswordScreen() {
           secureTextEntry
           editable={!busy}
           onSubmitEditing={submit}
-          className="rounded-xl px-4 py-3 text-base"
+          className="px-3.5 text-sm"
           style={inputStyle}
         />
 
@@ -99,16 +113,12 @@ export function ChangePasswordScreen() {
           </Text>
         ) : null}
 
-        <Pressable
+        <Button
+          title="Сохранить и продолжить"
           onPress={submit}
-          disabled={busy}
-          className="items-center rounded-xl py-3.5"
-          style={{ backgroundColor: colors.brand, opacity: busy ? 0.6 : 1 }}
-        >
-          <Text className="text-base font-semibold text-white">
-            {busy ? "Сохранение…" : "Сохранить и продолжить"}
-          </Text>
-        </Pressable>
+          loading={busy}
+        />
+        </View>
       </View>
     </Screen>
   );

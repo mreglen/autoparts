@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import {
-  ActivityIndicator,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { useRoute, type RouteProp } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
+  CheckCircle2,
+  Minus,
+  Plus,
+  ShoppingCart,
+  SquareArrowRight,
+} from "lucide-react-native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -24,9 +25,16 @@ import {
   type ShopCartItem,
 } from "../api/partsShop";
 import { describeError } from "../api/errors";
-import { Screen, Sheet, useToast } from "../components/ui";
+import {
+  DetailHeader,
+  Screen,
+  SectionHeader,
+  Sheet,
+  useToast,
+} from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 import {
   applyMarkup,
   collectAnalogs,
@@ -66,6 +74,8 @@ export function ClientPartDetailScreen() {
   const { colors } = useTheme();
   const { show } = useToast();
   const route = useRoute<DetailRoute>();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { part, basketName } = route.params;
   const queryClient = useQueryClient();
   const markup = useBuyerMarkup();
@@ -192,14 +202,23 @@ export function ClientPartDetailScreen() {
 
   return (
     <Screen>
+      <DetailHeader
+        title={partTitle(part) || partArticle(part) || "Запчасть"}
+        onBack={() => navigation.goBack()}
+      />
       <View
-        className="mb-4 rounded-xl px-4 py-4"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="mb-4 mt-3 px-4 py-4"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 20,
+        }}
       >
         <Text className="text-sm" style={{ color: colors.inkMuted }}>
           {[partBrand(part), partArticle(part)].filter(Boolean).join(" · ")}
         </Text>
-        <Text className="mt-1 text-lg font-semibold" style={{ color: colors.ink }}>
+        <Text className="mt-1 text-lg font-bold" style={{ color: colors.ink }}>
           {partTitle(part) || partArticle(part) || "Запчасть"}
         </Text>
         {minBuyerPrice > 0 ? (
@@ -225,8 +244,13 @@ export function ClientPartDetailScreen() {
           return (
             <View
               key={stock.stock_id}
-              className="mb-2 rounded-xl px-4 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="mb-2 px-4 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
+              }}
             >
               <View className="flex-row items-center justify-between">
                 <View className="min-w-0 flex-1">
@@ -246,9 +270,13 @@ export function ClientPartDetailScreen() {
                       onPress={() => void changeQty(stock, -1)}
                       disabled={isBusy}
                       className="h-8 w-8 items-center justify-center rounded-full"
-                      style={{ backgroundColor: colors.line }}
+                      style={{
+                        backgroundColor: colors.surfaceMuted,
+                        borderWidth: 1,
+                        borderColor: colors.line,
+                      }}
                     >
-                      <Ionicons name="remove" size={16} color={colors.ink} />
+                      <Minus size={16} color={colors.ink} />
                     </Pressable>
                     <Text className="w-6 text-center text-base font-semibold" style={{ color: colors.ink }}>
                       {qty}
@@ -265,7 +293,7 @@ export function ClientPartDetailScreen() {
                       {isBusy ? (
                         <ActivityIndicator size="small" color="#fff" />
                       ) : (
-                        <Ionicons name="add" size={16} color="#fff" />
+                        <Plus size={16} color="#fff" />
                       )}
                     </Pressable>
                   </View>
@@ -274,8 +302,12 @@ export function ClientPartDetailScreen() {
                     <Pressable
                       onPress={() => void changeQty(stock, 1)}
                       disabled={isBusy}
-                      className="rounded-lg px-4 py-2"
-                      style={{ backgroundColor: colors.brand }}
+                      className="items-center justify-center px-4"
+                      style={{
+                        height: 36,
+                        borderRadius: 18,
+                        backgroundColor: colors.brand,
+                      }}
                     >
                       {isBusy ? (
                         <ActivityIndicator size="small" color="#fff" />
@@ -289,14 +321,15 @@ export function ClientPartDetailScreen() {
                         setPickerFor(stock);
                       }}
                       disabled={isBusy}
-                      className="h-9 w-9 items-center justify-center rounded-lg"
-                      style={{ backgroundColor: colors.line }}
+                      className="h-9 w-9 items-center justify-center"
+                      style={{
+                        backgroundColor: colors.surfaceMuted,
+                        borderWidth: 1,
+                        borderColor: colors.line,
+                        borderRadius: 14,
+                      }}
                     >
-                      <Ionicons
-                        name="file-tray-stacked-outline"
-                        size={18}
-                        color={colors.ink}
-                      />
+                      <SquareArrowRight size={18} color={colors.ink} />
                     </Pressable>
                   </View>
                 )}
@@ -308,16 +341,19 @@ export function ClientPartDetailScreen() {
 
       {analogs.length > 0 ? (
         <>
-          <Text className="mb-2 mt-5 text-xs font-semibold uppercase" style={{ color: colors.inkFaint }}>
-            Аналоги
-          </Text>
+          <View className="mt-5"><SectionHeader title="Аналоги" /></View>
           {analogs.slice(0, 8).map((a) => {
             const aMin = inStockStocks(a)[0];
             return (
               <View
                 key={String(a.guid || `${a.brand}|${a.partnumber}`)}
-                className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
+                className="mb-1 flex-row items-center justify-between px-4 py-3"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 14,
+                }}
               >
                 <View className="min-w-0 flex-1">
                   <Text className="text-sm" style={{ color: colors.inkMuted }} numberOfLines={1}>
@@ -351,10 +387,10 @@ export function ClientPartDetailScreen() {
               setPickerFor(null);
               if (stock) void addToBasket(stock, b);
             }}
-            className="mb-1 flex-row items-center gap-3 rounded-xl px-4 py-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="mb-1 flex-row items-center gap-3 px-4 py-3"
+            style={{ backgroundColor: colors.surfaceSubtle, borderRadius: 14 }}
           >
-            <Ionicons name="cart-outline" size={18} color={colors.brand} />
+            <ShoppingCart size={18} color={colors.brand} />
             <Text
               className="min-w-0 flex-1 text-base"
               style={{ color: colors.ink }}
@@ -368,10 +404,16 @@ export function ClientPartDetailScreen() {
           </Pressable>
         ))}
         <View
-          className="mt-2 flex-row items-center gap-2 rounded-xl px-4"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="mt-2 flex-row items-center gap-2 px-4"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 14,
+            minHeight: 48,
+          }}
         >
-          <Ionicons name="add" size={20} color={colors.inkMuted} />
+          <Plus size={18} color={colors.inkMuted} />
           <TextInput
             value={newBasketName}
             onChangeText={setNewBasketName}
@@ -387,8 +429,7 @@ export function ClientPartDetailScreen() {
             disabled={!newBasketName.trim()}
             hitSlop={8}
           >
-            <Ionicons
-              name="checkmark-circle"
+            <CheckCircle2
               size={24}
               color={newBasketName.trim() ? colors.brand : colors.inkFaint}
             />

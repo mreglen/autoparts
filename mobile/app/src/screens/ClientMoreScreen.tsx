@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  Bell,
+  Briefcase,
+  History,
+  LogOut,
+  MessageCircle,
+  Package,
+  User,
+} from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
@@ -8,12 +15,19 @@ import { useAppRole } from "../auth/roles";
 import { fetchNotificationFeed } from "../api/notifications";
 import { describeError } from "../api/errors";
 import { useSession } from "../auth/session";
-import { ConfirmDialog, ListRow, Screen, useToast } from "../components/ui";
+import {
+  ConfirmDialog,
+  ListRow,
+  Screen,
+  ScreenHeader,
+  SectionHeader,
+  useToast,
+} from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 
 export function ClientMoreScreen() {
-  const { colors, isDark, toggleTheme } = useTheme();
+  const { colors } = useTheme();
   const { user, signOut } = useSession();
   const { canUseStaff, clientOrgs, setActiveRole } = useAppRole();
   const navigation =
@@ -47,114 +61,77 @@ export function ClientMoreScreen() {
 
   return (
     <Screen>
-      <Text
-        className="mb-3 text-lg font-semibold"
-        style={{ color: colors.ink }}
-      >
-        Автосервисы
-      </Text>
-      {clientOrgs.length === 0 ? (
-        <ListRow title="Нет привязанных автосервисов" />
-      ) : (
-        clientOrgs.map((org) => (
-          <View key={org.organization_id} className="mt-2">
-            <ListRow title={org.organization_name ?? org.organization_id} />
-          </View>
-        ))
-      )}
+      <ScreenHeader
+        title="Ещё"
+        subtitle="Сервис, профиль и уведомления"
+      />
 
-      <Text
-        className="mb-3 mt-6 text-lg font-semibold"
-        style={{ color: colors.ink }}
-      >
-        Сервис
-      </Text>
-      <View className="mt-2">
-        <ListRow
-          title="История ремонтов"
-          subtitle="Ваши заказ-наряды во всех автосервисах"
-          onPress={() => navigation.navigate("ClientHistory")}
-        />
-        <View className="mt-2">
-          <ListRow
-            title="Мои заказы"
-            subtitle="Покупки новых и б/у запчастей"
-            onPress={() => navigation.navigate("ClientPurchases")}
-          />
-        </View>
-        <View className="mt-2">
-          <ListRow
-            title="Сообщения"
-            subtitle="Чаты с автосервисами"
-            onPress={() => navigation.navigate("Chats")}
-          />
-        </View>
-        <View className="mt-2">
-          <ListRow
-            title="Уведомления"
-            subtitle={
-              unread > 0
-                ? `Непрочитанных: ${unread}`
-                : "Статусы записей и заказов"
-            }
-            right={unread > 0 ? String(unread) : undefined}
-            onPress={() => navigation.navigate("Notifications")}
-          />
-        </View>
-      </View>
+      <SectionHeader title="Сервис" />
+      <ListRow
+        icon={<History size={18} color={colors.brand} />}
+        title="История ремонтов"
+        subtitle="Ваши заказ-наряды во всех автосервисах"
+        onPress={() => navigation.navigate("ClientHistory")}
+      />
+      <ListRow
+        icon={<Package size={18} color={colors.brand} />}
+        title="Мои заказы"
+        subtitle="Покупки новых и б/у запчастей"
+        onPress={() => navigation.navigate("ClientPurchases")}
+      />
+      <ListRow
+        icon={<MessageCircle size={18} color={colors.brand} />}
+        title="Сообщения"
+        subtitle="Чаты с автосервисами"
+        onPress={() => navigation.navigate("Chats")}
+      />
+      <ListRow
+        icon={<Bell size={18} color={colors.brand} />}
+        title="Уведомления"
+        subtitle={
+          unread > 0
+            ? `Непрочитанных: ${unread}`
+            : "Статусы записей и заказов"
+        }
+        right={unread > 0 ? String(unread) : undefined}
+        onPress={() => navigation.navigate("Notifications")}
+      />
       {canUseStaff ? (
-        <View className="mt-2">
-          <ListRow
-            title="Режим сотрудника"
-            subtitle="Перейти в рабочий контур автосервиса"
-            onPress={() => setActiveRole("staff")}
-          />
-        </View>
+        <ListRow
+          icon={<Briefcase size={18} color={colors.brand} />}
+          title="Режим сотрудника"
+          subtitle="Перейти в рабочий контур автосервиса"
+          onPress={() => setActiveRole("staff")}
+        />
       ) : null}
 
-      <Text
-        className="mb-3 mt-6 text-lg font-semibold"
-        style={{ color: colors.ink }}
-      >
-        Профиль
-      </Text>
+      {clientOrgs.length > 0 ? (
+        <>
+          <SectionHeader title="Автосервисы" />
+          {clientOrgs.map((org) => (
+            <ListRow
+              key={org.organization_id}
+              title={org.organization_name ?? org.organization_id}
+            />
+          ))}
+        </>
+      ) : null}
+
+      <SectionHeader title="Профиль" />
       <ListRow
+        icon={<User size={18} color={colors.brand} />}
         title="Профиль"
         subtitle={user?.email ?? "Данные аккаунта"}
         onPress={() => navigation.navigate("ClientProfile")}
       />
 
-      <Text
-        className="mb-3 mt-6 text-lg font-semibold"
-        style={{ color: colors.ink }}
-      >
-        Приложение
-      </Text>
+      <SectionHeader title="Приложение" />
       <ListRow
-        title={isDark ? "Тёмная тема" : "Светлая тема"}
-        subtitle="Переключить оформление"
-        onPress={toggleTheme}
+        icon={<LogOut size={18} color={colors.danger} />}
+        title="Выйти из аккаунта"
+        subtitle={busy ? "Завершение сессии…" : "Сессия на этом устройстве"}
+        onPress={() => setConfirmOut(true)}
       />
-
-      <View className="mt-6">
-        <Pressable
-          onPress={() => setConfirmOut(true)}
-          disabled={busy}
-          className="flex-row items-center justify-center gap-2 rounded-xl py-3.5"
-          style={{
-            backgroundColor: colors.dangerSoft,
-            opacity: busy ? 0.6 : 1,
-          }}
-        >
-          <Ionicons name="log-out-outline" size={18} color={colors.danger} />
-          <Text
-            className="text-base font-semibold"
-            style={{ color: colors.danger }}
-          >
-            Выйти
-          </Text>
-        </Pressable>
-      </View>
 
       <ConfirmDialog
         visible={confirmOut}

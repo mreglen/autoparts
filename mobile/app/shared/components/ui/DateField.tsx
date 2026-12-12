@@ -1,6 +1,8 @@
-import { Text, TextInput, View } from "react-native";
+import { View } from "react-native";
 
 import { useTheme } from "../../theme/useTheme";
+import { radius } from "../../theme/tokens";
+import { AppText as Text, AppTextInput } from "./AppText";
 
 interface DateFieldProps {
   value: string;
@@ -24,34 +26,42 @@ export function DateField({
     <View>
       {label ? (
         <Text
-          className="mb-1.5 text-xs font-medium"
-          style={{ color: colors.inkMuted }}
+          className="mb-1.5"
+          style={{ color: colors.inkMuted, fontSize: 12, fontWeight: "500" }}
         >
           {label}
         </Text>
       ) : null}
-      <TextInput
+      <AppTextInput
         value={value}
         onChangeText={onChangeText}
         placeholder="ГГГГ-ММ-ДД"
-        placeholderTextColor={colors.inkFaint}
+        placeholderTextColor={colors.inkMuted}
         autoCapitalize="none"
         keyboardType="numbers-and-punctuation"
-        className="rounded-xl px-4 py-3 text-base"
+        className="px-3.5"
         style={{
-          backgroundColor: colors.surfaceSubtle,
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: invalid || error ? colors.danger : colors.line,
+          borderRadius: radius.input,
           color: colors.ink,
           minHeight: 48,
-          borderWidth: invalid || error ? 1 : 0,
-          borderColor: colors.danger,
+          fontSize: 14,
         }}
       />
       {invalid ? (
-        <Text className="mt-1 text-xs" style={{ color: colors.danger }}>
+        <Text
+          className="mt-1"
+          style={{ color: colors.danger, fontSize: 11, fontWeight: "500" }}
+        >
           Формат даты: ГГГГ-ММ-ДД
         </Text>
       ) : error ? (
-        <Text className="mt-1 text-xs" style={{ color: colors.danger }}>
+        <Text
+          className="mt-1"
+          style={{ color: colors.danger, fontSize: 11, fontWeight: "500" }}
+        >
           {error}
         </Text>
       ) : null}

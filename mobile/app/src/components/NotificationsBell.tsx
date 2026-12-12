@@ -1,5 +1,5 @@
-import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
+import { Bell } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
@@ -8,6 +8,7 @@ import { fetchNotificationFeed } from "../api/notifications";
 import { useAppRole } from "../auth/roles";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 export function NotificationsBell() {
   const { colors } = useTheme();
@@ -32,7 +33,7 @@ export function NotificationsBell() {
       style={{ backgroundColor: colors.surfaceSubtle }}
       accessibilityLabel="Уведомления"
     >
-      <Ionicons name="notifications-outline" size={20} color={colors.inkSoft} />
+      <Bell size={20} color={colors.inkSoft} />
       {unread > 0 ? (
         <View
           className="absolute -right-0.5 -top-0.5 h-5 min-w-[20px] items-center justify-center rounded-full px-1"

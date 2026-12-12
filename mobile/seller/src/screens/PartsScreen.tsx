@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { FlatList, Image, Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { FlatList, Image, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 
 import { describeError } from "@sg/shared/api/errors";
 import {
+  ScreenHeader,
   Screen,
   SearchField,
   SkeletonRows,
@@ -22,6 +22,12 @@ import {
 } from "../api/products";
 import { NotificationsBell } from "../components/NotificationsBell";
 import type { RootStackParamList } from "../navigation/types";
+import {
+  Package,
+  Plus,
+  QrCode,
+} from "lucide-react-native";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 export function photoUrl(p: Product): string | null {
   const first = p.photos?.[0];
@@ -65,26 +71,27 @@ export function PartsScreen() {
   return (
     <Screen scroll={false} contentContainerStyle={{ padding: 0 }}>
       <View className="px-4 pb-2 pt-3">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-xl font-bold" style={{ color: colors.ink }}>
-            Запчасти
-          </Text>
-          <View className="flex-row items-center gap-2">
+        <ScreenHeader
+              title="Запчасти"
+              right={<View className="flex-row items-center gap-2">
             <NotificationsBell />
             <Pressable
-              onPress={() => navigation.navigate("Scan")}
-              className="h-10 w-10 items-center justify-center rounded-full"
-              style={{ backgroundColor: colors.surfaceSubtle }}
-              hitSlop={8}
-            >
-              <Ionicons
-                name="qr-code-outline"
-                size={20}
-                color={colors.inkMuted}
-              />
-            </Pressable>
-          </View>
-        </View>
+            onPress={() => navigation.navigate("Scan")}
+            className="items-center justify-center"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
+            hitSlop={8}
+          >
+            <QrCode size={20} color={colors.inkMuted} />
+          </Pressable>
+          </View>}
+            />
         <SearchField
           value={search}
           onChangeText={setSearch}
@@ -136,8 +143,13 @@ export function PartsScreen() {
             return (
               <Pressable
                 onPress={() => navigation.navigate("PartDetail", { id: item.id })}
-                className="mb-2 flex-row items-center rounded-2xl px-3 py-2.5"
-                style={{ backgroundColor: colors.surfaceSubtle }}
+                className="mb-2 flex-row items-center px-3 py-2.5"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 17,
+                }}
               >
                 {url ? (
                   <Image
@@ -149,11 +161,10 @@ export function PartsScreen() {
                     className="mr-3 h-12 w-12 items-center justify-center rounded-xl"
                     style={{ backgroundColor: colors.brandSoft }}
                   >
-                    <Ionicons
-                      name="cube-outline"
+                    <Package
                       size={20}
                       color={colors.brand}
-                    />
+                     />
                   </View>
                 )}
                 <View className="min-w-0 flex-1">
@@ -195,7 +206,7 @@ export function PartsScreen() {
         className="absolute bottom-6 right-5 h-14 w-14 items-center justify-center rounded-full"
         style={{ backgroundColor: colors.brand }}
       >
-        <Ionicons name="add" size={28} color="#fff" />
+        <Plus size={28} color="#fff"  />
       </Pressable>
     </Screen>
   );

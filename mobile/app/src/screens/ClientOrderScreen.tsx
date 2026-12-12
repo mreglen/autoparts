@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import { FileText, Hourglass } from "lucide-react-native";
 
 import {
   fetchMyRepairOrder,
@@ -17,6 +17,7 @@ import {
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 import {
   clientOrderStatusLabel,
   formatDayMonth,
@@ -31,8 +32,8 @@ function SectionTitle({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
     <Text
-      className="mb-1 mt-4 text-xs font-semibold uppercase tracking-wide"
-      style={{ color: colors.inkMuted }}
+      className="mb-1.5 mt-5"
+      style={{ color: colors.ink, fontSize: 16.5, fontWeight: "800" }}
     >
       {children}
     </Text>
@@ -181,8 +182,13 @@ export function ClientOrderScreen({ route }: Props) {
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
 
       <View
-        className="rounded-xl px-4 py-3"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="px-4 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
       >
         <View className="flex-row items-center justify-between">
           <Text className="text-lg font-semibold" style={{ color: colors.ink }}>
@@ -247,8 +253,13 @@ export function ClientOrderScreen({ route }: Props) {
         <>
           <SectionTitle>Работы</SectionTitle>
           <View
-            className="rounded-xl px-4"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="px-4"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
             {works.map((w) => (
               <ItemRow
@@ -266,8 +277,13 @@ export function ClientOrderScreen({ route }: Props) {
         <>
           <SectionTitle>Клиентские запчасти</SectionTitle>
           <View
-            className="rounded-xl px-4"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="px-4"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
             {clientParts.map((p) => (
               <ItemRow
@@ -286,8 +302,13 @@ export function ClientOrderScreen({ route }: Props) {
         <>
           <SectionTitle>Запчасти магазина</SectionTitle>
           <View
-            className="rounded-xl px-4"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="px-4"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
             {shopParts.map((p) => (
               <ItemRow
@@ -307,8 +328,13 @@ export function ClientOrderScreen({ route }: Props) {
         <>
           <SectionTitle>Доставки</SectionTitle>
           <View
-            className="rounded-xl px-4"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="px-4"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
             {deliveries.map((d) => (
               <ItemRow
@@ -323,8 +349,13 @@ export function ClientOrderScreen({ route }: Props) {
 
       <SectionTitle>Итого</SectionTitle>
       <View
-        className="rounded-xl px-4 py-2"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="px-4 py-2"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
       >
         {works.length > 0 ? (
           <MoneyLine label="Работы" value={order.works_total} />
@@ -365,8 +396,13 @@ export function ClientOrderScreen({ route }: Props) {
         <>
           <SectionTitle>Комментарий</SectionTitle>
           <View
-            className="rounded-xl px-4 py-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="px-4 py-3"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
             <Text className="text-sm" style={{ color: colors.inkSoft }}>
               {order.client_comment}
@@ -378,17 +414,20 @@ export function ClientOrderScreen({ route }: Props) {
       <Pressable
         onPress={() => void openPdf()}
         disabled={pdfBusy}
-        className="mt-6 flex-row items-center justify-center gap-2 rounded-xl py-3.5"
+        className="mt-6 flex-row items-center justify-center gap-2 py-3.5"
         style={{
-          backgroundColor: colors.surfaceSubtle,
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 26,
           opacity: pdfBusy ? 0.6 : 1,
         }}
       >
-        <Ionicons
-          name={pdfBusy ? "hourglass-outline" : "document-outline"}
-          size={18}
-          color={colors.brand}
-        />
+        {pdfBusy ? (
+          <Hourglass size={18} color={colors.brand} />
+        ) : (
+          <FileText size={18} color={colors.brand} />
+        )}
         <Text
           className="text-base font-semibold"
           style={{ color: colors.brand }}

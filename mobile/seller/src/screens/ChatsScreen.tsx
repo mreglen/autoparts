@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
@@ -11,6 +11,7 @@ import {
 } from "@sg/shared/api/chats";
 import {
   Screen,
+  ScreenHeader,
   SkeletonRows,
 } from "@sg/shared/components/ui";
 import { useTheme } from "@sg/shared/theme/useTheme";
@@ -18,6 +19,7 @@ import { formatDayMonth, plural } from "@sg/shared/utils/format";
 
 import { NotificationsBell } from "../components/NotificationsBell";
 import type { RootStackParamList } from "../navigation/types";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 function chatTitle(chat: ChatListItem): string {
   return (
@@ -71,12 +73,10 @@ export function ChatsScreen() {
   return (
     <Screen scroll={false} contentContainerStyle={{ padding: 0 }}>
       <View className="px-4 pb-2 pt-3">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-xl font-bold" style={{ color: colors.ink }}>
-            Сообщения
-          </Text>
-          <NotificationsBell />
-        </View>
+        <ScreenHeader
+            title="Сообщения"
+            right={<NotificationsBell />}
+          />
       </View>
 
       {query.isLoading ? (
@@ -114,8 +114,13 @@ export function ChatsScreen() {
                     title: chatTitle(item),
                   })
                 }
-                className="mb-2 flex-row items-center rounded-2xl px-3 py-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
+                className="mb-2 flex-row items-center px-3 py-3"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 17,
+                }}
               >
                 <View
                   className="mr-3 h-11 w-11 items-center justify-center rounded-full"

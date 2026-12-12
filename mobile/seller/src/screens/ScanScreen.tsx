@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -10,6 +10,7 @@ import { useTheme } from "@sg/shared/theme/useTheme";
 
 import { resolveLabel } from "../api/warehouse";
 import type { RootStackParamList } from "../navigation/types";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 /** Скан QR этикетки → резолв внутреннего кода → карточка товара или печать. */
 export function ScanScreen() {

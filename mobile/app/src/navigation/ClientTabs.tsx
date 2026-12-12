@@ -1,6 +1,14 @@
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
+import {
+  Calendar,
+  Car,
+  MessageCircle,
+  MoreHorizontal,
+  Search,
+  ShoppingCart,
+} from "lucide-react-native";
+import { View } from "react-native";
 
 import { fetchShopCart } from "../api/partsShop";
 import { ChatsScreen } from "../screens/ChatsScreen";
@@ -10,6 +18,7 @@ import { ClientGarageScreen } from "../screens/ClientGarageScreen";
 import { ClientMoreScreen } from "../screens/ClientMoreScreen";
 import { ClientSearchScreen } from "../screens/ClientSearchScreen";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text, TabBar } from "@sg/shared/components/ui";
 
 const Tab = createBottomTabNavigator();
 
@@ -26,20 +35,41 @@ function useShopCartCount(): number {
   return data?.new_parts_items?.length ?? 0;
 }
 
-export function ClientTabs() {
+function CartIcon({ color, size, count }: { color: string; size: number; count: number }) {
   const { colors } = useTheme();
+  return (
+    <View>
+      <ShoppingCart color={color} size={size} strokeWidth={2} />
+      {count > 0 ? (
+        <View
+          style={{
+            position: "absolute",
+            top: -5,
+            right: -9,
+            minWidth: 15,
+            height: 15,
+            borderRadius: 8,
+            backgroundColor: colors.accent,
+            alignItems: "center",
+            justifyContent: "center",
+            paddingHorizontal: 3,
+          }}
+        >
+          <Text style={{ color: "#ffffff", fontSize: 9, lineHeight: 11, fontWeight: "700" }}>
+            {count > 99 ? "99+" : count}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+export function ClientTabs() {
   const cartCount = useShopCartCount();
   return (
     <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.brand,
-        tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.line,
-        },
-      }}
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
       <Tab.Screen
         name="ClientGarage"
@@ -47,7 +77,7 @@ export function ClientTabs() {
         options={{
           title: "Гараж",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="car-sport-outline" color={color} size={size} />
+            <Car color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -57,7 +87,7 @@ export function ClientTabs() {
         options={{
           title: "Записи",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="calendar-outline" color={color} size={size} />
+            <Calendar color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -67,7 +97,7 @@ export function ClientTabs() {
         options={{
           title: "Чаты",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubbles-outline" color={color} size={size} />
+            <MessageCircle color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -77,7 +107,7 @@ export function ClientTabs() {
         options={{
           title: "Поиск",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="search-outline" color={color} size={size} />
+            <Search color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -86,9 +116,8 @@ export function ClientTabs() {
         component={ClientCartScreen}
         options={{
           title: "Корзина",
-          tabBarBadge: cartCount > 0 ? cartCount : undefined,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cart-outline" color={color} size={size} />
+            <CartIcon color={color} size={size} count={cartCount} />
           ),
         }}
       />
@@ -98,11 +127,7 @@ export function ClientTabs() {
         options={{
           title: "Ещё",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="ellipsis-horizontal-outline"
-              color={color}
-              size={size}
-            />
+            <MoreHorizontal color={color} size={size} strokeWidth={2} />
           ),
         }}
       />

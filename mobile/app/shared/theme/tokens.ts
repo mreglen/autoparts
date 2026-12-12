@@ -1,19 +1,22 @@
-// Этот файл сгенерирован scripts/sync-theme.mjs — не правьте вручную.
-// Источник: ../../frontend/my-autoparts/tailwind.config.js
+// Дизайн-токены мобильных приложений «Свой Гараж».
+// Источник истины: Penpot «Свой Гараж — Mobile Redesign», страница 01 Foundations,
+// борд «Final direction · Foundations» + фактические Ops v2 экрана (brand #2563eb — доказано статистикой v2, Golos Text).
+// Файл больше НЕ генерируется из веб tailwind-конфига — мобильная тема самостоятельная.
+// Точные значения сверены с extraction: mobile/docs/penpot-extract/foundations.md
 
 export const palette = {
   brand: {
-    "50": "#eef2ff",
-    "100": "#e0e7ff",
-    "200": "#c7d2fe",
-    "300": "#a5b4fc",
-    "400": "#818cf8",
-    "500": "#6366f1",
-    "600": "#4f46e5",
-    "700": "#4338ca",
-    "800": "#3730a3",
-    "900": "#312e81",
-    DEFAULT: "#4f46e5",
+    "50": "#eff6ff",
+    "100": "#dbeafe",
+    "200": "#bfdbfe",
+    "300": "#93c5fd",
+    "400": "#60a5fa",
+    "500": "#2563eb",
+    "600": "#1d4ed8",
+    "700": "#1e40af",
+    "800": "#1e3a8a",
+    "900": "#172f6b",
+    DEFAULT: "#2563eb",
   },
   accent: {
     "50": "#fff7ed",
@@ -24,12 +27,13 @@ export const palette = {
     "500": "#f97316",
     "600": "#ea580c",
     "700": "#c2410c",
-    DEFAULT: "#ea580c",
+    DEFAULT: "#f97316",
   },
   surface: {
     DEFAULT: "#ffffff",
     muted: "#f8fafc",
     subtle: "#f1f5f9",
+    background: "#f4f7fa",
     inverse: "#0f172a",
   },
   ink: {
@@ -39,9 +43,9 @@ export const palette = {
     faint: "#94a3b8",
   },
   line: {
-    DEFAULT: "#e2e8f0",
-    strong: "#cbd5e1",
-    soft: "#f1f5f9",
+    DEFAULT: "#dce4ec",
+    strong: "#c3cfdb",
+    soft: "#eef2f7",
   },
   success: {
     "50": "#ecfdf5",
@@ -64,57 +68,72 @@ export const palette = {
     "700": "#b91c1c",
     DEFAULT: "#dc2626",
   },
-  brown_primary: {
-    light: "#A0673A",
-    middle: "#A0673A",
-    dark: "#884517",
-  },
-  green_primary: {
-    light: "#A0673A",
-    middle: "#38700B",
-    dark: "#884517",
-  },
 } as const;
 
-/** Шкала размеров текста в px: text-sg-* из веб-конфига. */
+/** Типографика Golos Text из Foundations: размеры в px, lineHeight — множитель 1.25. */
 export const fontSizePx = {
-  display: 36,
-  title: 24,
-  subtitle: 18,
-  body: 15,
-  caption: 13,
+  display: 26,
+  hero: 22,
+  title: 18,
+  section: 17,
+  body: 14,
+  caption: 12,
 } as const;
 
 export const typography = {
+  /** Заголовок экрана: 26/800. */
   display: {
-    fontSize: 36,
-    lineHeight: 41.4,
-    letterSpacing: -0.72,
-    fontWeight: "700",
+    fontSize: 26,
+    lineHeight: 32.5,
+    fontWeight: "800",
   },
+  /** Крупное значение в hero/сводках. */
+  hero: {
+    fontSize: 22,
+    lineHeight: 27.5,
+    fontWeight: "800",
+  },
+  /** Карточка / ключевое значение: 18/800. */
   title: {
-    fontSize: 24,
-    lineHeight: 30,
-    letterSpacing: -0.36,
-    fontWeight: "700",
-  },
-  subtitle: {
     fontSize: 18,
-    lineHeight: 25.2,
-    fontWeight: "600",
+    lineHeight: 22.5,
+    fontWeight: "800",
   },
+  /** Секционный заголовок: 17/800. */
+  section: {
+    fontSize: 17,
+    lineHeight: 21.25,
+    fontWeight: "800",
+  },
+  /** Основной текст интерфейса: 14/500. */
   body: {
-    fontSize: 15,
-    lineHeight: 23.25,
+    fontSize: 14,
+    lineHeight: 17.5,
+    fontWeight: "500",
   },
+  /** Вторичный текст и подписи: 12/400. */
   caption: {
-    fontSize: 13,
-    lineHeight: 18.2,
+    fontSize: 12,
+    lineHeight: 15,
+    fontWeight: "400",
   },
 } as const;
 
+/** Радиусы из Foundations: 12 inputs, 16 rows, 20 cards, 24 hero, 28 sheets. */
 export const radius = {
-  sm: 8,
-  base: 12,
-  lg: 16,
+  input: 14,
+  row: 17,
+  card: 20,
+  hero: 24,
+  sheet: 28,
+  /** Кнопки и чипсы — полностью скруглённые (pill). */
+  pill: 999,
+} as const;
+
+/** Сетка: 20px края экрана, 12–16px внутри карточек, базовый шаг 8. */
+export const spacing = {
+  screenX: 20,
+  cardInner: 16,
+  cardInnerSm: 12,
+  base: 8,
 } as const;

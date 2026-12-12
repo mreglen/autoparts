@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type {
   NativeStackNavigationProp,
@@ -15,9 +15,13 @@ import {
 } from "../api/clientAccount";
 import { describeError } from "../api/errors";
 import {
+  Badge,
+  Chip,
+  EmptyState,
   FadeSlideIn,
   ListRow,
   Screen,
+  ScreenHeader,
   SearchField,
   SkeletonRows,
   StaleDataBadge,
@@ -25,6 +29,7 @@ import {
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 import {
   clientOrderStatusLabel,
   formatDayMonth,
@@ -57,35 +62,6 @@ function orderSubtitle(o: ClientRepairOrder): string {
 
 interface VehicleFilter extends ClientVehicleBrief {
   key: string;
-}
-
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      className="rounded-full px-3.5 py-2"
-      style={{
-        backgroundColor: active ? colors.brand : colors.surfaceSubtle,
-      }}
-    >
-      <Text
-        className="text-sm font-medium"
-        style={{ color: active ? "#fff" : colors.inkSoft }}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
 }
 
 export function ClientHistoryScreen(_: Props) {
@@ -176,6 +152,10 @@ export function ClientHistoryScreen(_: Props) {
 
   return (
     <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
+      <ScreenHeader
+        title="История ремонтов"
+        subtitle="Заказ-наряды во всех сервисах"
+      />
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
 
       {rows.length > 0 ? (
@@ -191,7 +171,7 @@ export function ClientHistoryScreen(_: Props) {
         {SCOPES.map((s) => (
           <Chip
             key={s.key}
-            label={s.label}
+            title={s.label}
             active={scope === s.key}
             onPress={() => setScope(s.key)}
           />
@@ -201,14 +181,14 @@ export function ClientHistoryScreen(_: Props) {
       {vehicles.length > 1 ? (
         <View className="mb-3 flex-row flex-wrap gap-2">
           <Chip
-            label="Все авто"
+            title="Все авто"
             active={vehicleFilter == null}
             onPress={() => setVehicleFilter(null)}
           />
           {vehicles.map((v) => (
             <Chip
               key={v.key}
-              label={vehicleLabel(v)}
+              title={vehicleLabel(v)}
               active={vehicleFilter === v.key}
               onPress={() =>
                 setVehicleFilter((prev) => (prev === v.key ? null : v.key))
@@ -219,28 +199,37 @@ export function ClientHistoryScreen(_: Props) {
       ) : null}
 
       {visible.length === 0 ? (
-        <View className="items-center pt-16">
-          <Text className="text-base font-medium" style={{ color: colors.ink }}>
-            {rows.length === 0
+        <EmptyState
+          title={
+            rows.length === 0
               ? "История ремонтов пуста"
-              : "Нет заказ-нарядов по выбранным фильтрам"}
-          </Text>
-          <Text
-            className="mt-1 text-center text-sm"
-            style={{ color: colors.inkMuted }}
-          >
-            {rows.length === 0
-              ? "Заказ-наряды автосервиса появятся здесь."
-              : "Попробуйте другой фильтр."}
-          </Text>
-        </View>
+              : "Нет заказ-нарядов по фильтрам"
+          }
+          subtitle={
+            rows.length === 0
+              ? "Заказ-наряды автосервиса появятся здесь"
+              : "Попробуйте другой фильтр"
+          }
+        />
       ) : (
         visible.map((o, i) => (
           <FadeSlideIn key={o.id} index={i} style={{ marginTop: 8 }}>
             <ListRow
               title={orderTitle(o)}
               subtitle={orderSubtitle(o)}
-              right={`${clientOrderStatusLabel(o.status)} · ${formatMoney(o.grand_total)}`}
+              trailing={
+                <View className="items-end">
+                  <Text
+                    className="text-sm font-bold"
+                    style={{ color: colors.ink }}
+                  >
+                    {formatMoney(o.grand_total)}
+                  </Text>
+                  <View className="mt-1">
+                    <Badge title={clientOrderStatusLabel(o.status)} />
+                  </View>
+                </View>
+              }
               onPress={() =>
                 navigation.navigate("ClientOrder", { orderId: o.id })
               }

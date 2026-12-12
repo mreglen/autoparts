@@ -1,10 +1,11 @@
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 
 import { describeError } from "@sg/shared/api/errors";
 import {
+  ScreenHeader,
   Screen,
   SkeletonRows,
   StaleDataBadge,
@@ -14,6 +15,7 @@ import { formatDayMonth } from "@sg/shared/utils/format";
 
 import { fetchMyPendingProducts } from "../api/products";
 import type { RootStackParamList } from "../navigation/types";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 export function PendingPartsScreen() {
   const { colors } = useTheme();
@@ -27,6 +29,9 @@ export function PendingPartsScreen() {
 
   return (
     <Screen scroll={false} contentContainerStyle={{ padding: 0 }}>
+      <View className="px-4 pt-3">
+        <ScreenHeader title="Новые запчасти" subtitle="Ожидают модерации" />
+      </View>
       {query.data?.stale ? (
         <View className="px-4 pt-3">
           <StaleDataBadge fetchedAt={query.data.fetchedAt} />
@@ -65,8 +70,13 @@ export function PendingPartsScreen() {
               onPress={() =>
                 navigation.navigate("PendingPartDetail", { id: item.id })
               }
-              className="mb-2 rounded-2xl px-3.5 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="mb-2 px-3.5 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
+              }}
             >
               <Text
                 className="text-sm font-semibold"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import { PenLine } from "lucide-react-native";
 
 import {
   createClientInspectionBooking,
@@ -11,13 +11,31 @@ import {
   type MyClientOrg,
 } from "../api/clientAccount";
 import { describeError } from "../api/errors";
-import { DateField, ListRow, Screen, useToast } from "../components/ui";
+import {
+  Button,
+  Chip,
+  DateField,
+  DetailHeader,
+  ListRow,
+  Screen,
+  useToast,
+} from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { invalidateEntities } from "../offline";
 import { toIsoDate } from "../utils/format";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ClientBookingNew">;
+
+function FieldLabel({ children }: { children: string }) {
+  const { colors } = useTheme();
+  return (
+    <Text className="mb-1.5 text-xs font-medium" style={{ color: colors.inkMuted }}>
+      {children}
+    </Text>
+  );
+}
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -96,8 +114,12 @@ export function ClientBookingFormScreen({ navigation }: Props) {
   }, [orgId]);
 
   const inputStyle = {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
     color: colors.ink,
+    minHeight: 48,
   } as const;
 
   const submit = async () => {
@@ -142,40 +164,28 @@ export function ClientBookingFormScreen({ navigation }: Props) {
 
   return (
     <Screen>
-      <View className="gap-4">
+      <DetailHeader
+        title="Запись на осмотр"
+        onBack={() => navigation.goBack()}
+      />
+      <View className="mt-4 gap-4">
         {orgs.length > 1 ? (
           <View>
-            <Text
-              className="mb-1.5 text-xs font-medium"
-              style={{ color: colors.inkMuted }}
-            >
-              Автосервис
-            </Text>
+            <FieldLabel>Автосервис</FieldLabel>
             <View className="flex-row flex-wrap gap-2">
               {orgs.map((o) => {
                 const active = o.organization_id === orgId;
                 return (
-                  <Pressable
+                  <Chip
                     key={o.organization_id}
+                    title={o.organization_name ?? o.organization_id}
+                    active={active}
                     onPress={() => {
                       setOrgId(o.organization_id);
                       setManualVehicle(false);
                       setVehicleId(null);
                     }}
-                    className="rounded-full px-3.5 py-2"
-                    style={{
-                      backgroundColor: active
-                        ? colors.brand
-                        : colors.surfaceSubtle,
-                    }}
-                  >
-                    <Text
-                      className="text-sm font-medium"
-                      style={{ color: active ? "#fff" : colors.inkSoft }}
-                    >
-                      {o.organization_name ?? o.organization_id}
-                    </Text>
-                  </Pressable>
+                  />
                 );
               })}
             </View>
@@ -183,12 +193,7 @@ export function ClientBookingFormScreen({ navigation }: Props) {
         ) : null}
 
         <View>
-          <Text
-            className="mb-1.5 text-xs font-medium"
-            style={{ color: colors.inkMuted }}
-          >
-            Автомобиль
-          </Text>
+          <FieldLabel>Автомобиль</FieldLabel>
           {vehiclesLoading ? (
             <Text className="text-sm" style={{ color: colors.inkMuted }}>
               Загрузка гаража…
@@ -212,15 +217,18 @@ export function ClientBookingFormScreen({ navigation }: Props) {
                   setManualVehicle(true);
                   setVehicleId(null);
                 }}
-                className="flex-row items-center rounded-xl px-4 py-3"
+                className="flex-row items-center px-4"
                 style={{
                   backgroundColor: manualVehicle
                     ? colors.brand
-                    : colors.surfaceSubtle,
+                    : colors.surface,
+                  borderWidth: 1,
+                  borderColor: manualVehicle ? colors.brand : colors.line,
+                  borderRadius: 14,
+                  minHeight: 48,
                 }}
               >
-                <Ionicons
-                  name="create-outline"
+                <PenLine
                   size={16}
                   color={manualVehicle ? "#fff" : colors.inkMuted}
                   style={{ marginRight: 8 }}
@@ -246,7 +254,7 @@ export function ClientBookingFormScreen({ navigation }: Props) {
                   onChangeText={setMake}
                   placeholder="Марка *"
                   placeholderTextColor={colors.inkFaint}
-                  className="rounded-xl px-4 py-3 text-base"
+                  className="px-3.5 text-sm"
                   style={inputStyle}
                 />
               </View>
@@ -256,7 +264,7 @@ export function ClientBookingFormScreen({ navigation }: Props) {
                   onChangeText={setModel}
                   placeholder="Модель"
                   placeholderTextColor={colors.inkFaint}
-                  className="rounded-xl px-4 py-3 text-base"
+                  className="px-3.5 text-sm"
                   style={inputStyle}
                 />
               </View>
@@ -273,19 +281,14 @@ export function ClientBookingFormScreen({ navigation }: Props) {
             />
           </View>
           <View className="flex-1">
-            <Text
-              className="mb-1.5 text-xs font-medium"
-              style={{ color: colors.inkMuted }}
-            >
-              Время
-            </Text>
+            <FieldLabel>Время</FieldLabel>
             <TextInput
               value={time}
               onChangeText={setTime}
               placeholder="ЧЧ:ММ"
               placeholderTextColor={colors.inkFaint}
               keyboardType="numbers-and-punctuation"
-              className="rounded-xl px-4 py-3 text-base"
+              className="px-3.5 text-sm"
               style={inputStyle}
             />
           </View>
@@ -298,7 +301,7 @@ export function ClientBookingFormScreen({ navigation }: Props) {
           placeholderTextColor={colors.inkFaint}
           multiline
           numberOfLines={3}
-          className="rounded-xl px-4 py-3 text-base"
+          className="px-3.5 text-sm"
           style={[inputStyle, { minHeight: 80, textAlignVertical: "top" }]}
         />
 
@@ -308,16 +311,11 @@ export function ClientBookingFormScreen({ navigation }: Props) {
           </Text>
         ) : null}
 
-        <Pressable
+        <Button
+          title="Записаться"
           onPress={() => void submit()}
-          disabled={busy}
-          className="items-center rounded-xl py-3.5"
-          style={{ backgroundColor: colors.brand, opacity: busy ? 0.6 : 1 }}
-        >
-          <Text className="text-base font-semibold text-white">
-            {busy ? "Отправка…" : "Записаться"}
-          </Text>
-        </Pressable>
+          loading={busy}
+        />
       </View>
     </Screen>
   );

@@ -1,16 +1,13 @@
 import { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Linking,
-  Pressable,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Linking, Pressable, Switch, View } from "react-native";
 import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  CheckCircle2,
+  Square,
+  SquareCheck,
+  Store,
+} from "lucide-react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { fetchMyProfile } from "../api/profile";
@@ -26,13 +23,17 @@ import {
 } from "../api/partsShop";
 import { describeError } from "../api/errors";
 import {
+  Button,
   ConfirmDialog,
+  DetailHeader,
   Screen,
+  SectionHeader,
   SkeletonRows,
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 import {
   cartTotal,
   formatMoney,
@@ -68,8 +69,12 @@ export function ClientCheckoutScreen() {
   const [placedOrder, setPlacedOrder] = useState<number | null>(null);
 
   const inputStyle = {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
     color: colors.ink,
+    minHeight: 48,
   } as const;
 
   const { data: cart, isLoading: cartLoading } = useQuery({
@@ -197,10 +202,15 @@ export function ClientCheckoutScreen() {
     return (
       <Screen>
         <View
-          className="items-center rounded-2xl px-6 py-10"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="items-center px-6 py-10"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 22,
+          }}
         >
-          <Ionicons name="checkmark-circle" size={48} color={colors.success ?? colors.brand} />
+          <CheckCircle2 size={52} color={colors.success} />
           <Text className="mt-4 text-xl font-bold" style={{ color: colors.ink }}>
             Заказ оформлен
           </Text>
@@ -208,22 +218,15 @@ export function ClientCheckoutScreen() {
             Заказ №{placedOrder} появится в разделе «Мои заказы».
           </Text>
           <View className="mt-6 flex-row gap-3">
-            <Pressable
+            <Button
+              title="Мои заказы"
               onPress={() => navigation.replace("ClientPurchases")}
-              className="rounded-xl px-5 py-3"
-              style={{ backgroundColor: colors.brand }}
-            >
-              <Text className="font-semibold text-white">Мои заказы</Text>
-            </Pressable>
-            <Pressable
+            />
+            <Button
+              title="В поиск"
+              variant="secondary"
               onPress={() => navigation.popToTop()}
-              className="rounded-xl px-5 py-3"
-              style={{ borderWidth: 1, borderColor: colors.line }}
-            >
-              <Text className="font-semibold" style={{ color: colors.ink }}>
-                В поиск
-              </Text>
-            </Pressable>
+            />
           </View>
         </View>
       </Screen>
@@ -257,11 +260,30 @@ export function ClientCheckoutScreen() {
 
   return (
     <Screen>
-      <Text className="mb-2 text-xs font-semibold uppercase" style={{ color: colors.inkFaint }}>
-        {basket && !basket.is_default ? `«${basket.name}» · ` : "Состав заказа · "}
-        {items.length} поз.
-      </Text>
-      <View className="mb-4 rounded-xl px-4 py-3" style={{ backgroundColor: colors.surfaceSubtle }}>
+      <DetailHeader
+        title="Оформление заказа"
+        subtitle={
+          (basket && !basket.is_default ? `«${basket.name}» · ` : "") +
+          `${items.length} поз.`
+        }
+        onBack={() => navigation.goBack()}
+      />
+      <View className="mt-3" />
+      <SectionHeader
+        title={
+          (basket && !basket.is_default ? `«${basket.name}» · ` : "Состав · ") +
+          `${items.length} поз.`
+        }
+      />
+      <View
+        className="mb-4 px-4 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
+      >
         {items.map((item) => (
           <View key={item.id} className="flex-row items-center justify-between py-1">
             <Text className="min-w-0 flex-1 text-sm" style={{ color: colors.ink }} numberOfLines={1}>
@@ -282,16 +304,14 @@ export function ClientCheckoutScreen() {
         </View>
       </View>
 
-      <Text className="mb-2 text-xs font-semibold uppercase" style={{ color: colors.inkFaint }}>
-        Получатель
-      </Text>
+      <SectionHeader title="Получатель" />
       <TextInput
         value={fullName}
         onChangeText={(v) => setFullNameEdit(normalizeFullName(v))}
         onBlur={() => setFullNameEdit(normalizeFullName(fullName))}
         placeholder="ФИО (фамилия, имя, отчество)"
         placeholderTextColor={colors.inkFaint}
-        className="mb-1 rounded-xl px-4 py-3 text-base"
+        className="mb-1 px-3.5 text-sm"
         style={inputStyle}
       />
       {err(nameError)}
@@ -301,7 +321,7 @@ export function ClientCheckoutScreen() {
         placeholder="+7 (___) ___-__-__"
         placeholderTextColor={colors.inkFaint}
         keyboardType="phone-pad"
-        className="mb-1 mt-2 rounded-xl px-4 py-3 text-base"
+        className="mb-1 mt-2 px-3.5 text-sm"
         style={inputStyle}
       />
       {err(phoneError)}
@@ -312,17 +332,23 @@ export function ClientCheckoutScreen() {
         placeholderTextColor={colors.inkFaint}
         keyboardType="email-address"
         autoCapitalize="none"
-        className="mb-1 mt-2 rounded-xl px-4 py-3 text-base"
+        className="mb-1 mt-2 px-3.5 text-sm"
         style={inputStyle}
       />
       {err(emailError)}
 
-      <Text className="mb-2 mt-5 text-xs font-semibold uppercase" style={{ color: colors.inkFaint }}>
-        Получение
-      </Text>
-      <View className="rounded-xl px-4 py-3" style={{ backgroundColor: colors.surfaceSubtle }}>
+      <View className="mt-5"><SectionHeader title="Получение" /></View>
+      <View
+        className="px-4 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
+      >
         <View className="flex-row items-center gap-2">
-          <Ionicons name="storefront-outline" size={18} color={colors.brand} />
+          <Store size={18} color={colors.brand} />
           <Text className="flex-1 text-sm" style={{ color: colors.ink }}>
             {pickupAddress || "Адрес самовывоза уточняется"}
           </Text>
@@ -339,7 +365,15 @@ export function ClientCheckoutScreen() {
         ) : null}
       </View>
 
-      <View className="mt-4 flex-row items-center justify-between rounded-xl px-4 py-3" style={{ backgroundColor: colors.surfaceSubtle }}>
+      <View
+        className="mt-4 flex-row items-center justify-between px-4 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
+      >
         <View className="min-w-0 flex-1">
           <Text className="text-sm" style={{ color: colors.ink }}>
             Отправлять частями по мере поступления
@@ -357,15 +391,27 @@ export function ClientCheckoutScreen() {
 
       <Pressable
         onPress={() => setAcceptedOffer((v) => !v)}
-        className="mt-4 flex-row items-start gap-3 rounded-xl px-4 py-3"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="mt-4 flex-row items-start gap-3 px-4 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
       >
-        <Ionicons
-          name={acceptedOffer ? "checkbox" : "square-outline"}
-          size={22}
-          color={acceptedOffer ? colors.brand : colors.inkFaint}
-          style={{ marginTop: 1 }}
-        />
+        {acceptedOffer ? (
+          <SquareCheck
+            size={22}
+            color={colors.brand}
+            style={{ marginTop: 1 }}
+          />
+        ) : (
+          <Square
+            size={22}
+            color={colors.inkFaint}
+            style={{ marginTop: 1 }}
+          />
+        )}
         <Text className="flex-1 text-sm" style={{ color: colors.ink }}>
           Согласен с условиями{" "}
           <Text
@@ -379,38 +425,28 @@ export function ClientCheckoutScreen() {
         </Text>
       </Pressable>
 
-      <Pressable
+      <Button
+        title={`Оплатить ${formatMoney(total)}`}
         onPress={() => void handlePay()}
+        loading={submitting === "pay"}
         disabled={submitting != null}
-        className="mt-4 items-center rounded-xl py-4"
-        style={{ backgroundColor: colors.brand, opacity: submitting ? 0.7 : 1 }}
-      >
-        {submitting === "pay" ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text className="text-base font-semibold text-white">
-            Оплатить {formatMoney(total)}
-          </Text>
-        )}
-      </Pressable>
+        style={{ marginTop: 16 }}
+      />
       <Text className="mt-2 text-center text-xs" style={{ color: colors.inkFaint }}>
         СБП или банковская карта · заказ создаётся после оплаты
       </Text>
 
       {config?.allow_unpaid_checkout ? (
-        <Pressable
+        <Button
+          title="Оформить без оплаты"
+          variant="secondary"
           onPress={() => {
             if (!validate()) return;
             setUnpaidConfirm(true);
           }}
           disabled={submitting != null}
-          className="mt-3 items-center rounded-xl py-3"
-          style={{ borderWidth: 1, borderColor: colors.line }}
-        >
-          <Text className="font-medium" style={{ color: colors.ink }}>
-            Оформить без оплаты
-          </Text>
-        </Pressable>
+          style={{ marginTop: 12 }}
+        />
       ) : null}
 
       <ConfirmDialog

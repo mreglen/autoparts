@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from "react-native";
+import { View } from "react-native";
 
 import {
   ORG_KIND_APP_NAME,
@@ -7,8 +7,9 @@ import {
   type OrgKind,
 } from "../auth/appKind";
 import { useSession } from "../auth/session";
-import { Screen } from "../components/ui";
+import { Button, Screen } from "../components/ui";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "../components/ui/index";
 
 /** Блокирующий экран: аккаунт зарегистрирован под другой вид приложения. */
 export function WrongAppScreen({ appKind }: { appKind: OrgKind }) {
@@ -33,21 +34,18 @@ export function WrongAppScreen({ appKind }: { appKind: OrgKind }) {
         </View>
 
         <View
-          className="rounded-xl px-4 py-3"
-          style={{ backgroundColor: colors.warningSoft }}
+          className="px-4 py-3"
+          style={{
+            backgroundColor: colors.warningSoft,
+            borderRadius: 14,
+          }}
         >
           <Text className="text-sm" style={{ color: colors.warning }}>
             {message}
           </Text>
         </View>
 
-        <Pressable
-          onPress={() => void signOut()}
-          className="items-center rounded-xl py-3.5"
-          style={{ backgroundColor: colors.brand }}
-        >
-          <Text className="text-base font-semibold text-white">Выйти</Text>
-        </Pressable>
+        <Button title="Выйти" onPress={() => void signOut()} />
       </View>
     </Screen>
   );

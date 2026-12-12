@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Image, Pressable, Switch, Text, TextInput, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Image, Pressable, Switch, View } from "react-native";
+import { ChevronRight } from "lucide-react-native";
 
 import {
   fetchPublicAutoserviceOrgs,
@@ -17,8 +17,9 @@ import {
 } from "../api/profile";
 import { useAppRole } from "../auth/roles";
 import { useSession } from "../auth/session";
-import { Screen, useToast } from "../components/ui";
+import { Button, Screen, SectionHeader, useToast } from "../components/ui";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 const PREF_LABELS: Record<keyof NotificationPrefs, string> = {
   orders: "Заказы и записи",
@@ -29,15 +30,7 @@ const PREF_LABELS: Record<keyof NotificationPrefs, string> = {
 };
 
 function SectionTitle({ children }: { children: string }) {
-  const { colors } = useTheme();
-  return (
-    <Text
-      className="mb-2 mt-6 text-lg font-semibold"
-      style={{ color: colors.ink }}
-    >
-      {children}
-    </Text>
-  );
+  return <SectionHeader title={children} />;
 }
 
 export function ClientProfileScreen() {
@@ -65,8 +58,12 @@ export function ClientProfileScreen() {
   const [savingPwd, setSavingPwd] = useState(false);
 
   const inputStyle = {
-    backgroundColor: colors.surfaceSubtle,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
     color: colors.ink,
+    minHeight: 48,
   } as const;
 
   const load = useCallback(async () => {
@@ -208,7 +205,7 @@ export function ClientProfileScreen() {
       keyboardType={opts.keyboardType ?? "default"}
       autoCapitalize="none"
       autoCorrect={false}
-      className="rounded-xl px-4 py-3 text-base"
+      className="px-3.5 text-sm"
       style={inputStyle}
     />
   );
@@ -248,19 +245,11 @@ export function ClientProfileScreen() {
         {field(patronymic, setPatronymic, "Отчество")}
         {field(phone, setPhone, "Телефон", { keyboardType: "phone-pad" })}
         {field(email, setEmail, "Email", { keyboardType: "email-address" })}
-        <Pressable
+        <Button
+          title="Сохранить"
           onPress={() => void saveProfile()}
-          disabled={savingProfile}
-          className="items-center rounded-xl py-3.5"
-          style={{
-            backgroundColor: colors.brand,
-            opacity: savingProfile ? 0.6 : 1,
-          }}
-        >
-          <Text className="text-base font-semibold" style={{ color: "#fff" }}>
-            {savingProfile ? "Сохранение…" : "Сохранить"}
-          </Text>
-        </Pressable>
+          loading={savingProfile}
+        />
       </View>
 
       <SectionTitle>Смена пароля</SectionTitle>
@@ -270,36 +259,33 @@ export function ClientProfileScreen() {
           {field(newPwd, setNewPwd, "Новый пароль")}
           {field(confirmPwd, setConfirmPwd, "Повторите новый пароль")}
           <View className="flex-row gap-3">
-            <Pressable
+            <Button
+              title="Отмена"
+              variant="secondary"
               onPress={() => setShowPassword(false)}
-              className="flex-1 items-center rounded-xl py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
-            >
-              <Text style={{ color: colors.ink }}>Отмена</Text>
-            </Pressable>
-            <Pressable
+              style={{ flex: 1 }}
+            />
+            <Button
+              title="Сменить"
               onPress={() => void savePassword()}
-              disabled={savingPwd}
-              className="flex-1 items-center rounded-xl py-3"
-              style={{
-                backgroundColor: colors.brand,
-                opacity: savingPwd ? 0.6 : 1,
-              }}
-            >
-              <Text className="font-semibold" style={{ color: "#fff" }}>
-                {savingPwd ? "…" : "Сменить"}
-              </Text>
-            </Pressable>
+              loading={savingPwd}
+              style={{ flex: 1 }}
+            />
           </View>
         </View>
       ) : (
         <Pressable
           onPress={() => setShowPassword(true)}
-          className="flex-row items-center justify-between rounded-xl px-4 py-3.5"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="flex-row items-center justify-between px-4 py-3.5"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 17,
+          }}
         >
           <Text style={{ color: colors.ink }}>Изменить пароль</Text>
-          <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
+          <ChevronRight size={18} color={colors.inkMuted} />
         </Pressable>
       )}
 
@@ -307,8 +293,13 @@ export function ClientProfileScreen() {
         <>
           <SectionTitle>Уведомления</SectionTitle>
           <View
-            className="rounded-xl px-4 py-2"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="px-4 py-2"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
             {(Object.keys(PREF_LABELS) as (keyof NotificationPrefs)[]).map(
               (key) => (
@@ -377,8 +368,13 @@ export function ClientProfileScreen() {
           return (
             <View
               key={org.organization_id}
-              className="mb-2 rounded-xl px-4 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="mb-2 px-4 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
+              }}
             >
               <Text className="font-medium" style={{ color: colors.ink }}>
                 {org.organization_name ?? info?.name ?? org.organization_id}

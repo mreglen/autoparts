@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
@@ -12,6 +12,7 @@ import {
 import { describeError } from "@sg/shared/api/errors";
 import {
   Screen,
+  ScreenHeader,
   SearchField,
   SkeletonRows,
   StaleDataBadge,
@@ -21,6 +22,7 @@ import { useTheme } from "@sg/shared/theme/useTheme";
 import { plural } from "@sg/shared/utils/format";
 
 import type { RootStackParamList } from "../navigation/types";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 function timeLabel(value: string): string {
   const d = new Date(value);
@@ -145,6 +147,7 @@ export function NotificationsScreen() {
 
   return (
     <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
+      <ScreenHeader title="Уведомления" />
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
       {items.length > 0 ? (
         <SearchField

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FlatList, Pressable, Text, TextInput, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -19,6 +19,7 @@ import {
   updateInventoryLinesBulk,
 } from "../api/warehouse";
 import type { RootStackParamList } from "../navigation/types";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 export function InventorySessionScreen() {
   const { colors } = useTheme();
@@ -108,8 +109,13 @@ export function InventorySessionScreen() {
             counts[item.id] ?? item.counted_qty ?? null;
           return (
             <View
-              className="mb-2 flex-row items-center rounded-xl px-3.5 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="mb-2 flex-row items-center px-3.5 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
+              }}
             >
               <View className="min-w-0 flex-1">
                 <Text

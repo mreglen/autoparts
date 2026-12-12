@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, ScrollView, View } from "react-native";
+import { Check, ChevronRight, Plus, Trash2 } from "lucide-react-native";
 import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
 import {
   NestableDraggableFlatList,
@@ -40,6 +40,7 @@ import type { RootStackParamList } from "../navigation/types";
 import { repairOrderDraftKey } from "../storage/keys";
 import { useTheme } from "../theme/useTheme";
 import { formatMoney, formatTime } from "../utils/format";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 import {
   clearOrderDraft,
   readOrderDraft,
@@ -208,12 +209,16 @@ function TextField({
         placeholderTextColor={colors.inkFaint}
         keyboardType={keyboardType}
         multiline={multiline}
-        className="rounded-xl px-4 py-3 text-base"
+        className="px-3.5 text-sm"
         style={{
-          backgroundColor: colors.surfaceSubtle,
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 14,
           color: colors.ink,
           minHeight: multiline ? 80 : 48,
           textAlignVertical: multiline ? "top" : "center",
+          paddingVertical: multiline ? 12 : 0,
         }}
       />
     </View>
@@ -233,14 +238,21 @@ function Chip({
   return (
     <Pressable
       onPress={onPress}
-      className="rounded-full px-3 py-1.5"
+      className="items-center justify-center px-3"
       style={{
-        backgroundColor: active ? colors.brand : colors.surfaceSubtle,
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: active ? colors.brand : colors.surfaceMuted,
+        borderWidth: active ? 0 : 1,
+        borderColor: colors.line,
       }}
     >
       <Text
-        className="text-xs font-medium"
-        style={{ color: active ? "#fff" : colors.inkSoft }}
+        className="text-xs"
+        style={{
+          color: active ? "#fff" : colors.inkMuted,
+          fontWeight: active ? "700" : "500",
+        }}
         numberOfLines={1}
       >
         {label}
@@ -253,8 +265,8 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   const { colors } = useTheme();
   return (
     <Text
-      className="mb-2 mt-1 text-xs font-semibold uppercase"
-      style={{ color: colors.inkMuted }}
+      className="mb-2 mt-2"
+      style={{ color: colors.ink, fontSize: 16.5, fontWeight: "800" }}
     >
       {children}
     </Text>
@@ -283,9 +295,12 @@ function LineRow({
     <Pressable
       onPress={onPress}
       onLongPress={onDrag}
-      className="mb-2 flex-row items-center gap-2 rounded-lg p-2.5"
+      className="mb-2 flex-row items-center gap-2 p-2.5"
       style={{
         backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 14,
         opacity: dragging ? 0.7 : 1,
       }}
     >
@@ -314,7 +329,7 @@ function LineRow({
       ) : null}
       {onDelete ? (
         <Pressable onPress={onDelete} hitSlop={8}>
-          <Ionicons name="trash-outline" size={16} color={colors.danger} />
+          <Trash2 size={16} color={colors.danger} />
         </Pressable>
       ) : null}
     </Pressable>
@@ -326,10 +341,15 @@ function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
-      className="mb-3 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="mb-3 flex-row items-center justify-center gap-1.5 py-2.5"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 14,
+      }}
     >
-      <Ionicons name="add" size={16} color={colors.brand} />
+      <Plus size={16} color={colors.brand} />
       <Text className="text-sm font-medium" style={{ color: colors.brand }}>
         {label}
       </Text>
@@ -902,8 +922,13 @@ export function OrderFormScreen() {
         <SectionTitle>Клиент</SectionTitle>
         <Pressable
           onPress={() => setClientSheet(true)}
-          className="mb-3 flex-row items-center justify-between rounded-xl p-3"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="mb-3 flex-row items-center justify-between p-3.5"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 14,
+          }}
         >
           <View className="min-w-0 flex-1">
             <Text
@@ -919,7 +944,7 @@ export function OrderFormScreen() {
               </Text>
             ) : null}
           </View>
-          <Ionicons name="chevron-forward" size={16} color={colors.inkFaint} />
+          <ChevronRight size={16} color={colors.inkFaint} />
         </Pressable>
         {!form.clientId ? (
           <View className="mb-3 gap-3">
@@ -944,8 +969,13 @@ export function OrderFormScreen() {
         {form.clientId ? (
           <Pressable
             onPress={() => setVehicleSheet(true)}
-            className="mb-3 flex-row items-center justify-between rounded-xl p-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="mb-3 flex-row items-center justify-between p-3.5"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 14,
+            }}
           >
             <Text
               className="flex-1 text-sm font-medium"
@@ -954,11 +984,7 @@ export function OrderFormScreen() {
             >
               {vehicleTitle}
             </Text>
-            <Ionicons
-              name="chevron-forward"
-              size={16}
-              color={colors.inkFaint}
-            />
+            <ChevronRight size={16} color={colors.inkFaint} />
           </Pressable>
         ) : (
           <View className="mb-3 gap-3">
@@ -996,10 +1022,14 @@ export function OrderFormScreen() {
                 placeholder="09:00"
                 placeholderTextColor={colors.inkFaint}
                 keyboardType="numbers-and-punctuation"
-                className="rounded-xl px-3 py-3 text-base"
+                className="px-3 text-sm"
                 style={{
-                  backgroundColor: colors.surfaceSubtle,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 14,
                   color: colors.ink,
+                  minHeight: 48,
                 }}
               />
             </View>
@@ -1020,10 +1050,14 @@ export function OrderFormScreen() {
                 placeholder="18:00"
                 placeholderTextColor={colors.inkFaint}
                 keyboardType="numbers-and-punctuation"
-                className="rounded-xl px-3 py-3 text-base"
+                className="px-3 text-sm"
                 style={{
-                  backgroundColor: colors.surfaceSubtle,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 14,
                   color: colors.ink,
+                  minHeight: 48,
                 }}
               />
             </View>
@@ -1044,10 +1078,14 @@ export function OrderFormScreen() {
                 placeholder="14:00"
                 placeholderTextColor={colors.inkFaint}
                 keyboardType="numbers-and-punctuation"
-                className="rounded-xl px-3 py-3 text-base"
+                className="px-3 text-sm"
                 style={{
-                  backgroundColor: colors.surfaceSubtle,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 14,
                   color: colors.ink,
+                  minHeight: 48,
                 }}
               />
             </View>
@@ -1241,8 +1279,13 @@ export function OrderFormScreen() {
 
         {/* Итог и кнопка */}
         <View
-          className="mt-2 flex-row items-center justify-between rounded-xl p-4"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="mt-2 flex-row items-center justify-between p-4"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 20,
+          }}
         >
           <Text className="text-sm" style={{ color: colors.inkMuted }}>
             Примерная сумма
@@ -1254,8 +1297,12 @@ export function OrderFormScreen() {
         <Pressable
           onPress={() => void submit()}
           disabled={saving}
-          className="mt-3 items-center rounded-xl py-4"
-          style={{ backgroundColor: colors.brand, opacity: saving ? 0.6 : 1 }}
+          className="mt-3 items-center py-4"
+          style={{
+            backgroundColor: colors.brand,
+            borderRadius: 26,
+            opacity: saving ? 0.6 : 1,
+          }}
         >
           <Text className="text-base font-semibold text-white">
             {saving
@@ -1579,7 +1626,7 @@ export function OrderFormScreen() {
                       }}
                     >
                       {ex ? (
-                        <Ionicons name="checkmark" size={14} color="#fff" />
+                        <Check size={14} color="#fff" />
                       ) : null}
                     </Pressable>
                     <Text
@@ -1658,7 +1705,7 @@ export function OrderFormScreen() {
                       }}
                     >
                       {ct ? (
-                        <Ionicons name="checkmark" size={14} color="#fff" />
+                        <Check size={14} color="#fff" />
                       ) : null}
                     </Pressable>
                     <Text

@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
+  ScrollView,
   Switch,
-  Text,
-  TextInput,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { ChevronRight, Plus, Wrench } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
@@ -20,15 +20,23 @@ import {
 } from "../api/directory";
 import { describeError } from "../api/errors";
 import {
+  Button,
+  Chip,
+  DetailHeader,
+  EmptyState,
+  IconBubble,
   MoneyField,
   Screen,
+  SearchField,
   Sheet,
   SkeletonRows,
   StaleDataBadge,
+  TextField,
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Contractors">;
 
@@ -65,11 +73,6 @@ function ContractorForm({
   const [isActive, setIsActive] = useState(initial?.is_active ?? true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const inputStyle = {
-    backgroundColor: colors.surfaceSubtle,
-    color: colors.ink,
-  } as const;
 
   const num = (s: string) => {
     const n = Number(String(s).replace(",", "."));
@@ -108,63 +111,40 @@ function ContractorForm({
   return (
     <View className="gap-3">
       {error ? (
-        <Text className="text-sm" style={{ color: colors.danger }}>
+        <Text style={{ color: colors.danger, fontSize: 12.5, fontWeight: "500" }}>
           {error}
         </Text>
       ) : null}
-      <TextInput
-        value={name}
-        onChangeText={setName}
-        placeholder="Наименование *"
-        placeholderTextColor={colors.inkFaint}
-        className="rounded-xl px-4 py-3 text-base"
-        style={inputStyle}
-      />
-      <TextInput
+      <TextField label="Наименование *" value={name} onChangeText={setName} />
+      <TextField
+        label="Телефон"
         value={phone}
         onChangeText={setPhone}
-        placeholder="Телефон"
-        placeholderTextColor={colors.inkFaint}
-        className="rounded-xl px-4 py-3 text-base"
-        style={inputStyle}
         keyboardType="phone-pad"
       />
-      <TextInput
+      <TextField
+        label="Комментарий"
         value={note}
         onChangeText={setNote}
-        placeholder="Комментарий"
-        placeholderTextColor={colors.inkFaint}
-        className="rounded-xl px-4 py-3 text-base"
-        style={inputStyle}
         multiline
       />
-      <Text
-        className="text-xs font-semibold uppercase"
-        style={{ color: colors.inkMuted }}
-      >
-        Оплата
-      </Text>
-      <View className="flex-row flex-wrap gap-2">
-        {SALARY_TYPES.map((t) => {
-          const active = salaryType === t.id;
-          return (
-            <Pressable
+      <View>
+        <Text
+          className="mb-1.5"
+          style={{ color: colors.inkMuted, fontSize: 12, fontWeight: "500" }}
+        >
+          Оплата
+        </Text>
+        <View className="flex-row flex-wrap gap-1.5">
+          {SALARY_TYPES.map((t) => (
+            <Chip
               key={t.id}
+              title={t.label}
+              active={salaryType === t.id}
               onPress={() => setSalaryType(t.id)}
-              className="rounded-full px-4 py-2"
-              style={{
-                backgroundColor: active ? colors.brand : colors.surfaceSubtle,
-              }}
-            >
-              <Text
-                className="text-sm font-medium"
-                style={{ color: active ? "#fff" : colors.inkSoft }}
-              >
-                {t.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+            />
+          ))}
+        </View>
       </View>
       {salaryType === "fixed" ? (
         <MoneyField
@@ -172,7 +152,7 @@ function ContractorForm({
           onChangeText={setSalaryAmount}
           placeholder="Сумма за работу"
           className="rounded-xl px-4 py-3 text-base"
-          style={inputStyle}
+          style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
         />
       ) : (
         <MoneyField
@@ -180,38 +160,29 @@ function ContractorForm({
           onChangeText={setWorkPercent}
           placeholder="Процент от 0 до 100"
           className="rounded-xl px-4 py-3 text-base"
-          style={inputStyle}
+          style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
         />
       )}
       <View className="flex-row items-center justify-between">
-        <Text className="text-sm" style={{ color: colors.ink }}>
+        <Text style={{ color: colors.ink, fontSize: 14, fontWeight: "500" }}>
           Активен
         </Text>
         <Switch
           value={isActive}
           onValueChange={setIsActive}
-          trackColor={{ false: colors.surfaceSubtle, true: colors.brand }}
+          trackColor={{ false: colors.line, true: colors.brand }}
         />
       </View>
-      <Pressable
+      <Button
+        title={initial ? "Сохранить" : "Добавить"}
         onPress={() => void save()}
-        disabled={busy}
-        className="items-center rounded-xl py-3.5"
-        style={{ backgroundColor: colors.brand, opacity: busy ? 0.6 : 1 }}
-      >
-        {busy ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text className="text-base font-semibold" style={{ color: "#fff" }}>
-            {initial ? "Сохранить" : "Добавить"}
-          </Text>
-        )}
-      </Pressable>
+        loading={busy}
+      />
     </View>
   );
 }
 
-export function ContractorsScreen(_: Props) {
+export function ContractorsScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { show } = useToast();
   const [query, setQuery] = useState("");
@@ -275,111 +246,143 @@ export function ContractorsScreen(_: Props) {
   };
 
   return (
-    <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
-      <View className="mb-3 flex-row items-center justify-between gap-2">
-        <View
-          className="flex-1 flex-row items-center gap-2 rounded-xl px-3"
-          style={{ backgroundColor: colors.surfaceSubtle }}
-        >
-          <Ionicons name="search" size={16} color={colors.inkMuted} />
-          <TextInput
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Название"
-            placeholderTextColor={colors.inkFaint}
-            className="flex-1 py-2.5 text-sm"
-            style={{ color: colors.ink }}
-          />
-        </View>
-        <StaleDataBadge fetchedAt={stale} />
-        <Pressable
-          onPress={() => setEditing("new")}
-          className="flex-row items-center gap-1 rounded-full px-3 py-1.5"
-          style={{ backgroundColor: colors.brand }}
-        >
-          <Ionicons name="add" size={16} color="#fff" />
-          <Text className="text-sm font-semibold" style={{ color: "#fff" }}>
-            Добавить
-          </Text>
-        </Pressable>
-      </View>
+    <Screen scroll={false}>
+      <DetailHeader
+        title="Подрядчики"
+        subtitle="Поставщики и внешние исполнители"
+        onBack={() => navigation.goBack()}
+        right={
+          <Pressable
+            onPress={() => setEditing("new")}
+            hitSlop={8}
+            className="items-center justify-center"
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 20,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
+            accessibilityLabel="Добавить подрядчика"
+          >
+            <Plus size={20} color={colors.brand} />
+          </Pressable>
+        }
+      />
 
-      {loading ? (
-        <SkeletonRows count={6} />
-      ) : rows.length === 0 ? (
-        <Text
-          className="py-8 text-center text-sm"
-          style={{ color: colors.inkMuted }}
-        >
-          Подрядчики не добавлены
-        </Text>
-      ) : (
-        <View className="gap-2">
-          {rows.map((c) => (
+      <View className="mt-3">
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Название"
+        />
+      </View>
+      {stale ? <StaleDataBadge fetchedAt={stale} /> : null}
+
+      <ScrollView
+        className="mt-2.5 flex-1"
+        contentContainerStyle={{ paddingBottom: 12, gap: 8 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void load(true)}
+            tintColor={colors.brand}
+          />
+        }
+      >
+        {loading ? (
+          <SkeletonRows count={6} />
+        ) : rows.length === 0 ? (
+          <EmptyState
+            title="Подрядчики не добавлены"
+            subtitle="Добавьте поставщиков и внешних исполнителей"
+            actionTitle="Добавить подрядчика"
+            onAction={() => setEditing("new")}
+          />
+        ) : (
+          rows.map((c) => (
             <Pressable
               key={c.id}
               onPress={() => setEditing(c)}
-              className="flex-row items-center gap-3 rounded-2xl p-3"
+              className="flex-row items-center px-3"
               style={{
-                backgroundColor: colors.surfaceSubtle,
+                minHeight: 64,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
                 opacity: c.is_active ? 1 : 0.55,
               }}
             >
-              <View
-                className="h-10 w-10 items-center justify-center rounded-full"
-                style={{ backgroundColor: colors.brandSoft }}
-              >
-                <Ionicons name="construct" size={18} color={colors.brand} />
-              </View>
-              <View className="flex-1">
+              <IconBubble>
+                <Wrench size={18} color={colors.brand} />
+              </IconBubble>
+              <View className="ml-3 min-w-0 flex-1">
                 <Text
-                  className="text-sm font-semibold"
-                  style={{ color: colors.ink }}
+                  style={{
+                    color: colors.ink,
+                    fontSize: 14,
+                    lineHeight: 19,
+                    fontWeight: "700",
+                  }}
+                  numberOfLines={1}
                 >
                   {c.name}
                   {!c.is_active ? " · неактивен" : ""}
                 </Text>
                 <Text
-                  className="text-xs"
-                  style={{ color: colors.inkMuted }}
+                  style={{
+                    color: colors.inkMuted,
+                    fontSize: 11.5,
+                    lineHeight: 16,
+                  }}
                   numberOfLines={1}
                 >
                   {[c.phone, c.note].filter(Boolean).join(" · ") || "—"}
                 </Text>
-                <Text className="text-xs" style={{ color: colors.inkFaint }}>
+                <Text
+                  style={{
+                    color: colors.inkFaint,
+                    fontSize: 11,
+                    lineHeight: 15,
+                  }}
+                  numberOfLines={1}
+                >
                   {c.salary_type === "percent_work"
                     ? `${c.work_percent}% от работ`
                     : `фикс. ${c.salary_amount ?? 0}`}
                 </Text>
               </View>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color={colors.inkFaint}
-              />
+              <ChevronRight size={16} color={colors.inkFaint} />
             </Pressable>
-          ))}
-          {hasMore ? (
-            <Pressable
-              onPress={() => void loadMore()}
-              disabled={loadingMore}
-              className="items-center rounded-2xl py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
-            >
-              {loadingMore ? (
-                <ActivityIndicator color={colors.brand} />
-              ) : (
-                <Text
-                  className="text-sm font-medium"
-                  style={{ color: colors.brand }}
-                >
-                  Показать ещё{page ? ` (${rows.length}/${page.total})` : ""}
-                </Text>
-              )}
-            </Pressable>
-          ) : null}
-        </View>
-      )}
+          ))
+        )}
+        {hasMore && !loading ? (
+          <Pressable
+            onPress={() => void loadMore()}
+            disabled={loadingMore}
+            className="items-center py-3"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
+          >
+            {loadingMore ? (
+              <ActivityIndicator color={colors.brand} />
+            ) : (
+              <Text
+                style={{ color: colors.brand, fontSize: 13.5, fontWeight: "700" }}
+              >
+                Показать ещё{page ? ` (${rows.length}/${page.total})` : ""}
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
+      </ScrollView>
 
       <Sheet
         visible={editing !== null}

@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
+import { FlatList, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 
 import { describeError } from "@sg/shared/api/errors";
 import {
+  ScreenHeader,
   Screen,
   SearchField,
   SkeletonRows,
@@ -26,6 +27,7 @@ import {
 } from "../api/sales";
 import { NotificationsBell } from "../components/NotificationsBell";
 import type { RootStackParamList } from "../navigation/types";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 type Filter = "all" | OrderKind;
 
@@ -174,12 +176,10 @@ export function OrdersScreen() {
   return (
     <Screen scroll={false} contentContainerStyle={{ padding: 0 }}>
       <View className="px-4 pb-2 pt-3">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-xl font-bold" style={{ color: colors.ink }}>
-            Заказы
-          </Text>
-          <NotificationsBell />
-        </View>
+        <ScreenHeader
+            title="Заказы"
+            right={<NotificationsBell />}
+          />
         <SearchField
           value={search}
           onChangeText={setSearch}
@@ -252,8 +252,13 @@ export function OrdersScreen() {
                   id: item.id,
                 })
               }
-              className="mb-2 rounded-2xl px-3.5 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="mb-2 px-3.5 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
+              }}
             >
               <View className="flex-row items-center justify-between">
                 <Text

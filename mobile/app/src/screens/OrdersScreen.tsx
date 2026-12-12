@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  ClipboardList,
+  CloudOff,
+  FileText,
+  SlidersHorizontal,
+  Wrench,
+} from "lucide-react-native";
 
 import {
   fetchOrders,
@@ -23,12 +28,20 @@ import {
 } from "../api/orders";
 import { ApiError } from "../api/errors";
 import {
+  Badge,
+  Button,
+  Chip,
   DateField,
+  EmptyState,
+  IconBubble,
   Screen,
+  ScreenHeader,
   SearchField,
+  SectionHeader,
   Sheet,
   SkeletonRows,
   StaleDataBadge,
+  PressableScale,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { usePersistedState } from "../storage/usePersistedState";
@@ -41,7 +54,7 @@ import {
   normalizeOrderStatus,
   ORDER_STATUS_LABELS,
 } from "../utils/format";
-import { orderStatusColor, orderStatusSoft } from "../utils/orderStatusColors";
+import { AppText as Text } from "@sg/shared/components/ui";
 import {
   draftTitle,
   listOrderDrafts,
@@ -82,17 +95,22 @@ const DEFAULT_FILTERS: OrdersFilters = {
   dateTo: "",
 };
 
-function paymentColor(
-  colors: ReturnType<typeof useTheme>["colors"],
-  payment: PaymentFilter,
-): string {
-  switch (payment) {
-    case "paid":
-      return colors.success;
-    case "partial":
-      return colors.warning;
+function statusBadgeVariant(
+  status: string | null | undefined,
+): "success" | "warning" | "danger" | "brand" | "neutral" {
+  switch (normalizeOrderStatus(status)) {
+    case "done":
+    case "completed":
+      return "success";
+    case "in_progress":
+      return "brand";
+    case "review":
+    case "pending":
+      return "warning";
+    case "cancelled":
+      return "danger";
     default:
-      return colors.danger;
+      return "neutral";
   }
 }
 
@@ -252,80 +270,82 @@ export function OrdersScreen() {
 
   return (
     <Screen scroll={false}>
-      <View className="mb-2 flex-row items-center justify-between">
-        <Text className="text-lg font-semibold" style={{ color: colors.ink }}>
-          Заказ-наряды
-        </Text>
-        <View className="flex-row items-center gap-2">
-          {total > 0 ? (
-            <Text className="text-xs" style={{ color: colors.inkMuted }}>
-              {total}
-            </Text>
-          ) : null}
-          {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}
-        </View>
-      </View>
-
-      <SearchField
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Номер, клиент, авто, VIN, госномер"
-        className="mb-2"
+      <ScreenHeader
+        title="Заказ-наряды"
+        subtitle="Активные заказы, оплата и рабочие зоны"
+        right={
+          <View className="ml-3 mt-1 flex-row items-center gap-2">
+            {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}
+            <Pressable
+              onPress={() => setSheetOpen(true)}
+              accessibilityLabel="Фильтры"
+              hitSlop={10}
+              className="p-1"
+            >
+              <SlidersHorizontal
+                size={24}
+                color={activeFilterCount ? colors.brand : colors.ink}
+              />
+            </Pressable>
+          </View>
+        }
       />
 
-      <View className="mb-2 flex-row flex-wrap gap-1">
-        {STATUS_OPTIONS.map((s) => {
-          const active = filters.statuses.includes(s.value);
-          return (
-            <Pressable
-              key={s.value}
-              onPress={() =>
-                patchFilters({ statuses: toggleIn(filters.statuses, s.value) })
-              }
-              className="rounded-full px-4 py-1.5"
-              style={{
-                backgroundColor: active ? colors.brand : colors.surfaceSubtle,
-              }}
-            >
-              <Text
-                className="text-xs font-medium"
-                style={{ color: active ? "#fff" : colors.inkSoft }}
-              >
-                {s.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-        {filtersDirty ? (
-          <Pressable
-            onPress={() => setFilters(DEFAULT_FILTERS)}
-            className="rounded-full px-4 py-1.5"
-            style={{ backgroundColor: colors.dangerSoft }}
-          >
-            <Text
-              className="text-xs font-medium"
-              style={{ color: colors.danger }}
-            >
-              Сбросить
-            </Text>
-          </Pressable>
-        ) : null}
+      <View className="mt-4">
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Номер, клиент, авто или телефон"
+        />
       </View>
 
-      <View className="mb-3 flex-row items-center gap-3">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="mt-3 grow-0"
+        contentContainerStyle={{ gap: 8, alignItems: "center" }}
+      >
+        {STATUS_OPTIONS.map((s) => (
+          <Chip
+            key={s.value}
+            title={s.label}
+            active={filters.statuses.includes(s.value)}
+            onPress={() =>
+              patchFilters({ statuses: toggleIn(filters.statuses, s.value) })
+            }
+          />
+        ))}
+        {filtersDirty ? (
+          <Chip
+            title="Сбросить"
+            onPress={() => setFilters(DEFAULT_FILTERS)}
+          />
+        ) : null}
+      </ScrollView>
+
+      <View className="mb-3 mt-2 flex-row items-center gap-2">
         <Pressable
           onPress={() => setSheetOpen(true)}
-          className="flex-row items-center gap-1.5 rounded-full px-2 py-0.5"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="flex-row items-center gap-1.5 rounded-full px-3 py-1.5"
+          style={{
+            backgroundColor: activeFilterCount
+              ? colors.brandSoft
+              : colors.surfaceMuted,
+            borderWidth: 1,
+            borderColor: activeFilterCount ? colors.brand : colors.line,
+          }}
         >
-          <Ionicons
-            name="options-outline"
+          <SlidersHorizontal
             size={12}
             color={activeFilterCount ? colors.brand : colors.inkMuted}
           />
           <Text
-            className="text-[10px] font-medium"
-            style={{ color: activeFilterCount ? colors.brand : colors.inkSoft }}
+            style={{
+              color: activeFilterCount ? colors.brand : colors.inkMuted,
+              fontSize: 11,
+              lineHeight: 14,
+              fontWeight: "700",
+            }}
           >
             Фильтры{activeFilterCount ? ` · ${activeFilterCount}` : ""}
           </Text>
@@ -346,27 +366,47 @@ export function OrdersScreen() {
                     : "asc",
                 })
               }
-              className="flex-row items-center gap-0.5 rounded-full px-2 py-0.5"
+              className="flex-row items-center gap-1 rounded-full px-3 py-1.5"
               style={{
-                backgroundColor: active ? colors.brandSoft : "transparent",
+                backgroundColor: active
+                  ? colors.brandSoft
+                  : colors.surfaceMuted,
+                borderWidth: 1,
+                borderColor: active ? colors.brand : colors.line,
               }}
             >
               <Text
-                className="text-[10px] font-medium"
-                style={{ color: active ? colors.brand : colors.inkMuted }}
+                style={{
+                  color: active ? colors.brand : colors.inkMuted,
+                  fontSize: 11,
+                  lineHeight: 14,
+                  fontWeight: active ? "700" : "500",
+                }}
               >
                 {label}
               </Text>
               {active ? (
-                <Ionicons
-                  name={filters.sortDir === "asc" ? "arrow-up" : "arrow-down"}
-                  size={10}
-                  color={colors.brand}
-                />
+                filters.sortDir === "asc" ? (
+                  <ArrowUp size={12} color={colors.brand} />
+                ) : (
+                  <ArrowDown size={12} color={colors.brand} />
+                )
               ) : null}
             </Pressable>
           );
         })}
+        {total > 0 ? (
+          <Text
+            className="ml-auto"
+            style={{
+              color: colors.inkMuted,
+              fontSize: 11.5,
+              lineHeight: 14,
+            }}
+          >
+            {total}
+          </Text>
+        ) : null}
       </View>
 
       <ScrollView
@@ -387,89 +427,85 @@ export function OrdersScreen() {
               className="flex-row items-center gap-1 self-start"
             >
               <Text
-                className="text-xs font-semibold uppercase"
-                style={{ color: colors.inkMuted }}
+                style={{
+                  color: colors.ink,
+                  fontSize: 16.5,
+                  lineHeight: 21,
+                  fontWeight: "800",
+                }}
               >
                 Черновики · {drafts.length}
               </Text>
-              <Ionicons
-                name={draftsOpen ? "chevron-up" : "chevron-down"}
-                size={12}
-                color={colors.inkMuted}
-              />
+              {draftsOpen ? (
+                <ChevronUp size={16} color={colors.inkMuted} />
+              ) : (
+                <ChevronDown size={16} color={colors.inkMuted} />
+              )}
             </Pressable>
             {draftsOpen
               ? drafts.map((draft) => (
-              <Pressable
-                key={draft.key}
-                onPress={() => openDraft(draft)}
-                className="flex-row items-center gap-3 rounded-xl p-3"
-                style={{ backgroundColor: colors.warningSoft }}
-              >
-                <Ionicons
-                  name="document-text-outline"
-                  size={18}
-                  color={colors.warning}
-                />
-                <View className="min-w-0 flex-1">
-                  <Text
-                    className="text-sm font-medium"
-                    style={{ color: colors.ink }}
-                    numberOfLines={1}
+                  <PressableScale
+                    key={draft.key}
+                    onPress={() => openDraft(draft)}
+                    className="flex-row items-center px-3 py-3"
+                    style={{
+                      backgroundColor: colors.warningSoft,
+                      borderWidth: 1,
+                      borderColor: colors.line,
+                      borderRadius: 17,
+                      minHeight: 64,
+                    }}
                   >
-                    {draftTitle(draft)}
-                  </Text>
-                  <Text
-                    className="mt-0.5 text-xs"
-                    style={{ color: colors.inkMuted }}
-                  >
-                    Не отправлен ·{" "}
-                    {new Date(draft.savedAt).toLocaleDateString("ru-RU")}
-                  </Text>
-                </View>
-                <Ionicons
-                  name="chevron-forward"
-                  size={16}
-                  color={colors.inkFaint}
-                />
-              </Pressable>
-              ))
-            : null}
+                    <IconBubble size={40} tone="warning">
+                      <FileText size={20} color={colors.warning} />
+                    </IconBubble>
+                    <View className="ml-3 min-w-0 flex-1">
+                      <Text
+                        style={{
+                          color: colors.ink,
+                          fontSize: 14.5,
+                          lineHeight: 18,
+                          fontWeight: "700",
+                        }}
+                        numberOfLines={1}
+                      >
+                        {draftTitle(draft)}
+                      </Text>
+                      <Text
+                        className="mt-0.5"
+                        style={{
+                          color: colors.inkMuted,
+                          fontSize: 11.5,
+                          lineHeight: 14,
+                        }}
+                      >
+                        Не отправлен ·{" "}
+                        {new Date(draft.savedAt).toLocaleDateString("ru-RU")}
+                      </Text>
+                    </View>
+                    <ChevronRight size={18} color={colors.inkMuted} />
+                  </PressableScale>
+                ))
+              : null}
           </View>
         ) : null}
 
         {loading ? (
           <SkeletonRows count={6} />
         ) : error && items.length === 0 ? (
-          <View className="items-center gap-3 pt-10">
-            <Ionicons
-              name="cloud-offline-outline"
-              size={40}
-              color={colors.inkFaint}
-            />
-            <Text className="text-sm" style={{ color: colors.inkMuted }}>
-              {error}
-            </Text>
-            <Pressable onPress={() => void load("initial")}>
-              <Text
-                className="text-sm font-medium"
-                style={{ color: colors.brand }}
-              >
-                Повторить
-              </Text>
-            </Pressable>
-          </View>
+          <EmptyState
+            icon={<CloudOff size={36} color={colors.inkFaint} />}
+            title="Не удалось загрузить"
+            subtitle={error}
+            actionTitle="Повторить"
+            onAction={() => void load("initial")}
+          />
         ) : items.length === 0 ? (
-          <View className="items-center gap-3 pt-10">
-            <Ionicons
-              name="construct-outline"
-              size={40}
-              color={colors.inkFaint}
-            />
-            <Text className="text-sm" style={{ color: colors.inkMuted }}>
-              Заказ-нарядов нет
-            </Text>
-          </View>
+          <EmptyState
+            icon={<Wrench size={36} color={colors.inkFaint} />}
+            title="Заказ-нарядов нет"
+            subtitle="Измените фильтры или создайте новый заказ-наряд"
+          />
         ) : (
           <View className="gap-2">
             {items.map((order) => {
@@ -480,115 +516,107 @@ export function OrdersScreen() {
                   ? `${formatDateTime(order.scheduled_at)} — ${formatDateTime(order.scheduled_end_at)}`
                   : formatDateTime(order.scheduled_at);
               return (
-                <Pressable
+                <PressableScale
                   key={order.id}
                   onPress={() => openOrder(order)}
-                  className="flex-row items-center gap-3 rounded-xl p-3"
-                  style={{ backgroundColor: colors.surfaceSubtle }}
+                  className="flex-row items-center px-3 py-3"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 17,
+                    minHeight: 76,
+                  }}
                 >
-                  <View className="min-w-0 flex-1">
-                    <View className="flex-row items-center gap-2">
-                      <Text
-                        className="text-sm font-semibold"
-                        style={{ color: colors.ink }}
-                        numberOfLines={1}
-                      >
-                        {order.order_number
-                          ? `№${order.order_number}`
-                          : `#${order.id}`}
-                      </Text>
-                      <View
-                        className="rounded-full px-2 py-0.5"
-                        style={{
-                          backgroundColor: orderStatusSoft(
-                            colors,
-                            order.status,
-                          ),
-                        }}
-                      >
-                        <Text
-                          className="text-[10px] font-medium"
-                          style={{
-                            color: orderStatusColor(colors, order.status),
-                          }}
-                        >
-                          {ORDER_STATUS_LABELS[
-                            normalizeOrderStatus(order.status)
-                          ] ?? order.status}
-                        </Text>
-                      </View>
-                      <View
-                        className="rounded-full px-2 py-0.5"
-                        style={{
-                          backgroundColor: colors.surface,
-                          borderWidth: 1,
-                          borderColor: colors.line,
-                        }}
-                      >
-                        <Text
-                          className="text-[10px] font-medium"
-                          style={{ color: paymentColor(colors, payment) }}
-                        >
-                          {PAYMENT_LABELS[payment]}
-                        </Text>
-                      </View>
-                    </View>
+                  <IconBubble size={42}>
+                    <ClipboardList size={20} color={colors.brand} />
+                  </IconBubble>
+                  <View className="ml-3 min-w-0 flex-1">
                     <Text
-                      className="mt-0.5 text-xs"
-                      style={{ color: colors.inkMuted }}
+                      style={{
+                        color: colors.ink,
+                        fontSize: 14.5,
+                        lineHeight: 18,
+                        fontWeight: "800",
+                      }}
                       numberOfLines={1}
                     >
-                      {order.client?.name ?? "—"}
-                      {vehicleLabel(order.vehicle)
-                        ? ` · ${vehicleLabel(order.vehicle)}`
-                        : ""}
+                      {order.order_number
+                        ? `№${order.order_number}`
+                        : `#${order.id}`}
+                      {order.client?.name ? ` · ${order.client.name}` : ""}
                     </Text>
                     <Text
-                      className="mt-0.5 text-xs"
-                      style={{ color: colors.inkFaint }}
+                      className="mt-0.5"
+                      style={{
+                        color: colors.inkMuted,
+                        fontSize: 11.5,
+                        lineHeight: 14,
+                      }}
                       numberOfLines={1}
                     >
-                      {dates}
+                      {vehicleLabel(order.vehicle) || "—"}
                       {order.work_zone?.name
                         ? ` · ${order.work_zone.name}`
                         : ""}
                     </Text>
-                  </View>
-                  <View className="items-end">
                     <Text
-                      className="text-sm font-semibold tabular-nums"
-                      style={{ color: colors.ink }}
+                      className="mt-0.5"
+                      style={{
+                        color: colors.inkMuted,
+                        fontSize: 11,
+                        lineHeight: 14,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {dates}
+                      {payment !== "paid"
+                        ? ` · ${PAYMENT_LABELS[payment].toLowerCase()}`
+                        : " · оплачен"}
+                    </Text>
+                  </View>
+                  <View className="ml-3 items-end gap-1">
+                    <Badge
+                      title={
+                        ORDER_STATUS_LABELS[
+                          normalizeOrderStatus(order.status)
+                        ] ?? order.status ?? "—"
+                      }
+                      variant={statusBadgeVariant(order.status)}
+                    />
+                    <Text
+                      className="tabular-nums"
+                      style={{
+                        color: colors.accent,
+                        fontSize: 13.5,
+                        lineHeight: 18,
+                        fontWeight: "800",
+                      }}
                     >
                       {formatMoney(order.grand_total)}
                     </Text>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={16}
-                      color={colors.inkFaint}
-                      style={{ marginTop: 4 }}
-                    />
                   </View>
-                </Pressable>
+                </PressableScale>
               );
             })}
             {hasMore ? (
-              <Pressable
+              <Button
+                variant="secondary"
+                title={loadingMore ? "Загрузка…" : "Показать ещё"}
                 onPress={() => void load("more")}
-                disabled={loadingMore}
-                className="items-center rounded-xl py-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
-              >
-                <Text
-                  className="text-sm font-medium"
-                  style={{ color: colors.brand }}
-                >
-                  {loadingMore ? "Загрузка…" : "Показать ещё"}
-                </Text>
-              </Pressable>
+                loading={loadingMore}
+              />
             ) : null}
           </View>
         )}
       </ScrollView>
+
+      <View className="pt-2">
+        <Button
+          title="Новый заказ-наряд"
+          onPress={() => navigation.navigate("OrderForm", {})}
+        />
+      </View>
 
       <Sheet
         visible={sheetOpen}
@@ -596,102 +624,44 @@ export function OrdersScreen() {
         onClose={() => setSheetOpen(false)}
       >
         <ScrollView className="max-h-96">
-          <Text
-            className="mb-2 text-xs font-semibold uppercase"
-            style={{ color: colors.inkMuted }}
-          >
-            Рабочая зона
-          </Text>
+          <SectionHeader title="Рабочая зона" style={{ marginTop: 0 }} />
           <View className="mb-4 flex-row flex-wrap gap-2">
-            {zones.map((zone) => {
-              const active = filters.zoneIds.includes(zone.id);
-              return (
-                <Pressable
-                  key={zone.id}
-                  onPress={() =>
-                    patchFilters({
-                      zoneIds: toggleIn(filters.zoneIds, zone.id),
-                    })
-                  }
-                  className="rounded-full px-3 py-1.5"
-                  style={{
-                    backgroundColor: active
-                      ? colors.brand
-                      : colors.surfaceSubtle,
-                  }}
-                >
-                  <Text
-                    className="text-xs font-medium"
-                    style={{ color: active ? "#fff" : colors.inkSoft }}
-                  >
-                    {zone.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-            <Pressable
+            {zones.map((zone) => (
+              <Chip
+                key={zone.id}
+                title={zone.name}
+                active={filters.zoneIds.includes(zone.id)}
+                onPress={() =>
+                  patchFilters({
+                    zoneIds: toggleIn(filters.zoneIds, zone.id),
+                  })
+                }
+              />
+            ))}
+            <Chip
+              title="Не назначено"
+              active={filters.zoneIds.includes(NONE_ZONE)}
               onPress={() =>
                 patchFilters({ zoneIds: toggleIn(filters.zoneIds, NONE_ZONE) })
               }
-              className="rounded-full px-3 py-1.5"
-              style={{
-                backgroundColor: filters.zoneIds.includes(NONE_ZONE)
-                  ? colors.brand
-                  : colors.surfaceSubtle,
-              }}
-            >
-              <Text
-                className="text-xs font-medium"
-                style={{
-                  color: filters.zoneIds.includes(NONE_ZONE)
-                    ? "#fff"
-                    : colors.inkSoft,
-                }}
-              >
-                Не назначено
-              </Text>
-            </Pressable>
+            />
           </View>
 
-          <Text
-            className="mb-2 text-xs font-semibold uppercase"
-            style={{ color: colors.inkMuted }}
-          >
-            Оплата
-          </Text>
+          <SectionHeader title="Оплата" style={{ marginTop: 0 }} />
           <View className="mb-4 flex-row flex-wrap gap-2">
-            {PAYMENT_OPTIONS.map((p) => {
-              const active = filters.payments.includes(p);
-              return (
-                <Pressable
-                  key={p}
-                  onPress={() =>
-                    patchFilters({ payments: toggleIn(filters.payments, p) })
-                  }
-                  className="rounded-full px-3 py-1.5"
-                  style={{
-                    backgroundColor: active
-                      ? colors.brand
-                      : colors.surfaceSubtle,
-                  }}
-                >
-                  <Text
-                    className="text-xs font-medium"
-                    style={{ color: active ? "#fff" : colors.inkSoft }}
-                  >
-                    {PAYMENT_LABELS[p]}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {PAYMENT_OPTIONS.map((p) => (
+              <Chip
+                key={p}
+                title={PAYMENT_LABELS[p]}
+                active={filters.payments.includes(p)}
+                onPress={() =>
+                  patchFilters({ payments: toggleIn(filters.payments, p) })
+                }
+              />
+            ))}
           </View>
 
-          <Text
-            className="mb-2 text-xs font-semibold uppercase"
-            style={{ color: colors.inkMuted }}
-          >
-            Период
-          </Text>
+          <SectionHeader title="Период" style={{ marginTop: 0 }} />
           <View className="mb-4 gap-3">
             <DateField
               label="С"
@@ -705,29 +675,13 @@ export function OrdersScreen() {
             />
           </View>
 
-          <Pressable
+          <Button
+            variant="danger"
+            title="Сбросить фильтры"
             onPress={() => setFilters(DEFAULT_FILTERS)}
-            className="items-center rounded-xl py-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <Text
-              className="text-sm font-medium"
-              style={{ color: colors.danger }}
-            >
-              Сбросить фильтры
-            </Text>
-          </Pressable>
+          />
         </ScrollView>
       </Sheet>
-
-      <Pressable
-        onPress={() => navigation.navigate("OrderForm", {})}
-        className="absolute bottom-4 right-4 h-14 w-14 items-center justify-center rounded-full"
-        style={{ backgroundColor: colors.brand }}
-        accessibilityLabel="Новый заказ-наряд"
-      >
-        <Ionicons name="add" size={26} color="#fff" />
-      </Pressable>
     </Screen>
   );
 }

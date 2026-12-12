@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Linking, Pressable, View } from "react-native";
+import {
+  CheckCircle2,
+  ChevronRight,
+  MessageCircle,
+  Phone,
+  Wrench,
+  XCircle,
+} from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
@@ -17,7 +24,11 @@ import { currentPermissionCodes } from "../auth/permissions";
 import { useSession } from "../auth/session";
 import { describeError } from "../api/errors";
 import {
+  Badge,
+  Button,
   ConfirmDialog,
+  DetailHeader,
+  EmptyState,
   Screen,
   Sheet,
   SkeletonRows,
@@ -26,27 +37,25 @@ import {
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { radius } from "../theme/tokens";
 import { formatDayMonth } from "../utils/format";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "BookingDetail">;
 
-const NEXT_ACTIONS: { status: string; label: string; icon: string }[] = [
-  {
-    status: "confirmed",
-    label: "Подтвердить",
-    icon: "checkmark-circle-outline",
-  },
-  {
-    status: "processed",
-    label: "Отметить обработанной",
-    icon: "construct-outline",
-  },
-  {
-    status: "cancelled",
-    label: "Отменить запись",
-    icon: "close-circle-outline",
-  },
+const NEXT_ACTIONS: { status: string; label: string }[] = [
+  { status: "confirmed", label: "Подтвердить" },
+  { status: "processed", label: "Отметить обработанной" },
+  { status: "cancelled", label: "Отменить запись" },
 ];
+
+function statusVariant(
+  status: string,
+): "success" | "warning" | "danger" | "brand" | "neutral" {
+  if (status === "confirmed" || status === "processed") return "success";
+  if (status === "cancelled") return "danger";
+  return "warning";
+}
 
 export function BookingDetailScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
@@ -145,18 +154,20 @@ export function BookingDetailScreen({ route, navigation }: Props) {
 
   if (loading) {
     return (
-      <Screen>
-        <SkeletonRows count={5} />
+      <Screen scroll={false}>
+        <DetailHeader title="Запись" onBack={() => navigation.goBack()} />
+        <View className="mt-4">
+          <SkeletonRows count={5} />
+        </View>
       </Screen>
     );
   }
 
   if (!booking) {
     return (
-      <Screen className="items-center justify-center">
-        <Text className="text-sm" style={{ color: colors.inkMuted }}>
-          {error || "Запись не найдена"}
-        </Text>
+      <Screen scroll={false}>
+        <DetailHeader title="Запись" onBack={() => navigation.goBack()} />
+        <EmptyState title={error || "Запись не найдена"} />
       </Screen>
     );
   }
@@ -168,17 +179,16 @@ export function BookingDetailScreen({ route, navigation }: Props) {
       : "") ||
     "—";
 
+  const dateTimeLabel =
+    formatDayMonth(booking.preferred_date) +
+    (booking.preferred_time
+      ? ` · ${String(booking.preferred_time).slice(0, 5)}`
+      : "");
+
   const rows: { label: string; value: string }[] = [
     { label: "Клиент", value: booking.name },
     ...(booking.phone ? [{ label: "Телефон", value: booking.phone }] : []),
-    {
-      label: "Дата и время",
-      value:
-        formatDayMonth(booking.preferred_date) +
-        (booking.preferred_time
-          ? ` ${String(booking.preferred_time).slice(0, 5)}`
-          : ""),
-    },
+    { label: "Дата и время", value: dateTimeLabel },
     { label: "Автомобиль", value: vehicleLabel },
     {
       label: "Источник",
@@ -195,36 +205,48 @@ export function BookingDetailScreen({ route, navigation }: Props) {
     return booking.status !== "cancelled";
   });
 
+  const actionIcons: Record<string, React.ReactNode> = {
+    confirmed: <CheckCircle2 size={18} color={colors.success} />,
+    processed: <Wrench size={18} color={colors.brand} />,
+    cancelled: <XCircle size={18} color={colors.danger} />,
+  };
+
   return (
-    <Screen>
-      <View className="mb-4 flex-row items-start justify-between">
-        <View className="flex-1">
-          <Text className="text-xl font-bold" style={{ color: colors.ink }}>
-            {booking.name}
-          </Text>
-          <Text className="mt-0.5 text-sm" style={{ color: colors.inkMuted }}>
-            {bookingStatusLabel(booking.status)}
-          </Text>
-        </View>
-        {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}
-      </View>
+    <Screen scroll={false}>
+      <DetailHeader
+        title={booking.name}
+        subtitle={`${dateTimeLabel} · ${vehicleLabel}`}
+        onBack={() => navigation.goBack()}
+        right={
+          <Badge
+            title={bookingStatusLabel(booking.status)}
+            variant={statusVariant(booking.status)}
+          />
+        }
+      />
+      {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}
 
       <View
-        className="rounded-xl p-4"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="mt-4 px-4 py-1"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: radius.card,
+        }}
       >
         {rows.map((row, i) => (
           <View
             key={row.label}
-            className={`flex-row justify-between py-1.5 ${i > 0 ? "border-t" : ""}`}
+            className={`flex-row justify-between py-2.5 ${i > 0 ? "border-t" : ""}`}
             style={{ borderColor: colors.line }}
           >
-            <Text className="text-sm" style={{ color: colors.inkMuted }}>
+            <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
               {row.label}
             </Text>
             <Text
-              className="max-w-[60%] text-right text-sm font-medium"
-              style={{ color: colors.ink }}
+              className="max-w-[60%] text-right"
+              style={{ color: colors.ink, fontSize: 13, fontWeight: "600" }}
             >
               {row.value}
             </Text>
@@ -232,88 +254,108 @@ export function BookingDetailScreen({ route, navigation }: Props) {
         ))}
       </View>
 
-      {booking.phone ? (
-        <Pressable
-          onPress={() => void Linking.openURL(`tel:${booking.phone}`)}
-          className="mt-3 flex-row items-center justify-center gap-2 rounded-xl py-3"
-          style={{ backgroundColor: colors.surfaceSubtle }}
-        >
-          <Ionicons name="call-outline" size={16} color={colors.brand} />
-          <Text className="text-sm font-medium" style={{ color: colors.brand }}>
-            Позвонить
-          </Text>
-        </Pressable>
-      ) : null}
-
-      {canChat ? (
-        <Pressable
-          onPress={() => setChatConfirm(true)}
-          disabled={chatBusy}
-          className="mt-3 flex-row items-center justify-center gap-2 rounded-xl py-3"
-          style={{ backgroundColor: colors.surfaceSubtle }}
-        >
-          <Ionicons
-            name={chatBusy ? "hourglass-outline" : "chatbubble-ellipses-outline"}
-            size={16}
-            color={colors.brand}
+      <View className="mt-4 gap-2.5">
+        {booking.status === "new" && canConfirm ? (
+          <Button
+            title={busy === "confirm" ? "Подтверждение…" : "Подтвердить запись"}
+            onPress={() => void confirmBooking()}
+            loading={busy === "confirm"}
+            style={{ minHeight: 48, backgroundColor: colors.success }}
           />
-          <Text className="text-sm font-medium" style={{ color: colors.brand }}>
-            {chatBusy ? "Открытие чата…" : "Написать клиенту"}
-          </Text>
-        </Pressable>
-      ) : null}
+        ) : null}
 
-      {allowedActions.length > 0 || booking.phone ? (
-        <View className="mt-4 gap-2">
-          {booking.status === "new" && canConfirm ? (
+        <View className="flex-row gap-2.5">
+          {booking.phone ? (
             <Pressable
-              onPress={() => void confirmBooking()}
-              disabled={busy !== null}
-              className="items-center rounded-xl py-3.5"
+              onPress={() => void Linking.openURL(`tel:${booking.phone}`)}
+              className="flex-1 flex-row items-center justify-center gap-2"
               style={{
-                backgroundColor: colors.success,
-                opacity: busy ? 0.6 : 1,
+                minHeight: 44,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: radius.pill,
               }}
             >
-              <Text className="text-base font-semibold text-white">
-                {busy === "confirm" ? "Подтверждение…" : "Подтвердить запись"}
+              <Phone size={15} color={colors.brand} />
+              <Text
+                style={{ color: colors.brand, fontSize: 13, fontWeight: "700" }}
+              >
+                Позвонить
               </Text>
             </Pressable>
           ) : null}
-
-          <Pressable
-            onPress={() => setActionSheet(true)}
-            className="items-center rounded-xl py-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <Text
-              className="text-sm font-medium"
-              style={{ color: colors.inkSoft }}
-            >
-              Другие действия
-            </Text>
-          </Pressable>
-
-          {booking.phone ? (
+          {canChat ? (
             <Pressable
-              onPress={() => void sendSms()}
-              disabled={busy !== null}
-              className="items-center rounded-xl py-3"
+              onPress={() => setChatConfirm(true)}
+              disabled={chatBusy}
+              className="flex-1 flex-row items-center justify-center gap-2"
               style={{
-                backgroundColor: colors.surfaceSubtle,
-                opacity: busy ? 0.6 : 1,
+                minHeight: 44,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: radius.pill,
               }}
             >
+              <MessageCircle size={15} color={colors.brand} />
               <Text
-                className="text-sm font-medium"
-                style={{ color: colors.inkSoft }}
+                style={{ color: colors.brand, fontSize: 13, fontWeight: "700" }}
               >
-                {busy === "sms" ? "Отправка SMS…" : "Отправить SMS"}
+                {chatBusy ? "Открытие…" : "Написать"}
               </Text>
             </Pressable>
           ) : null}
         </View>
-      ) : null}
+
+        {allowedActions.length > 0 || booking.phone ? (
+          <View className="flex-row gap-2.5">
+            <Pressable
+              onPress={() => setActionSheet(true)}
+              className="flex-1 flex-row items-center justify-center"
+              style={{
+                minHeight: 44,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: radius.pill,
+              }}
+            >
+              <Text
+                style={{ color: colors.ink, fontSize: 13, fontWeight: "700" }}
+              >
+                Действия
+              </Text>
+              <ChevronRight
+                size={14}
+                color={colors.inkMuted}
+                style={{ marginLeft: 4 }}
+              />
+            </Pressable>
+            {booking.phone ? (
+              <Pressable
+                onPress={() => void sendSms()}
+                disabled={busy !== null}
+                className="flex-1 items-center justify-center"
+                style={{
+                  minHeight: 44,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: radius.pill,
+                  opacity: busy ? 0.6 : 1,
+                }}
+              >
+                <Text
+                  style={{ color: colors.ink, fontSize: 13, fontWeight: "700" }}
+                >
+                  {busy === "sms" ? "Отправка…" : "Отправить SMS"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
 
       <Sheet
         visible={actionSheet}
@@ -327,15 +369,17 @@ export function BookingDetailScreen({ route, navigation }: Props) {
                 setActionSheet(false);
                 navigation.navigate("OrderForm", { bookingId: id });
               }}
-              className="flex-row items-center gap-3 rounded-xl px-3 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="flex-row items-center gap-3 px-3.5"
+              style={{
+                minHeight: 50,
+                backgroundColor: colors.surfaceSubtle,
+                borderRadius: 14,
+              }}
             >
-              <Ionicons
-                name="construct-outline"
-                size={18}
-                color={colors.inkSoft}
-              />
-              <Text className="text-base" style={{ color: colors.ink }}>
+              <Wrench size={18} color={colors.brand} />
+              <Text
+                style={{ color: colors.ink, fontSize: 14, fontWeight: "600" }}
+              >
                 Создать заказ-наряд
               </Text>
             </Pressable>
@@ -346,15 +390,17 @@ export function BookingDetailScreen({ route, navigation }: Props) {
               onPress={() =>
                 setPendingAction({ status: a.status, label: a.label })
               }
-              className="flex-row items-center gap-3 rounded-xl px-3 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="flex-row items-center gap-3 px-3.5"
+              style={{
+                minHeight: 50,
+                backgroundColor: colors.surfaceSubtle,
+                borderRadius: 14,
+              }}
             >
-              <Ionicons
-                name={a.icon as never}
-                size={18}
-                color={colors.inkSoft}
-              />
-              <Text className="text-base" style={{ color: colors.ink }}>
+              {actionIcons[a.status]}
+              <Text
+                style={{ color: colors.ink, fontSize: 14, fontWeight: "600" }}
+              >
                 {a.label}
               </Text>
             </Pressable>

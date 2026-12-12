@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 
 import { useSession } from "../auth/session";
 import { useTheme } from "../theme/useTheme";
 import { useToast } from "./ui";
+import { AppText as Text } from "./ui/index";
 import {
   checkForUpdate,
   dismissUpdate,
@@ -120,7 +121,8 @@ export function AppUpdatePrompt() {
               <Pressable
                 onPress={onLater}
                 disabled={downloading}
-                className="rounded-xl px-4 py-2.5"
+                className="px-4 py-2.5"
+                style={{ borderRadius: 20 }}
               >
                 <Text
                   className="font-medium"
@@ -133,8 +135,8 @@ export function AppUpdatePrompt() {
             <Pressable
               onPress={() => void onUpdate()}
               disabled={downloading}
-              className="rounded-xl px-4 py-2.5"
-              style={{ backgroundColor: colors.brand }}
+              className="px-4 py-2.5"
+              style={{ backgroundColor: colors.brand, borderRadius: 20 }}
             >
               <Text className="font-semibold text-white">
                 {downloading ? "Загрузка…" : "Обновить"}

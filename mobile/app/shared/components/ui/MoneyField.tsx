@@ -1,6 +1,8 @@
-import { TextInput, type TextInputProps } from "react-native";
+import type { TextInputProps } from "react-native";
 
 import { useTheme } from "../../theme/useTheme";
+import { radius } from "../../theme/tokens";
+import { AppTextInput } from "./AppText";
 
 interface MoneyFieldProps
   extends Omit<TextInputProps, "keyboardType" | "value" | "onChangeText"> {
@@ -17,17 +19,21 @@ export function MoneyField({
 }: MoneyFieldProps) {
   const { colors } = useTheme();
   return (
-    <TextInput
+    <AppTextInput
       value={value}
       onChangeText={(text) => onChangeText(text.replace(/[^\d.,\s-]/g, ""))}
       keyboardType="decimal-pad"
       placeholder={placeholder}
-      placeholderTextColor={colors.inkFaint}
-      className="rounded-xl px-4 py-3 text-base"
+      placeholderTextColor={colors.inkMuted}
+      className="px-3.5"
       style={{
-        backgroundColor: colors.surfaceSubtle,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: radius.input,
         color: colors.ink,
         minHeight: 48,
+        fontSize: 14,
       }}
       {...rest}
     />

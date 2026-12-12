@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { ChevronDown } from "lucide-react-native";
 
 import {
   createFinanceExpense,
@@ -23,6 +16,7 @@ import { describeError } from "../../api/errors";
 import { useTheme } from "../../theme/useTheme";
 import { formatMoney, toIsoDate } from "../../utils/format";
 import { DatePickerField, MoneyField, Sheet, useToast } from "../ui";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 interface ExpenseFormSheetProps {
   /** null — создание, иначе редактирование существующего расхода. Компонент монтируется при открытии. */
@@ -252,7 +246,7 @@ export function ExpenseFormSheet({
             >
               {resolvedArticleName || "Выберите статью"}
             </Text>
-            <Ionicons name="chevron-down" size={18} color={colors.inkMuted} />
+            <ChevronDown size={18} color={colors.inkMuted} />
           </Pressable>
         </View>
 
@@ -299,7 +293,7 @@ export function ExpenseFormSheet({
                   ? "Загрузка сотрудников…"
                   : (selectedEmployee?.name ?? "Выберите сотрудника")}
               </Text>
-              <Ionicons name="chevron-down" size={18} color={colors.inkMuted} />
+              <ChevronDown size={18} color={colors.inkMuted} />
             </Pressable>
           </View>
         ) : null}

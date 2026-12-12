@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
+import { ChevronDown, ChevronUp, ReceiptText } from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 import QRCode from "react-native-qrcode-svg";
 
@@ -11,7 +11,15 @@ import {
   type PurchaseUsedOrder,
 } from "../api/partsShop";
 import { describeError } from "../api/errors";
-import { Screen, SearchField, SkeletonRows } from "../components/ui";
+import {
+  Button,
+  Chip,
+  EmptyState,
+  Screen,
+  ScreenHeader,
+  SearchField,
+  SkeletonRows,
+} from "../components/ui";
 import { useTheme } from "../theme/useTheme";
 import {
   formatGarageOrderDate,
@@ -23,6 +31,7 @@ import {
   type PurchaseOrderLike,
 } from "../utils/partsShop";
 import { formatMoney } from "../utils/format";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 type Kind = "new" | "used";
 
@@ -48,8 +57,13 @@ function OrderCard({ order }: { order: UnifiedOrder }) {
 
   return (
     <View
-      className="mb-3 rounded-xl px-4 py-3"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="mb-3 px-4 py-3"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 17,
+      }}
     >
       <Pressable onPress={() => setExpanded((v) => !v)}>
         <View className="flex-row items-start justify-between gap-3">
@@ -85,11 +99,11 @@ function OrderCard({ order }: { order: UnifiedOrder }) {
           <Text className="text-xs" style={{ color: colors.inkFaint }}>
             {order.is_paid ? "Оплачено" : "Не оплачено"}
           </Text>
-          <Ionicons
-            name={expanded ? "chevron-up" : "chevron-down"}
-            size={16}
-            color={colors.inkFaint}
-          />
+          {expanded ? (
+            <ChevronUp size={16} color={colors.inkFaint} />
+          ) : (
+            <ChevronDown size={16} color={colors.inkFaint} />
+          )}
         </View>
       </Pressable>
 
@@ -192,28 +206,20 @@ export function ClientPurchasesScreen() {
 
   return (
     <Screen onRefresh={refresh} refreshing={active.isRefetching}>
-      <View className="mb-4 flex-row gap-2">
+      <ScreenHeader title="Мои заказы" subtitle="Покупки запчастей" />
+      <View className="mb-4 mt-3 flex-row gap-2">
         {(
           [
             ["new", "Новые запчасти"],
             ["used", "Б/у запчасти"],
           ] as const
         ).map(([k, label]) => (
-          <Pressable
+          <Chip
             key={k}
+            title={label}
+            active={kind === k}
             onPress={() => setKind(k)}
-            className="flex-1 items-center rounded-xl py-2.5"
-            style={{
-              backgroundColor: kind === k ? colors.brand : colors.surfaceSubtle,
-            }}
-          >
-            <Text
-              className="text-sm font-medium"
-              style={{ color: kind === k ? "#fff" : colors.ink }}
-            >
-              {label}
-            </Text>
-          </Pressable>
+          />
         ))}
       </View>
 
@@ -231,24 +237,24 @@ export function ClientPurchasesScreen() {
           <Text className="text-sm" style={{ color: colors.danger }}>
             {error}
           </Text>
-          <Pressable onPress={() => void active.refetch()} className="mt-3 rounded-xl px-4 py-2" style={{ backgroundColor: colors.brand }}>
-            <Text className="text-sm font-semibold text-white">Повторить</Text>
-          </Pressable>
+          <Button
+            title="Повторить"
+            onPress={() => void active.refetch()}
+            style={{ marginTop: 12 }}
+          />
         </View>
       ) : visibleOrders.length === 0 ? (
-        <View className="items-center pt-16">
-          <Ionicons name="receipt-outline" size={44} color={colors.inkFaint} />
-          <Text className="mt-3 text-base font-medium" style={{ color: colors.ink }}>
-            {q ? "Ничего не найдено" : "Заказов пока нет"}
-          </Text>
-          {!q ? (
-            <Text className="mt-1 text-center text-sm" style={{ color: colors.inkMuted }}>
-              {kind === "new"
-                ? "Найдите запчасть в поиске и оформите заказ."
-                : "Заказы б/у запчастей появятся здесь после покупки."}
-            </Text>
-          ) : null}
-        </View>
+        <EmptyState
+          icon={<ReceiptText size={26} color={colors.inkFaint} />}
+          title={q ? "Ничего не найдено" : "Заказов пока нет"}
+          subtitle={
+            q
+              ? undefined
+              : kind === "new"
+                ? "Найдите запчасть в поиске и оформите заказ"
+                : "Заказы б/у запчастей появятся здесь после покупки"
+          }
+        />
       ) : (
         visibleOrders.map((order) => <OrderCard key={`${order.kind}-${order.id}`} order={order} />)
       )}

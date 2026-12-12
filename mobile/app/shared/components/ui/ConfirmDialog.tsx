@@ -1,6 +1,7 @@
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 
 import { useTheme } from "../../theme/useTheme";
+import { AppText as Text } from "./index";
 
 interface ConfirmDialogProps {
   visible: boolean;
@@ -33,8 +34,8 @@ export function ConfirmDialog({
     >
       <View className="flex-1 items-center justify-center bg-black/40 px-6">
         <View
-          className="w-full max-w-sm rounded-2xl p-5"
-          style={{ backgroundColor: colors.surface }}
+          className="w-full max-w-sm p-5"
+          style={{ backgroundColor: colors.surface, borderRadius: 24, borderWidth: 1, borderColor: colors.line }}
         >
           <Text className="text-lg font-semibold" style={{ color: colors.ink }}>
             {title}
@@ -47,7 +48,7 @@ export function ConfirmDialog({
           <View className="mt-5 flex-row justify-end gap-3">
             <Pressable
               onPress={onCancel}
-              className="rounded-xl px-4 py-2.5"
+              className="rounded-full px-4 py-2.5"
               style={{ backgroundColor: colors.surfaceSubtle }}
             >
               <Text
@@ -59,7 +60,7 @@ export function ConfirmDialog({
             </Pressable>
             <Pressable
               onPress={onConfirm}
-              className="rounded-xl px-4 py-2.5"
+              className="rounded-full px-4 py-2.5"
               style={{
                 backgroundColor: destructive ? colors.danger : colors.brand,
               }}

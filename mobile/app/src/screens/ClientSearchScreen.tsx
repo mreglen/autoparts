@@ -1,8 +1,15 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  CarFront,
+  ChevronRight,
+  CloudOff,
+  Search,
+  SearchX,
+  XCircle,
+} from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -12,7 +19,7 @@ import {
   type ShopPart,
 } from "../api/partsShop";
 import { describeError } from "../api/errors";
-import { Screen } from "../components/ui";
+import { Button, Chip, Screen, SectionHeader } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import {
@@ -31,6 +38,7 @@ import {
   splitOriginalAndAnalogs,
 } from "../utils/partsShop";
 import { normalizeVinForLookupOrNull } from "../utils/vehicleLookup";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 const QUICK_CHIPS = [
   "тормозные колодки",
@@ -96,8 +104,13 @@ function PartCard({
   return (
     <Pressable
       onPress={onPress}
-      className="mb-2 rounded-xl px-4 py-3"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="mb-2 px-4 py-3"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 17,
+      }}
     >
       <View className="flex-row items-start justify-between gap-3">
         <View className="min-w-0 flex-1">
@@ -120,7 +133,7 @@ function PartCard({
           <Text className="text-base font-semibold" style={{ color: colors.brand }}>
             {price > 0 ? formatMoney(price) : "—"}
           </Text>
-          <Ionicons name="chevron-forward" size={16} color={colors.inkFaint} />
+          <ChevronRight size={16} color={colors.inkFaint} style={{ marginTop: 4 }} />
         </View>
       </View>
     </Pressable>
@@ -138,10 +151,7 @@ export function ClientSearchScreen() {
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const inputStyle = {
-    backgroundColor: colors.surfaceSubtle,
-    color: colors.ink,
-  } as const;
+
 
   const { originals, analogs } = useMemo(() => {
     const deduped = dedupeParts(results);
@@ -185,10 +195,16 @@ export function ClientSearchScreen() {
     <Screen scroll={false} contentContainerStyle={{ flex: 1 }}>
       <View className="flex-1">
         <View
-          className="mb-3 flex-row items-center gap-2 rounded-xl px-4"
-          style={inputStyle}
+          className="mb-3 flex-row items-center gap-2 px-4"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 14,
+            height: 48,
+          }}
         >
-          <Ionicons name="search" size={18} color={colors.inkMuted} />
+          <Search size={18} color={colors.inkMuted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -203,7 +219,7 @@ export function ClientSearchScreen() {
           />
           {query ? (
             <Pressable onPress={() => setQuery("")} hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color={colors.inkFaint} />
+              <XCircle size={18} color={colors.inkFaint} />
             </Pressable>
           ) : null}
         </View>
@@ -213,14 +229,14 @@ export function ClientSearchScreen() {
             onPress={() =>
               navigation.navigate("ClientVin", { vin: detectedVin })
             }
-            className="mb-3 flex-row items-center gap-3 rounded-xl px-4 py-3"
-            style={{ backgroundColor: colors.brand }}
+            className="mb-3 flex-row items-center gap-3 px-4 py-3"
+            style={{ backgroundColor: colors.brand, borderRadius: 17 }}
           >
-            <Ionicons name="car-sport-outline" size={20} color="#fff" />
+            <CarFront size={20} color="#fff" />
             <Text className="flex-1 text-sm font-semibold text-white">
               Похоже на VIN — подобрать каталог для {detectedVin}
             </Text>
-            <Ionicons name="chevron-forward" size={16} color="#fff" />
+            <ChevronRight size={16} color="#fff" />
           </Pressable>
         ) : null}
 
@@ -231,19 +247,14 @@ export function ClientSearchScreen() {
             </Text>
             <View className="flex-row flex-wrap gap-2">
               {QUICK_CHIPS.map((chip) => (
-                <Pressable
+                <Chip
                   key={chip}
+                  title={chip}
                   onPress={() => {
                     setQuery(chip);
                     void doSearch(chip);
                   }}
-                  className="rounded-full px-3 py-1.5"
-                  style={{ backgroundColor: colors.surfaceSubtle }}
-                >
-                  <Text className="text-sm" style={{ color: colors.ink }}>
-                    {chip}
-                  </Text>
-                </Pressable>
+                />
               ))}
             </View>
           </View>
@@ -260,24 +271,22 @@ export function ClientSearchScreen() {
 
         {error ? (
           <View className="flex-1 items-center justify-center px-6">
-            <Ionicons name="cloud-offline-outline" size={36} color={colors.inkFaint} />
+            <CloudOff size={36} color={colors.inkFaint} />
             <Text className="mt-3 text-center text-sm" style={{ color: colors.inkMuted }}>
               {error}
             </Text>
-            <Pressable
+            <Button
+              title="Повторить"
               onPress={() => void doSearch()}
-              className="mt-4 rounded-xl px-5 py-2.5"
-              style={{ backgroundColor: colors.brand }}
-            >
-              <Text className="font-semibold text-white">Повторить</Text>
-            </Pressable>
+              style={{ marginTop: 16 }}
+            />
           </View>
         ) : null}
 
         {searched && !loading && !error ? (
           originals.length + analogs.length === 0 && allAnalogs.length === 0 ? (
             <View className="flex-1 items-center justify-center px-6">
-              <Ionicons name="search-outline" size={40} color={colors.inkFaint} />
+              <SearchX size={40} color={colors.inkFaint} />
               <Text className="mt-3 text-center text-base font-medium" style={{ color: colors.ink }}>
                 Ничего не найдено
               </Text>
@@ -297,9 +306,7 @@ export function ClientSearchScreen() {
                   />
                 ))}
                 {analogs.length > 0 ? (
-                  <Text className="mb-2 mt-3 text-xs font-semibold uppercase" style={{ color: colors.inkFaint }}>
-                    Аналоги
-                  </Text>
+                  <SectionHeader title="Аналоги" />
                 ) : null}
                 {analogs.map((part) => (
                   <PartCard
@@ -311,9 +318,7 @@ export function ClientSearchScreen() {
                 ))}
                 {originals.length === 0 && analogs.length === 0 && allAnalogs.length > 0 ? (
                   <>
-                    <Text className="mb-2 text-xs font-semibold uppercase" style={{ color: colors.inkFaint }}>
-                      Аналоги
-                    </Text>
+                    <SectionHeader title="Аналоги" />
                     {allAnalogs.map((part) => (
                       <PartCard
                         key={partCardKey(part)}
@@ -330,14 +335,12 @@ export function ClientSearchScreen() {
         ) : null}
 
         {searched && !loading && !error && (originals.length + analogs.length > 0 || allAnalogs.length > 0) ? (
-          <Pressable
+          <Button
+            title="Найти"
             onPress={() => void doSearch()}
-            className="mt-2 flex-row items-center justify-center gap-2 rounded-xl py-3"
-            style={{ backgroundColor: colors.brand }}
-          >
-            <Ionicons name="search" size={18} color="#fff" />
-            <Text className="font-semibold text-white">Найти</Text>
-          </Pressable>
+            icon={<Search size={18} color="#fff" />}
+            style={{ marginTop: 8 }}
+          />
         ) : null}
       </View>
     </Screen>

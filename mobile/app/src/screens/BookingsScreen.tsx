@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import {
+  ArrowDown,
+  ArrowUp,
+  Calendar,
+  ChevronRight,
+  CloudOff,
+  Plus,
+} from "lucide-react-native";
 
 import {
   BOOKING_STATUS_LABELS,
@@ -17,50 +18,48 @@ import {
   type InspectionBooking,
 } from "../api/bookings";
 import { ApiError } from "../api/errors";
-import { Screen, SearchField, SkeletonRows, StaleDataBadge } from "../components/ui";
+import {
+  Badge,
+  Button,
+  Chip,
+  EmptyState,
+  IconBubble,
+  Screen,
+  ScreenHeader,
+  SearchField,
+  SkeletonRows,
+  StaleDataBadge,
+  PressableScale,
+} from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import { formatDayMonth } from "../utils/format";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 const FILTERS: { key: BookingStatus | "all"; label: string }[] = [
   { key: "all", label: "Все" },
   { key: "new", label: "Новые" },
-  { key: "confirmed", label: "Подтверждённые" },
-  { key: "processed", label: "Обработанные" },
-  { key: "cancelled", label: "Отменённые" },
+  { key: "confirmed", label: "Подтверждены" },
+  { key: "processed", label: "Обработаны" },
+  { key: "cancelled", label: "Отменены" },
 ];
 
 type SortKey = "created_at" | "preferred_date";
 
-function statusColor(
-  colors: ReturnType<typeof useTheme>["colors"],
+function statusBadgeVariant(
   status?: string | null,
-): string {
+): "success" | "warning" | "danger" | "brand" | "neutral" {
   switch (status) {
     case "new":
-      return colors.warning;
+      return "warning";
     case "confirmed":
-      return colors.brand;
+      return "success";
     case "processed":
-      return colors.success;
+      return "brand";
+    case "cancelled":
+      return "danger";
     default:
-      return colors.inkMuted;
-  }
-}
-
-function statusSoft(
-  colors: ReturnType<typeof useTheme>["colors"],
-  status?: string | null,
-): string {
-  switch (status) {
-    case "new":
-      return colors.warningSoft;
-    case "confirmed":
-      return colors.brandSoft;
-    case "processed":
-      return colors.successSoft;
-    default:
-      return colors.surfaceSubtle;
+      return "neutral";
   }
 }
 
@@ -131,64 +130,61 @@ export function BookingsScreen() {
 
   return (
     <Screen scroll={false}>
-      <View className="mb-2 flex-row items-center justify-between">
-        <Text className="text-lg font-semibold" style={{ color: colors.ink }}>
-          Записи на осмотр
-        </Text>
-        {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}
-      </View>
-
-      <SearchField
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Клиент, телефон, авто"
-        className="mb-2"
+      <ScreenHeader
+        title="Записи и осмотры"
+        subtitle="Заявки клиентов и внутренние записи"
+        right={
+          <View className="ml-3 mt-1 flex-row items-center gap-2">
+            {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}
+            <Pressable
+              onPress={() => navigation.navigate("BookingNew")}
+              accessibilityLabel="Новая запись"
+              hitSlop={10}
+              className="p-1"
+            >
+              <Plus size={26} color={colors.ink} />
+            </Pressable>
+          </View>
+        }
       />
 
-      <View className="mb-2 flex-row flex-wrap gap-1">
-        {FILTERS.map((f) => {
-          const active = filter === f.key;
-          return (
-            <Pressable
-              key={f.key}
-              onPress={() => setFilter(f.key)}
-              className="rounded-full px-4 py-1.5"
-              style={{
-                backgroundColor: active ? colors.brand : colors.surfaceSubtle,
-              }}
-            >
-              <Text
-                className="text-xs font-medium"
-                style={{ color: active ? "#fff" : colors.inkSoft }}
-              >
-                {f.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View className="mt-4">
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Клиент, телефон, авто"
+        />
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        className="mt-3 grow-0"
+        contentContainerStyle={{ gap: 8, alignItems: "center" }}
+      >
+        {FILTERS.map((f) => (
+          <Chip
+            key={f.key}
+            title={f.label}
+            active={filter === f.key}
+            onPress={() => setFilter(f.key)}
+          />
+        ))}
         {filter !== "all" ||
         sortBy !== "created_at" ||
         sortDir !== "desc" ? (
-          <Pressable
+          <Chip
+            title="Сбросить"
             onPress={() => {
               setFilter("all");
               setSortBy("created_at");
               setSortDir("desc");
             }}
-            className="rounded-full px-4 py-1.5"
-            style={{ backgroundColor: colors.dangerSoft }}
-          >
-            <Text
-              className="text-xs font-medium"
-              style={{ color: colors.danger }}
-            >
-              Сбросить
-            </Text>
-          </Pressable>
+          />
         ) : null}
-      </View>
+      </ScrollView>
 
-      <View className="mb-3 flex-row items-center gap-2">
+      <View className="mb-3 mt-2 flex-row items-center gap-2">
         {(["created_at", "preferred_date"] as const).map((key) => {
           const label = key === "preferred_date" ? "Дата записи" : "Создана";
           const active = sortBy === key;
@@ -203,23 +199,31 @@ export function BookingsScreen() {
                   setSortDir(key === "preferred_date" ? "asc" : "desc");
                 }
               }}
-              className="flex-row items-center gap-0.5 rounded-full px-2 py-0.5"
+              className="flex-row items-center gap-1 rounded-full px-3 py-1.5"
               style={{
-                backgroundColor: active ? colors.brandSoft : "transparent",
+                backgroundColor: active
+                  ? colors.brandSoft
+                  : colors.surfaceMuted,
+                borderWidth: 1,
+                borderColor: active ? colors.brand : colors.line,
               }}
             >
               <Text
-                className="text-[10px] font-medium"
-                style={{ color: active ? colors.brand : colors.inkMuted }}
+                style={{
+                  color: active ? colors.brand : colors.inkMuted,
+                  fontSize: 11,
+                  lineHeight: 14,
+                  fontWeight: active ? "700" : "500",
+                }}
               >
                 {label}
               </Text>
               {active ? (
-                <Ionicons
-                  name={sortDir === "asc" ? "arrow-up" : "arrow-down"}
-                  size={10}
-                  color={colors.brand}
-                />
+                sortDir === "asc" ? (
+                  <ArrowUp size={12} color={colors.brand} />
+                ) : (
+                  <ArrowDown size={12} color={colors.brand} />
+                )
               ) : null}
             </Pressable>
           );
@@ -240,101 +244,104 @@ export function BookingsScreen() {
         {loading ? (
           <SkeletonRows count={6} />
         ) : error && (!items || items.length === 0) ? (
-          <View className="items-center gap-3 pt-10">
-            <Ionicons
-              name="cloud-offline-outline"
-              size={40}
-              color={colors.inkFaint}
-            />
-            <Text className="text-sm" style={{ color: colors.inkMuted }}>
-              {error}
-            </Text>
-          </View>
+          <EmptyState
+            icon={<CloudOff size={36} color={colors.inkFaint} />}
+            title="Не удалось загрузить"
+            subtitle={error}
+            actionTitle="Повторить"
+            onAction={() => void load()}
+          />
         ) : !items || items.length === 0 ? (
-          <View className="items-center gap-3 pt-10">
-            <Ionicons
-              name="calendar-clear-outline"
-              size={40}
-              color={colors.inkFaint}
-            />
-            <Text className="text-sm" style={{ color: colors.inkMuted }}>
-              Записей нет
-            </Text>
-          </View>
+          <EmptyState
+            icon={<Calendar size={36} color={colors.inkFaint} />}
+            title="Записей нет"
+            subtitle="Новые заявки появятся здесь"
+          />
         ) : visible.length === 0 ? (
-          <Text className="py-10 text-center text-sm" style={{ color: colors.inkMuted }}>
-            Ничего не найдено
-          </Text>
+          <EmptyState
+            icon={<Calendar size={36} color={colors.inkFaint} />}
+            title="Ничего не найдено"
+            subtitle="Попробуйте изменить поисковый запрос"
+          />
         ) : (
           <View className="gap-2">
             {visible.map((item) => (
-              <Pressable
+              <PressableScale
                 key={item.id}
                 onPress={() =>
                   navigation.navigate("BookingDetail", { id: item.id })
                 }
-                className="flex-row items-center gap-3 rounded-xl p-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
+                className="flex-row items-center px-3 py-3"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 17,
+                  minHeight: 64,
+                }}
               >
-                <View className="min-w-0 flex-1">
-                  <View className="flex-row items-center gap-2">
-                    <Text
-                      className="text-sm font-medium"
-                      style={{ color: colors.ink }}
-                      numberOfLines={1}
-                    >
-                      {item.name}
-                    </Text>
-                    <View
-                      className="rounded-full px-2 py-0.5"
-                      style={{
-                        backgroundColor: statusSoft(colors, item.status),
-                      }}
-                    >
-                      <Text
-                        className="text-[10px] font-medium"
-                        style={{ color: statusColor(colors, item.status) }}
-                      >
-                        {BOOKING_STATUS_LABELS[item.status] ?? item.status}
-                      </Text>
-                    </View>
-                  </View>
+                <IconBubble size={40}>
+                  <Calendar size={20} color={colors.brand} />
+                </IconBubble>
+                <View className="ml-3 min-w-0 flex-1">
                   <Text
-                    className="mt-0.5 text-xs"
-                    style={{ color: colors.inkMuted }}
+                    style={{
+                      color: colors.ink,
+                      fontSize: 14.5,
+                      lineHeight: 18,
+                      fontWeight: "700",
+                    }}
                     numberOfLines={1}
                   >
+                    {item.name}
+                    {" · "}
                     {formatDayMonth(item.preferred_date)}
                     {item.preferred_time
                       ? ` ${String(item.preferred_time).slice(0, 5)}`
                       : ""}
+                  </Text>
+                  <Text
+                    className="mt-0.5"
+                    style={{
+                      color: colors.inkMuted,
+                      fontSize: 11.5,
+                      lineHeight: 14,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {item.phone ? `${item.phone} · ` : ""}
                     {item.vehicle_make || item.vehicle_model
-                      ? ` · ${[item.vehicle_make, item.vehicle_model].filter(Boolean).join(" ")}`
+                      ? [item.vehicle_make, item.vehicle_model]
+                          .filter(Boolean)
+                          .join(" ")
                       : item.vehicle
-                        ? ` · ${item.vehicle.make ?? ""} ${item.vehicle.model ?? ""}`.trim()
-                        : ""}
+                        ? `${item.vehicle.make ?? ""} ${item.vehicle.model ?? ""}`.trim() ||
+                          "марка/модель вручную"
+                        : "марка/модель вручную"}
                   </Text>
                 </View>
-                <Ionicons
-                  name="chevron-forward"
-                  size={16}
-                  color={colors.inkFaint}
+                <Badge
+                  title={BOOKING_STATUS_LABELS[item.status] ?? item.status}
+                  variant={statusBadgeVariant(item.status)}
+                  style={{ marginLeft: 8 }}
                 />
-              </Pressable>
+                <ChevronRight
+                  size={18}
+                  color={colors.inkMuted}
+                  style={{ marginLeft: 6 }}
+                />
+              </PressableScale>
             ))}
           </View>
         )}
       </ScrollView>
 
-      {/* Кнопка создания — правая нижняя, как «+ Добавить» в форме заказа-наряда */}
-      <Pressable
-        onPress={() => navigation.navigate("BookingNew")}
-        className="absolute bottom-4 right-4 h-14 w-14 items-center justify-center rounded-full"
-        style={{ backgroundColor: colors.brand }}
-        accessibilityLabel="Новая запись"
-      >
-        <Ionicons name="add" size={26} color="#fff" />
-      </Pressable>
+      <View className="pt-2">
+        <Button
+          title="Новая запись"
+          onPress={() => navigation.navigate("BookingNew")}
+        />
+      </View>
     </Screen>
   );
 }

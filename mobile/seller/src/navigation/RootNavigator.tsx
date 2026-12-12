@@ -2,7 +2,13 @@ import { useEffect } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  ClipboardList,
+  MessageCircle,
+  MoreHorizontal,
+  Package,
+  Warehouse,
+} from "lucide-react-native";
 import { ActivityIndicator, AppState, View } from "react-native";
 
 import { canUseApp } from "@sg/shared/auth/appKind";
@@ -15,6 +21,7 @@ import {
   reconnectIfNeeded as reconnectChatSocket,
 } from "@sg/shared/realtime/chatSocket";
 import { useTheme } from "@sg/shared/theme/useTheme";
+import { TabBar } from "@sg/shared/components/ui";
 
 import { LoginScreen } from "../screens/LoginScreen";
 import { OrdersScreen } from "../screens/OrdersScreen";
@@ -45,15 +52,8 @@ function Tabs() {
   const { colors } = useTheme();
   return (
     <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.brand,
-        tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.line,
-        },
-      }}
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
       <Tab.Screen
         name="Orders"
@@ -61,7 +61,7 @@ function Tabs() {
         options={{
           title: "Заказы",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="receipt-outline" color={color} size={size} />
+            <ClipboardList color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -71,7 +71,7 @@ function Tabs() {
         options={{
           title: "Запчасти",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="cube-outline" color={color} size={size} />
+            <Package color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -81,7 +81,7 @@ function Tabs() {
         options={{
           title: "Склад",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="archive-outline" color={color} size={size} />
+            <Warehouse color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -91,7 +91,7 @@ function Tabs() {
         options={{
           title: "Сообщения",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubbles-outline" color={color} size={size} />
+            <MessageCircle color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -101,11 +101,7 @@ function Tabs() {
         options={{
           title: "Ещё",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="ellipsis-horizontal-outline"
-              color={color}
-              size={size}
-            />
+            <MoreHorizontal color={color} size={size} strokeWidth={2} />
           ),
         }}
       />

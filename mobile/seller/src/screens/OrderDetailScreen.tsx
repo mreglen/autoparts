@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, Text, View } from "react-native";
+import { FlatList, Modal, Pressable, View } from "react-native";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -28,6 +28,7 @@ import {
   type UsedOrder,
 } from "../api/sales";
 import type { RootStackParamList } from "../navigation/types";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Ожидает",
@@ -184,8 +185,13 @@ export function OrderDetailScreen() {
               (it, idx) => (
                 <View
                   key={idx}
-                  className="mb-2 rounded-xl px-3.5 py-3"
-                  style={{ backgroundColor: colors.surfaceSubtle }}
+                  className="mb-2 px-3.5 py-3"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 17,
+                  }}
                 >
                   <Text className="text-sm" style={{ color: colors.ink }}>
                     {it.name || "Позиция"}
@@ -250,8 +256,13 @@ export function OrderDetailScreen() {
       </Text>
 
       <View
-        className="mt-3 rounded-2xl px-4 py-3"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="mt-3 px-4 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
       >
         <Text className="text-base font-semibold" style={{ color: colors.ink }}>
           {garageOrder.buyer_name}
@@ -299,8 +310,13 @@ export function OrderDetailScreen() {
       {garageOrder.items.map((item) => (
         <View
           key={item.id}
-          className="mb-2 rounded-xl px-3.5 py-3"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="mb-2 px-3.5 py-3"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 17,
+          }}
         >
           <View className="flex-row items-start justify-between">
             <View className="min-w-0 flex-1">

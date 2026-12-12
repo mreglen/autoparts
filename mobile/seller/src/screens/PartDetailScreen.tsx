@@ -1,5 +1,4 @@
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Image, Pressable, ScrollView, View } from "react-native";
 import {
   useNavigation,
   useRoute,
@@ -15,6 +14,11 @@ import { useTheme } from "@sg/shared/theme/useTheme";
 
 import { fetchProduct, type Product } from "../api/products";
 import type { RootStackParamList } from "../navigation/types";
+import {
+  PenLine,
+  Printer,
+} from "lucide-react-native";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 function fmtMoney(v?: number | null): string {
   if (v === null || v === undefined) return "—";
@@ -119,8 +123,13 @@ export function PartDetailScreen() {
         </Text>
 
         <View
-          className="mt-4 rounded-2xl px-4 py-2"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="mt-4 px-4 py-2"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 17,
+          }}
         >
           <Row label="Внутренний код" value={p.internal_code} />
           <Row label="Адресное хранение" value={cells || null} />
@@ -150,7 +159,7 @@ export function PartDetailScreen() {
             className="flex-row items-center justify-center rounded-xl py-3"
             style={{ backgroundColor: colors.brandSoft }}
           >
-            <Ionicons name="create-outline" size={18} color={colors.brand} />
+            <PenLine size={18} color={colors.brand}  />
             <Text
               className="ml-2 text-sm font-semibold"
               style={{ color: colors.brand }}
@@ -168,7 +177,7 @@ export function PartDetailScreen() {
             className="flex-row items-center justify-center rounded-xl py-3"
             style={{ backgroundColor: colors.brandSoft }}
           >
-            <Ionicons name="print-outline" size={18} color={colors.brand} />
+            <Printer size={18} color={colors.brand}  />
             <Text
               className="ml-2 text-sm font-semibold"
               style={{ color: colors.brand }}

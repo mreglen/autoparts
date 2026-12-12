@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
 import {
   useNavigation,
   useRoute,
@@ -25,6 +24,10 @@ import {
   invalidateProducts,
 } from "../api/products";
 import type { RootStackParamList } from "../navigation/types";
+import {
+  Printer,
+} from "lucide-react-native";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 function Row({ label, value }: { label: string; value?: string | null }) {
   const { colors } = useTheme();
@@ -109,8 +112,13 @@ export function PendingPartDetailScreen() {
       </Text>
 
       <View
-        className="mt-4 rounded-2xl px-4 py-2"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="mt-4 px-4 py-2"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
       >
         <Row label="Цена" value={p.price != null ? `${Math.round(p.price).toLocaleString("ru-RU")} ₽` : null} />
         <Row label="Количество" value={p.quantity != null ? `${p.quantity} шт` : null} />
@@ -144,7 +152,7 @@ export function PendingPartDetailScreen() {
           className="flex-row items-center justify-center rounded-xl py-3"
           style={{ backgroundColor: colors.brandSoft }}
         >
-          <Ionicons name="print-outline" size={18} color={colors.brand} />
+          <Printer size={18} color={colors.brand}  />
           <Text
             className="ml-2 text-sm font-semibold"
             style={{ color: colors.brand }}

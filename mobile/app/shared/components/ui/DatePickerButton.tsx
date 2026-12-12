@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Pressable, Text } from "react-native";
+import { Pressable } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 
 import { formatDayMonthYear } from "../../utils/format";
 import { useTheme } from "../../theme/useTheme";
+import { AppText as Text } from "./index";
 
 interface DatePickerButtonProps {
   value: Date;

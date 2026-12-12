@@ -1,10 +1,11 @@
+import { CloudOff } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
-import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "./ui/index";
 
 /** Глобальный баннер «нет сети» — поверх всего приложения. */
 export function OfflineBanner() {
@@ -42,11 +43,7 @@ export function OfflineBanner() {
         className="flex-row items-center justify-center gap-1.5 px-4 py-1.5"
         style={{ backgroundColor: colors.warningSoft }}
       >
-        <Ionicons
-          name="cloud-offline-outline"
-          size={14}
-          color={colors.warning}
-        />
+        <CloudOff size={14} color={colors.warning} />
         <Text className="text-xs font-medium" style={{ color: colors.warning }}>
           Нет соединения — показаны последние загруженные данные
         </Text>

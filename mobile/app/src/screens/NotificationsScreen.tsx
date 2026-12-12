@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
@@ -12,6 +12,8 @@ import {
 import { describeError } from "../api/errors";
 import { useAppRole } from "../auth/roles";
 import {
+  DetailHeader,
+  EmptyState,
   FadeSlideIn,
   Screen,
   SearchField,
@@ -23,6 +25,7 @@ import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import { plural } from "../utils/format";
 import { resolveMobileNotificationTarget } from "../utils/notificationTarget";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 function timeLabel(value: string): string {
   const d = new Date(value);
@@ -161,92 +164,124 @@ export function NotificationsScreen() {
       )
     : items;
 
-  if (loading) {
-    return (
-      <Screen scroll={false}>
-        <SkeletonRows count={5} />
-      </Screen>
-    );
-  }
-
   return (
-    <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
-      {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
-      {items.length > 0 ? (
-        <SearchField
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Поиск по уведомлениям"
-          className="mb-2"
-        />
-      ) : null}
+    <Screen scroll={false}>
+      <DetailHeader
+        title="Уведомления"
+        subtitle={
+          unread > 0 ? `Непрочитанных: ${unread}` : "Все прочитаны"
+        }
+        onBack={() => navigation.goBack()}
+        right={
+          unread > 0 ? (
+            <Pressable onPress={() => void readAll()} disabled={busy} hitSlop={8}>
+              <Text
+                style={{
+                  color: colors.brand,
+                  fontSize: 12.5,
+                  fontWeight: "700",
+                  opacity: busy ? 0.5 : 1,
+                }}
+              >
+                Прочитать все
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
 
-      {unread > 0 ? (
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-sm" style={{ color: colors.inkMuted }}>
-            Непрочитанных: {unread}
-          </Text>
-          <Pressable onPress={() => void readAll()} disabled={busy}>
-            <Text
-              className="text-sm font-medium"
-              style={{ color: colors.brand, opacity: busy ? 0.5 : 1 }}
-            >
-              Прочитать все
-            </Text>
-          </Pressable>
+      {items.length > 0 ? (
+        <View className="mt-3">
+          <SearchField
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Поиск по уведомлениям"
+          />
         </View>
       ) : null}
+      {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
 
-      {visibleItems.length === 0 ? (
-        <Text className="py-10 text-center text-sm" style={{ color: colors.inkMuted }}>
-          {q ? "Ничего не найдено" : "Уведомлений нет"}
-        </Text>
-      ) : (
-        visibleItems.map((n, i) => (
-          <FadeSlideIn key={n.id} index={i} style={{ marginTop: 8 }}>
-            <Pressable
-              onPress={() => void openItem(n)}
-              className="flex-row rounded-xl px-4 py-3"
-              style={{
-                backgroundColor:
-                  highlightId === n.id
-                    ? `${colors.brand}20`
-                    : colors.surfaceSubtle,
-                borderLeftWidth: n.is_read ? 0 : 3,
-                borderLeftColor: colors.brand,
-              }}
-            >
-              <View className="min-w-0 flex-1">
-                <Text
-                  className={n.is_read ? "text-sm" : "text-sm font-semibold"}
-                  style={{ color: n.is_read ? colors.inkSoft : colors.ink }}
-                  numberOfLines={2}
-                >
-                  {n.title}
-                </Text>
-                {n.body ? (
+      <ScrollView
+        className="mt-2.5 flex-1"
+        contentContainerStyle={{ paddingBottom: 12 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void load(true)}
+            tintColor={colors.brand}
+          />
+        }
+      >
+        {loading ? (
+          <SkeletonRows count={6} />
+        ) : visibleItems.length === 0 ? (
+          <EmptyState
+            title={q ? "Ничего не найдено" : "Уведомлений нет"}
+          />
+        ) : (
+          visibleItems.map((n, i) => (
+            <FadeSlideIn key={n.id} index={i} style={{ marginBottom: 8 }}>
+              <Pressable
+                onPress={() => void openItem(n)}
+                className="flex-row px-4 py-3"
+                style={{
+                  backgroundColor:
+                    highlightId === n.id ? colors.brandSoft : colors.surface,
+                  borderWidth: 1,
+                  borderColor:
+                    highlightId === n.id ? colors.brand : colors.line,
+                  borderRadius: 14,
+                }}
+              >
+                <View className="min-w-0 flex-1">
                   <Text
-                    className="mt-0.5 text-sm"
-                    style={{ color: colors.inkMuted }}
-                    numberOfLines={3}
+                    style={{
+                      color: n.is_read ? colors.inkMuted : colors.ink,
+                      fontSize: 13.5,
+                      lineHeight: 18,
+                      fontWeight: n.is_read ? "500" : "700",
+                    }}
+                    numberOfLines={2}
                   >
-                    {n.body}
+                    {n.title}
                   </Text>
+                  {n.body ? (
+                    <Text
+                      className="mt-0.5"
+                      style={{
+                        color: colors.inkMuted,
+                        fontSize: 12.5,
+                        lineHeight: 17,
+                      }}
+                      numberOfLines={3}
+                    >
+                      {n.body}
+                    </Text>
+                  ) : null}
+                  <Text
+                    className="mt-1"
+                    style={{ color: colors.inkFaint, fontSize: 11 }}
+                  >
+                    {timeLabel(n.created_at)}
+                  </Text>
+                </View>
+                {!n.is_read ? (
+                  <View
+                    className="ml-2 mt-1.5"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: colors.brand,
+                    }}
+                  />
                 ) : null}
-                <Text className="mt-1 text-xs" style={{ color: colors.inkFaint }}>
-                  {timeLabel(n.created_at)}
-                </Text>
-              </View>
-              {!n.is_read ? (
-                <View
-                  className="ml-2 mt-1 h-2 w-2 rounded-full"
-                  style={{ backgroundColor: colors.brand }}
-                />
-              ) : null}
-            </Pressable>
-          </FadeSlideIn>
-        ))
-      )}
+              </Pressable>
+            </FadeSlideIn>
+          ))
+        )}
+      </ScrollView>
     </Screen>
   );
 }

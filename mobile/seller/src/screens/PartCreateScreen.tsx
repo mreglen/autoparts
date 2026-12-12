@@ -1,14 +1,5 @@
 import { useState } from "react";
-import {
-  FlatList,
-  Image,
-  Modal,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { FlatList, Image, Modal, Pressable, View } from "react-native";
 import {
   useNavigation,
 } from "@react-navigation/native";
@@ -33,6 +24,13 @@ import {
   uploadTempPhoto,
 } from "../api/products";
 import type { RootStackParamList } from "../navigation/types";
+import {
+  Camera,
+  Images,
+  Square,
+  SquareCheck,
+} from "lucide-react-native";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 export function PartCreateScreen() {
   const { colors } = useTheme();
@@ -167,17 +165,27 @@ export function PartCreateScreen() {
           ))}
           <Pressable
             onPress={takePhoto}
-            className="h-20 w-20 items-center justify-center rounded-xl"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="h-20 w-20 items-center justify-center"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
-            <Ionicons name="camera-outline" size={22} color={colors.inkMuted} />
+            <Camera size={22} color={colors.inkMuted}  />
           </Pressable>
           <Pressable
             onPress={pickPhoto}
-            className="h-20 w-20 items-center justify-center rounded-xl"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="h-20 w-20 items-center justify-center"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
-            <Ionicons name="images-outline" size={22} color={colors.inkMuted} />
+            <Images size={22} color={colors.inkMuted}  />
           </Pressable>
         </View>
         <Text className="-mt-1 text-xs" style={{ color: colors.inkFaint }}>
@@ -223,14 +231,25 @@ export function PartCreateScreen() {
 
         <Pressable
           onPress={() => setIsNew((v) => !v)}
-          className="flex-row items-center rounded-xl px-4 py-3"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="flex-row items-center px-4 py-3"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 17,
+          }}
         >
-          <Ionicons
-            name={isNew ? "checkbox" : "square-outline"}
+          {isNew ? (
+              <SquareCheck
             size={20}
             color={colors.brand}
-          />
+           />
+            ) : (
+              <Square
+            size={20}
+            color={colors.brand}
+           />
+            )}
           <Text className="ml-2 text-sm" style={{ color: colors.ink }}>
             Новая запчасть (не б/у)
           </Text>

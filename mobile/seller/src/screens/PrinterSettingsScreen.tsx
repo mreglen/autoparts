@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { FlatList, Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { FlatList, Pressable, View } from "react-native";
 import type { Device } from "react-native-ble-plx";
 
 import { describeError } from "@sg/shared/api/errors";
@@ -12,6 +11,11 @@ import {
 import { useTheme } from "@sg/shared/theme/useTheme";
 
 import { bleManager, ensureBlePermissions } from "../printing/ble";
+import { AppText as Text } from "@sg/shared/components/ui";
+import {
+  Bluetooth,
+  Printer,
+} from "lucide-react-native";
 import {
   forgetPrinter,
   loadSavedPrinter,
@@ -91,7 +95,7 @@ export function PrinterSettingsScreen() {
           className="mb-4 flex-row items-center rounded-2xl px-4 py-3.5"
           style={{ backgroundColor: colors.brandSoft }}
         >
-          <Ionicons name="print" size={20} color={colors.brand} />
+          <Printer size={20} color={colors.brand}  />
           <View className="ml-3 flex-1">
             <Text className="text-sm font-semibold" style={{ color: colors.ink }}>
               {saved.name}
@@ -129,14 +133,18 @@ export function PrinterSettingsScreen() {
         renderItem={({ item }) => (
           <Pressable
             onPress={() => void pick(item)}
-            className="mb-2 flex-row items-center rounded-xl px-4 py-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="mb-2 flex-row items-center px-4 py-3"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 17,
+            }}
           >
-            <Ionicons
-              name="bluetooth"
+            <Bluetooth
               size={18}
               color={colors.inkMuted}
-            />
+             />
             <Text className="ml-3 text-sm" style={{ color: colors.ink }}>
               {item.name}
             </Text>

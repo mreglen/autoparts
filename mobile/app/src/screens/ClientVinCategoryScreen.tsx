@@ -1,11 +1,11 @@
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import {
   useNavigation,
   useRoute,
   type RouteProp,
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import { ChevronRight } from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -13,9 +13,10 @@ import {
   fetchLaximoUnits,
   vinVehicleQuery,
 } from "../api/laximo";
-import { Screen } from "../components/ui";
+import { DetailHeader, Screen, SectionHeader } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 type CategoryRoute = RouteProp<RootStackParamList, "ClientVinCategory">;
 
@@ -61,12 +62,11 @@ export function ClientVinCategoryScreen() {
 
   return (
     <Screen>
-      <Text
-        className="mb-3 text-base font-semibold"
-        style={{ color: colors.ink }}
-      >
-        {category.name || "Категория"}
-      </Text>
+      <DetailHeader
+        title={category.name || "Категория"}
+        onBack={() => navigation.goBack()}
+      />
+      <View className="mt-3" />
 
       {vq == null ? (
         <Text
@@ -83,12 +83,7 @@ export function ClientVinCategoryScreen() {
         <>
           {subcategories.length > 0 ? (
             <>
-              <Text
-                className="mb-2 text-xs font-semibold uppercase"
-                style={{ color: colors.inkFaint }}
-              >
-                Разделы
-              </Text>
+<SectionHeader title="Разделы" />
               {subcategories.map((c) => (
                 <Pressable
                   key={c.category_id ?? c.code}
@@ -98,8 +93,13 @@ export function ClientVinCategoryScreen() {
                       category: c,
                     })
                   }
-                  className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3"
-                  style={{ backgroundColor: colors.surfaceSubtle }}
+                  className="mb-1 flex-row items-center justify-between px-4 py-3"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 14,
+                  }}
                 >
                   <Text
                     className="min-w-0 flex-1 text-base"
@@ -108,11 +108,7 @@ export function ClientVinCategoryScreen() {
                   >
                     {c.name || c.code || "Раздел"}
                   </Text>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color={colors.inkFaint}
-                  />
+                  <ChevronRight size={16} color={colors.inkFaint} />
                 </Pressable>
               ))}
             </>
@@ -120,12 +116,7 @@ export function ClientVinCategoryScreen() {
 
           {unitList.length > 0 ? (
             <>
-              <Text
-                className="mb-2 mt-3 text-xs font-semibold uppercase"
-                style={{ color: colors.inkFaint }}
-              >
-                Узлы
-              </Text>
+<SectionHeader title="Узлы" />
               {unitList.map((u) => (
                 <Pressable
                   key={u.unit_id}
@@ -136,8 +127,13 @@ export function ClientVinCategoryScreen() {
                       title: u.name || u.code || "Узел",
                     })
                   }
-                  className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3"
-                  style={{ backgroundColor: colors.surfaceSubtle }}
+                  className="mb-1 flex-row items-center justify-between px-4 py-3"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 14,
+                  }}
                 >
                   <View className="min-w-0 flex-1">
                     <Text
@@ -156,11 +152,7 @@ export function ClientVinCategoryScreen() {
                       </Text>
                     ) : null}
                   </View>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color={colors.inkFaint}
-                  />
+                  <ChevronRight size={16} color={colors.inkFaint} />
                 </Pressable>
               ))}
             </>

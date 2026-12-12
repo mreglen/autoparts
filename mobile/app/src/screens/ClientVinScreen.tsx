@@ -1,12 +1,21 @@
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import {
   useNavigation,
   useRoute,
   type RouteProp,
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  Building2,
+  CarFront,
+  CheckCircle2,
+  ChevronRight,
+  CirclePlus,
+  CloudOff,
+  PenLine,
+  Search,
+} from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -20,10 +29,20 @@ import {
   vinVehicleTitle,
   type VinVehicle,
 } from "../api/laximo";
-import { Screen, Sheet, useToast } from "../components/ui";
+import {
+  Button,
+  DetailHeader,
+  EmptyState,
+  IconBubble,
+  Screen,
+  SectionHeader,
+  Sheet,
+  useToast,
+} from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { invalidateEntities } from "../offline";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 import {
   mapCandidateToCreatePayload,
   mapCandidateToGarageForm,
@@ -110,33 +129,41 @@ export function ClientVinScreen() {
   };
 
   const manualAddButton = (
-    <Pressable
+    <Button
+      title="Добавить авто вручную"
+      variant="secondary"
       onPress={() =>
         navigation.navigate("ClientVehicleForm", { prefillVin: vin })
       }
-      className="mt-4 flex-row items-center justify-center gap-2 rounded-xl py-3"
-      style={{ borderWidth: 1, borderColor: colors.line }}
-    >
-      <Ionicons name="create-outline" size={18} color={colors.brand} />
-      <Text className="text-sm font-medium" style={{ color: colors.ink }}>
-        Добавить авто вручную
-      </Text>
-    </Pressable>
+      icon={<PenLine size={17} color={colors.brand} />}
+      style={{ marginTop: 16 }}
+    />
   );
 
   return (
     <Screen>
+      <DetailHeader
+        title="Подбор по VIN"
+        onBack={() => navigation.goBack()}
+      />
       <View
-        className="mb-4 flex-row items-center gap-3 rounded-xl px-4 py-3"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="mb-4 mt-3 flex-row items-center gap-3 px-4 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
       >
-        <Ionicons name="car-outline" size={22} color={colors.brand} />
+        <IconBubble>
+          <CarFront size={20} color={colors.brand} />
+        </IconBubble>
         <View className="min-w-0 flex-1">
-          <Text className="text-xs" style={{ color: colors.inkFaint }}>
-            Поиск по VIN
+          <Text className="text-xs" style={{ color: colors.inkMuted }}>
+            VIN автомобиля
           </Text>
           <Text
-            className="text-base font-semibold tracking-wider"
+            className="text-base font-bold tracking-wider"
             style={{ color: colors.ink }}
           >
             {vin}
@@ -153,66 +180,52 @@ export function ClientVinScreen() {
         </View>
       ) : error ? (
         <View className="items-center py-12">
-          <Ionicons
-            name="cloud-offline-outline"
-            size={36}
-            color={colors.inkFaint}
-          />
+          <CloudOff size={36} color={colors.inkFaint} />
           <Text
             className="mt-3 text-center text-sm"
             style={{ color: colors.inkMuted }}
           >
             {describeError(error)}
           </Text>
-          <Pressable
+          <Button
+            title="Повторить"
             onPress={() => void refetch()}
-            className="mt-4 rounded-xl px-5 py-2.5"
-            style={{ backgroundColor: colors.brand }}
-          >
-            <Text className="font-semibold text-white">Повторить</Text>
-          </Pressable>
+            style={{ marginTop: 16 }}
+          />
           {manualAddButton}
         </View>
       ) : candidates.length === 0 ? (
         <View className="items-center py-12 px-4">
-          <Ionicons name="search-outline" size={40} color={colors.inkFaint} />
-          <Text
-            className="mt-3 text-center text-base font-medium"
-            style={{ color: colors.ink }}
-          >
-            Автомобиль не найден
-          </Text>
-          <Text
-            className="mt-1 text-center text-sm"
-            style={{ color: colors.inkMuted }}
-          >
-            {data?.message ||
-              "Проверьте VIN — каталог не определил этот автомобиль."}
-          </Text>
+          <EmptyState
+            icon={<Search size={26} color={colors.inkFaint} />}
+            title="Автомобиль не найден"
+            subtitle={
+              data?.message ||
+              "Проверьте VIN — каталог не определил этот автомобиль"
+            }
+          />
           {manualAddButton}
         </View>
       ) : (
         <>
-          <Text
-            className="mb-2 text-xs font-semibold uppercase"
-            style={{ color: colors.inkFaint }}
-          >
-            Выберите автомобиль
-          </Text>
+          <SectionHeader title="Выберите автомобиль" />
           {candidates.map((vehicle, idx) => {
             const added = addedKeys.has(vehicleKey(vehicle));
             return (
               <Pressable
                 key={`${vehicleKey(vehicle)}|${idx}`}
                 onPress={() => openVehicle(vehicle)}
-                className="mb-2 flex-row items-center gap-3 rounded-xl px-4 py-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
+                className="mb-2 flex-row items-center gap-3 px-4 py-3"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 17,
+                }}
               >
-                <Ionicons
-                  name="car-sport-outline"
-                  size={22}
-                  color={colors.brand}
-                />
+                <IconBubble>
+                  <CarFront size={20} color={colors.brand} />
+                </IconBubble>
                 <View className="min-w-0 flex-1">
                   <Text
                     className="text-base font-medium"
@@ -237,11 +250,11 @@ export function ClientVinScreen() {
                   hitSlop={8}
                   className="items-center"
                 >
-                  <Ionicons
-                    name={added ? "checkmark-circle" : "add-circle-outline"}
-                    size={26}
-                    color={added ? colors.success : colors.brand}
-                  />
+                  {added ? (
+                    <CheckCircle2 size={26} color={colors.success} />
+                  ) : (
+                    <CirclePlus size={26} color={colors.brand} />
+                  )}
                   <Text
                     className="mt-0.5 text-[10px]"
                     style={{ color: added ? colors.success : colors.inkMuted }}
@@ -249,11 +262,7 @@ export function ClientVinScreen() {
                     {added ? "В гараже" : "В гараж"}
                   </Text>
                 </Pressable>
-                <Ionicons
-                  name="chevron-forward"
-                  size={18}
-                  color={colors.inkFaint}
-                />
+                <ChevronRight size={18} color={colors.inkFaint} />
               </Pressable>
             );
           })}
@@ -279,10 +288,10 @@ export function ClientVinScreen() {
               if (target) void saveToGarage(target, o.organization_id);
             }}
             disabled={savingGarage}
-            className="mb-1 flex-row items-center gap-3 rounded-xl px-4 py-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="mb-1 flex-row items-center gap-3 px-4 py-3"
+            style={{ backgroundColor: colors.surfaceSubtle, borderRadius: 14 }}
           >
-            <Ionicons name="business-outline" size={18} color={colors.brand} />
+            <Building2 size={18} color={colors.brand} />
             <Text
               className="min-w-0 flex-1 text-base"
               style={{ color: colors.ink }}
@@ -293,11 +302,7 @@ export function ClientVinScreen() {
             {savingGarage ? (
               <ActivityIndicator size="small" color={colors.brand} />
             ) : (
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color={colors.inkFaint}
-              />
+              <ChevronRight size={16} color={colors.inkFaint} />
             )}
           </Pressable>
         ))}

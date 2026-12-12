@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Pressable, Text, TextInput, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Linking, Pressable, View } from "react-native";
+import {
+  ArrowRightCircle,
+  CheckCircle2,
+  FileText,
+  MessageCircle,
+  Pencil,
+  Phone,
+  XCircle,
+} from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import type {
   NativeStackNavigationProp,
@@ -26,16 +34,24 @@ import { currentPermissionCodes } from "../auth/permissions";
 import { useSession } from "../auth/session";
 import { describeError } from "../api/errors";
 import {
+  Badge,
+  Button,
+  Chip,
   ConfirmDialog,
   DateField,
+  DetailHeader,
+  EmptyState,
   Screen,
+  SectionHeader,
   Sheet,
   SkeletonRows,
   StaleDataBadge,
+  TextField,
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { radius } from "../theme/tokens";
 import {
   formatDayMonth,
   formatMoney,
@@ -44,7 +60,7 @@ import {
   ORDER_STATUS_LABELS,
   toIsoDate,
 } from "../utils/format";
-import { orderStatusColor, orderStatusSoft } from "../utils/orderStatusColors";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "OrderDetail">;
 
@@ -68,14 +84,13 @@ function InfoRow({
   if (!value) return null;
   return (
     <View className="flex-row items-start justify-between gap-3 py-1">
-      <Text className="text-xs" style={{ color: colors.inkMuted }}>
-        {label}
-      </Text>
+      <Text style={{ color: colors.inkMuted, fontSize: 12 }}>{label}</Text>
       <Text
-        className="flex-1 text-right text-sm"
+        className="flex-1 text-right"
         style={{
           color: highlight ? colors.success : colors.ink,
-          fontWeight: highlight ? "600" : "400",
+          fontSize: 13.5,
+          fontWeight: highlight ? "700" : "500",
         }}
       >
         {value}
@@ -93,17 +108,19 @@ function SectionCard({
 }) {
   const { colors } = useTheme();
   return (
-    <View
-      className="mb-3 rounded-xl p-3"
-      style={{ backgroundColor: colors.surfaceSubtle }}
-    >
-      <Text
-        className="mb-2 text-xs font-semibold uppercase"
-        style={{ color: colors.inkMuted }}
+    <View className="mb-4">
+      <SectionHeader title={title} />
+      <View
+        className="px-4 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: radius.card,
+        }}
       >
-        {title}
-      </Text>
-      {children}
+        {children}
+      </View>
     </View>
   );
 }
@@ -130,20 +147,33 @@ function MoneyLine({
           : colors.ink;
   return (
     <View className="flex-row items-center justify-between py-0.5">
-      <Text className="text-sm" style={{ color: colors.inkMuted }}>
-        {label}
-      </Text>
+      <Text style={{ color: colors.inkMuted, fontSize: 13.5 }}>{label}</Text>
       <Text
-        className="text-sm tabular-nums"
-        style={{
-          color,
-          fontWeight: bold ? "700" : "500",
-        }}
+        className="tabular-nums"
+        style={{ color, fontSize: 13.5, fontWeight: bold ? "800" : "500" }}
       >
         {value}
       </Text>
     </View>
   );
+}
+
+function paymentVariant(
+  payment: ReturnType<typeof orderPaymentStatus>,
+): "success" | "warning" | "danger" {
+  if (payment === "paid") return "success";
+  if (payment === "partial") return "warning";
+  return "danger";
+}
+
+function statusBadgeVariant(
+  status: string,
+): "success" | "warning" | "danger" | "brand" | "neutral" {
+  const s = normalizeOrderStatus(status);
+  if (s === "completed") return "success";
+  if (s === "cancelled") return "danger";
+  if (s === "review" || s === "pending") return "warning";
+  return "brand";
 }
 
 export function OrderDetailScreen({ route }: Props) {
@@ -291,18 +321,26 @@ export function OrderDetailScreen({ route }: Props) {
 
   if (loading) {
     return (
-      <Screen>
-        <SkeletonRows count={6} />
+      <Screen scroll={false}>
+        <DetailHeader
+          title="Заказ-наряд"
+          onBack={() => navigation.goBack()}
+        />
+        <View className="mt-4">
+          <SkeletonRows count={6} />
+        </View>
       </Screen>
     );
   }
 
   if (!order) {
     return (
-      <Screen className="items-center justify-center">
-        <Text className="text-sm" style={{ color: colors.inkMuted }}>
-          {error || "Заказ-наряд не найден"}
-        </Text>
+      <Screen scroll={false}>
+        <DetailHeader
+          title="Заказ-наряд"
+          onBack={() => navigation.goBack()}
+        />
+        <EmptyState title={error || "Заказ-наряд не найден"} />
       </Screen>
     );
   }
@@ -329,107 +367,86 @@ export function OrderDetailScreen({ route }: Props) {
   const payment = orderPaymentStatus(order);
   const inspectionHighlight = Boolean(order.inspection_scheduled_at) && !closed;
 
+  const outlineBtn = (
+    label: string,
+    icon: React.ReactNode,
+    onPress: () => void,
+    disabled?: boolean,
+  ) => (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      className="flex-1 flex-row items-center justify-center gap-1.5"
+      style={{
+        minHeight: 42,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: radius.pill,
+        opacity: disabled ? 0.6 : 1,
+      }}
+    >
+      {icon}
+      <Text style={{ color: colors.ink, fontSize: 12.5, fontWeight: "700" }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+
   return (
     <Screen>
-      <View className="mb-3 flex-row items-start justify-between">
-        <View className="flex-1">
-          <View className="flex-row items-center gap-2">
-            <Text className="text-xl font-bold" style={{ color: colors.ink }}>
-              {order.order_number ? `№${order.order_number}` : `#${order.id}`}
-            </Text>
-            <View
-              className="rounded-full px-2 py-0.5"
-              style={{ backgroundColor: orderStatusSoft(colors, order.status) }}
-            >
-              <Text
-                className="text-[10px] font-medium"
-                style={{ color: orderStatusColor(colors, order.status) }}
-              >
-                {ORDER_STATUS_LABELS[normalized] ?? order.status}
-              </Text>
-            </View>
-            <View
-              className="rounded-full px-2 py-0.5"
-              style={{
-                backgroundColor: colors.surface,
-                borderWidth: 1,
-                borderColor: colors.line,
-              }}
-            >
-              <Text
-                className="text-[10px] font-medium"
-                style={{ color: paymentColorStatic(colors, payment) }}
-              >
-                {PAYMENT_LABELS[payment]}
-              </Text>
-            </View>
+      <DetailHeader
+        title={order.order_number ? `№${order.order_number}` : `#${order.id}`}
+        subtitle={order.client?.name ?? "—"}
+        onBack={() => navigation.goBack()}
+        right={
+          <View className="flex-row items-center gap-1.5">
+            <Badge
+              title={ORDER_STATUS_LABELS[normalized] ?? order.status}
+              variant={statusBadgeVariant(order.status)}
+            />
+            <Badge
+              title={PAYMENT_LABELS[payment]}
+              variant={paymentVariant(payment)}
+            />
           </View>
-          <Text className="mt-0.5 text-sm" style={{ color: colors.inkMuted }}>
-            {order.client?.name ?? "—"}
-          </Text>
-        </View>
-        {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}
-      </View>
+        }
+      />
+      {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}
 
-      <View className="mb-3 flex-row gap-2">
-        {order.client?.phone ? (
-          <Pressable
-            onPress={callClient}
-            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <Ionicons name="call-outline" size={16} color={colors.brand} />
-            <Text
-              className="text-sm font-medium"
-              style={{ color: colors.brand }}
-            >
-              Позвонить
-            </Text>
-          </Pressable>
-        ) : null}
-        {!closed ? (
-          <Pressable
-            onPress={() =>
-              navigation.navigate("OrderForm", { orderId: order.id })
-            }
-            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <Ionicons name="create-outline" size={16} color={colors.inkSoft} />
-            <Text
-              className="text-sm font-medium"
-              style={{ color: colors.inkSoft }}
-            >
-              Изменить
-            </Text>
-          </Pressable>
-        ) : null}
-        <Pressable
-          onPress={() => void openPdf()}
-          disabled={busy === "pdf"}
-          className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
-          style={{ backgroundColor: colors.surfaceSubtle }}
-        >
-          <Ionicons
-            name={busy === "pdf" ? "hourglass-outline" : "document-outline"}
-            size={16}
-            color={colors.inkSoft}
-          />
-          <Text
-            className="text-sm font-medium"
-            style={{ color: colors.inkSoft }}
-          >
-            {busy === "pdf" ? "PDF…" : "PDF"}
-          </Text>
-        </Pressable>
+      <View className="mt-3 flex-row gap-2">
+        {order.client?.phone
+          ? outlineBtn(
+              "Позвонить",
+              <Phone size={14} color={colors.brand} />,
+              callClient,
+            )
+          : null}
+        {!closed
+          ? outlineBtn(
+              "Изменить",
+              <Pencil size={14} color={colors.brand} />,
+              () => navigation.navigate("OrderForm", { orderId: order.id }),
+            )
+          : null}
+        {outlineBtn(
+          busy === "pdf" ? "PDF…" : "PDF",
+          <FileText size={14} color={colors.brand} />,
+          () => void openPdf(),
+          busy === "pdf",
+        )}
         {allowedActions.length > 0 ? (
           <Pressable
             onPress={() => setActionSheet(true)}
-            className="flex-1 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
-            style={{ backgroundColor: colors.brand }}
+            className="flex-1 flex-row items-center justify-center gap-1.5"
+            style={{
+              minHeight: 42,
+              backgroundColor: colors.brand,
+              borderRadius: radius.pill,
+            }}
           >
-            <Ionicons name="swap-horizontal-outline" size={16} color="#fff" />
-            <Text className="text-sm font-medium" style={{ color: "#fff" }}>
+            <ArrowRightCircle size={14} color="#fff" />
+            <Text style={{ color: "#fff", fontSize: 12.5, fontWeight: "700" }}>
               Статус
             </Text>
           </Pressable>
@@ -440,281 +457,297 @@ export function OrderDetailScreen({ route }: Props) {
         <Pressable
           onPress={() => setChatConfirm(true)}
           disabled={chatBusy}
-          className="mb-3 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="mt-2.5 flex-row items-center justify-center gap-1.5"
+          style={{
+            minHeight: 42,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: radius.pill,
+            opacity: chatBusy ? 0.6 : 1,
+          }}
         >
-          <Ionicons
-            name={chatBusy ? "hourglass-outline" : "chatbubble-ellipses-outline"}
-            size={16}
-            color={colors.brand}
-          />
-          <Text
-            className="text-sm font-medium"
-            style={{ color: colors.brand }}
-          >
+          <MessageCircle size={14} color={colors.brand} />
+          <Text style={{ color: colors.brand, fontSize: 12.5, fontWeight: "700" }}>
             {chatBusy ? "Открытие чата…" : "Написать клиенту"}
           </Text>
         </Pressable>
       ) : null}
 
-      <SectionCard title="Детали">
-        <InfoRow label="Клиент" value={order.client?.name} />
-        <InfoRow label="Телефон" value={order.client?.phone} />
-        <InfoRow label="Автомобиль" value={vehicleLabel} />
-        <InfoRow
-          label="Пробег, км"
-          value={order.mileage_km != null ? String(order.mileage_km) : null}
-        />
-        <InfoRow label="Рабочая зона" value={order.work_zone?.name} />
-        <InfoRow
-          label="Дата начала"
-          value={formatDateTime(order.scheduled_at)}
-        />
-        <InfoRow
-          label="Дата конца"
-          value={
-            order.scheduled_end_at
-              ? formatDateTime(order.scheduled_end_at)
-              : null
-          }
-        />
-        <InfoRow
-          label="Дата записи на осмотр"
-          value={
-            order.inspection_scheduled_at
-              ? formatDateTime(order.inspection_scheduled_at)
-              : null
-          }
-          highlight={inspectionHighlight}
-        />
-        <InfoRow label="Принял" value={order.accepted_by?.name} />
-        <InfoRow
-          label="Исполнители"
-          value={order.assignees?.map((a) => a.name).join(", ")}
-        />
-        <InfoRow label="Комментарий клиента" value={order.client_comment} />
-        <InfoRow label="Комментарий сотрудника" value={order.staff_comment} />
-      </SectionCard>
-
-      {order.works.length > 0 ? (
-        <SectionCard title={`Работы · ${formatMoney(order.works_total)}`}>
-          {order.works.map((work) => (
-            <View
-              key={work.id}
-              className="mb-2 rounded-lg p-2.5"
-              style={{ backgroundColor: colors.surface }}
-            >
-              <View className="flex-row items-start justify-between gap-2">
-                <Text
-                  className="flex-1 text-sm font-medium"
-                  style={{ color: colors.ink }}
-                >
-                  {work.title}
-                </Text>
-                <Text
-                  className="text-sm font-semibold tabular-nums"
-                  style={{ color: colors.ink }}
-                >
-                  {formatMoney(work.line_sum)}
-                </Text>
-              </View>
-              <Text
-                className="mt-0.5 text-xs"
-                style={{ color: colors.inkMuted }}
-              >
-                {work.qty} × {formatMoney(work.unit_price)}
-                {work.executors.length > 0
-                  ? ` · ${work.executors
-                      .map(
-                        (e) =>
-                          `${e.employee?.name ?? "?"} ${Number(e.percent)}%`,
-                      )
-                      .join(", ")}`
-                  : ""}
-                {work.contractors.length > 0
-                  ? ` · подрядчики: ${work.contractors
-                      .map((c) => c.contractor?.name ?? "?")
-                      .join(", ")}`
-                  : ""}
-              </Text>
-            </View>
-          ))}
-        </SectionCard>
-      ) : null}
-
-      {order.client_parts.length > 0 ? (
-        <SectionCard title="Запчасти клиента">
-          {order.client_parts.map((part) => (
-            <View
-              key={part.id}
-              className="flex-row items-center justify-between py-1"
-            >
-              <Text className="flex-1 text-sm" style={{ color: colors.ink }}>
-                {part.title}
-              </Text>
-              <Text className="text-sm" style={{ color: colors.inkMuted }}>
-                {part.qty} {part.unit === "pcs" ? "шт" : part.unit}
-              </Text>
-            </View>
-          ))}
-        </SectionCard>
-      ) : null}
-
-      {order.shop_parts.length > 0 ? (
-        <SectionCard
-          title={`Запчасти исполнителя · ${formatMoney(order.shop_parts_total)}`}
-        >
-          {order.shop_parts.map((part) => (
-            <View
-              key={part.id}
-              className="flex-row items-center justify-between py-1"
-            >
-              <View className="flex-1">
-                <Text className="text-sm" style={{ color: colors.ink }}>
-                  {part.display_name || part.title}
-                </Text>
-                <Text className="text-xs" style={{ color: colors.inkMuted }}>
-                  {Number(part.qty)} {part.unit === "pcs" ? "шт" : part.unit} ×{" "}
-                  {formatMoney(part.price_with_markup ?? part.unit_price)}
-                </Text>
-              </View>
-              <Text
-                className="ml-2 text-sm font-medium tabular-nums"
-                style={{ color: colors.ink }}
-              >
-                {formatMoney(part.line_sum)}
-              </Text>
-            </View>
-          ))}
-        </SectionCard>
-      ) : null}
-
-      {order.deliveries.length > 0 ? (
-        <SectionCard
-          title={`Доставки · ${formatMoney(order.deliveries_total)}`}
-        >
-          {order.deliveries.map((d) => (
-            <View
-              key={d.id}
-              className="flex-row items-center justify-between py-1"
-            >
-              <Text className="flex-1 text-sm" style={{ color: colors.ink }}>
-                {d.title}
-              </Text>
-              <Text className="text-sm" style={{ color: colors.inkMuted }}>
-                {formatMoney(d.price)}
-              </Text>
-            </View>
-          ))}
-        </SectionCard>
-      ) : null}
-
-      <SectionCard title="Итого">
-        <MoneyLine
-          label="Работы"
-          value={formatMoney(order.works_total)}
-          tone="muted"
-        />
-        <MoneyLine
-          label="Запчасти"
-          value={formatMoney(order.shop_parts_total)}
-          tone="muted"
-        />
-        <MoneyLine
-          label="Доставки"
-          value={formatMoney(order.deliveries_total)}
-          tone="muted"
-        />
-        {Number(order.discount_percent) > 0 ? (
-          <MoneyLine
-            label={`Скидка ${Number(order.discount_percent)}%`}
-            value=""
-            tone="muted"
+      <View className="mt-4">
+        <SectionCard title="Детали">
+          <InfoRow label="Клиент" value={order.client?.name} />
+          <InfoRow label="Телефон" value={order.client?.phone} />
+          <InfoRow label="Автомобиль" value={vehicleLabel} />
+          <InfoRow
+            label="Пробег, км"
+            value={order.mileage_km != null ? String(order.mileage_km) : null}
           />
-        ) : null}
-        {Number(order.vat_rate) > 0 ? (
-          <MoneyLine
-            label={`НДС ${Number(order.vat_rate)}% включён`}
-            value=""
-            tone="muted"
+          <InfoRow label="Рабочая зона" value={order.work_zone?.name} />
+          <InfoRow
+            label="Дата начала"
+            value={formatDateTime(order.scheduled_at)}
           />
-        ) : null}
-        <View className="my-1 border-t" style={{ borderColor: colors.line }} />
-        <MoneyLine
-          label="К оплате"
-          value={formatMoney(order.grand_total)}
-          bold
-        />
-        <MoneyLine
-          label="Оплачено"
-          value={formatMoney(order.paid_amount)}
-          tone="success"
-        />
-        <MoneyLine
-          label="Остаток"
-          value={formatMoney(order.remaining_amount)}
-          bold
-          tone={Number(order.remaining_amount) > 0 ? "danger" : "success"}
-        />
-      </SectionCard>
+          <InfoRow
+            label="Дата конца"
+            value={
+              order.scheduled_end_at
+                ? formatDateTime(order.scheduled_end_at)
+                : null
+            }
+          />
+          <InfoRow
+            label="Дата записи на осмотр"
+            value={
+              order.inspection_scheduled_at
+                ? formatDateTime(order.inspection_scheduled_at)
+                : null
+            }
+            highlight={inspectionHighlight}
+          />
+          <InfoRow label="Принял" value={order.accepted_by?.name} />
+          <InfoRow
+            label="Исполнители"
+            value={order.assignees?.map((a) => a.name).join(", ")}
+          />
+          <InfoRow label="Комментарий клиента" value={order.client_comment} />
+          <InfoRow label="Комментарий сотрудника" value={order.staff_comment} />
+        </SectionCard>
 
-      {canFullOrders ? (
-        <SectionCard title="Оплаты">
-          {payments.length === 0 ? (
-            <Text className="text-sm" style={{ color: colors.inkMuted }}>
-              Оплат нет
-            </Text>
-          ) : (
-            payments.map((p) => (
+        {order.works.length > 0 ? (
+          <SectionCard title={`Работы · ${formatMoney(order.works_total)}`}>
+            {order.works.map((work) => (
               <View
-                key={p.id}
-                className="flex-row items-center justify-between py-1"
+                key={work.id}
+                className="mb-2 px-3 py-2.5"
+                style={{
+                  backgroundColor: colors.surfaceSubtle,
+                  borderRadius: 12,
+                }}
               >
-                <View className="flex-1">
+                <View className="flex-row items-start justify-between gap-2">
                   <Text
-                    className="text-sm"
+                    className="flex-1"
                     style={{
-                      color: p.is_cancelled ? colors.inkFaint : colors.ink,
-                      textDecorationLine: p.is_cancelled
-                        ? "line-through"
-                        : "none",
+                      color: colors.ink,
+                      fontSize: 13.5,
+                      fontWeight: "600",
                     }}
                   >
-                    {PAYMENT_METHOD_LABELS[p.method] ?? p.method} · №
-                    {p.sequential_number}
+                    {work.title}
                   </Text>
-                  <Text className="text-xs" style={{ color: colors.inkMuted }}>
-                    {formatDateTime(p.paid_at ?? p.created_at)}
+                  <Text
+                    className="tabular-nums"
+                    style={{
+                      color: colors.ink,
+                      fontSize: 13.5,
+                      fontWeight: "700",
+                    }}
+                  >
+                    {formatMoney(work.line_sum)}
                   </Text>
                 </View>
                 <Text
-                  className="text-sm font-medium tabular-nums"
-                  style={{
-                    color: p.is_cancelled ? colors.inkFaint : colors.ink,
-                  }}
+                  className="mt-0.5"
+                  style={{ color: colors.inkMuted, fontSize: 11.5 }}
                 >
-                  {formatMoney(p.amount)}
+                  {work.qty} × {formatMoney(work.unit_price)}
+                  {work.executors.length > 0
+                    ? ` · ${work.executors
+                        .map(
+                          (e) =>
+                            `${e.employee?.name ?? "?"} ${Number(e.percent)}%`,
+                        )
+                        .join(", ")}`
+                    : ""}
+                  {work.contractors.length > 0
+                    ? ` · подрядчики: ${work.contractors
+                        .map((c) => c.contractor?.name ?? "?")
+                        .join(", ")}`
+                    : ""}
                 </Text>
               </View>
-            ))
-          )}
-          {!closed && Number(order.remaining_amount ?? 0) > 0 ? (
-            <Pressable
-              onPress={openPaySheet}
-              className="mt-2 flex-row items-center justify-center gap-1.5 rounded-xl py-2.5"
-              style={{ backgroundColor: colors.brandSoft }}
-            >
-              <Ionicons name="add" size={16} color={colors.brand} />
-              <Text
-                className="text-sm font-medium"
-                style={{ color: colors.brand }}
+            ))}
+          </SectionCard>
+        ) : null}
+
+        {order.client_parts.length > 0 ? (
+          <SectionCard title="Запчасти клиента">
+            {order.client_parts.map((part) => (
+              <View
+                key={part.id}
+                className="flex-row items-center justify-between py-1"
               >
-                Добавить оплату · остаток {formatMoney(order.remaining_amount)}
-              </Text>
-            </Pressable>
+                <Text
+                  className="flex-1"
+                  style={{ color: colors.ink, fontSize: 13.5 }}
+                >
+                  {part.title}
+                </Text>
+                <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
+                  {part.qty} {part.unit === "pcs" ? "шт" : part.unit}
+                </Text>
+              </View>
+            ))}
+          </SectionCard>
+        ) : null}
+
+        {order.shop_parts.length > 0 ? (
+          <SectionCard
+            title={`Запчасти исполнителя · ${formatMoney(order.shop_parts_total)}`}
+          >
+            {order.shop_parts.map((part) => (
+              <View
+                key={part.id}
+                className="flex-row items-center justify-between py-1"
+              >
+                <View className="flex-1">
+                  <Text style={{ color: colors.ink, fontSize: 13.5 }}>
+                    {part.display_name || part.title}
+                  </Text>
+                  <Text style={{ color: colors.inkMuted, fontSize: 11.5 }}>
+                    {Number(part.qty)} {part.unit === "pcs" ? "шт" : part.unit} ×{" "}
+                    {formatMoney(part.price_with_markup ?? part.unit_price)}
+                  </Text>
+                </View>
+                <Text
+                  className="ml-2 tabular-nums"
+                  style={{ color: colors.ink, fontSize: 13.5, fontWeight: "600" }}
+                >
+                  {formatMoney(part.line_sum)}
+                </Text>
+              </View>
+            ))}
+          </SectionCard>
+        ) : null}
+
+        {order.deliveries.length > 0 ? (
+          <SectionCard
+            title={`Доставки · ${formatMoney(order.deliveries_total)}`}
+          >
+            {order.deliveries.map((d) => (
+              <View
+                key={d.id}
+                className="flex-row items-center justify-between py-1"
+              >
+                <Text
+                  className="flex-1"
+                  style={{ color: colors.ink, fontSize: 13.5 }}
+                >
+                  {d.title}
+                </Text>
+                <Text style={{ color: colors.inkMuted, fontSize: 13 }}>
+                  {formatMoney(d.price)}
+                </Text>
+              </View>
+            ))}
+          </SectionCard>
+        ) : null}
+
+        <SectionCard title="Итого">
+          <MoneyLine
+            label="Работы"
+            value={formatMoney(order.works_total)}
+            tone="muted"
+          />
+          <MoneyLine
+            label="Запчасти"
+            value={formatMoney(order.shop_parts_total)}
+            tone="muted"
+          />
+          <MoneyLine
+            label="Доставки"
+            value={formatMoney(order.deliveries_total)}
+            tone="muted"
+          />
+          {Number(order.discount_percent) > 0 ? (
+            <MoneyLine
+              label={`Скидка ${Number(order.discount_percent)}%`}
+              value=""
+              tone="muted"
+            />
           ) : null}
+          {Number(order.vat_rate) > 0 ? (
+            <MoneyLine
+              label={`НДС ${Number(order.vat_rate)}% включён`}
+              value=""
+              tone="muted"
+            />
+          ) : null}
+          <View className="my-1 border-t" style={{ borderColor: colors.line }} />
+          <MoneyLine
+            label="К оплате"
+            value={formatMoney(order.grand_total)}
+            bold
+          />
+          <MoneyLine
+            label="Оплачено"
+            value={formatMoney(order.paid_amount)}
+            tone="success"
+          />
+          <MoneyLine
+            label="Остаток"
+            value={formatMoney(order.remaining_amount)}
+            bold
+            tone={Number(order.remaining_amount) > 0 ? "danger" : "success"}
+          />
         </SectionCard>
-      ) : null}
+
+        {canFullOrders ? (
+          <SectionCard title="Оплаты">
+            {payments.length === 0 ? (
+              <Text style={{ color: colors.inkMuted, fontSize: 13.5 }}>
+                Оплат нет
+              </Text>
+            ) : (
+              payments.map((p) => (
+                <View
+                  key={p.id}
+                  className="flex-row items-center justify-between py-1"
+                >
+                  <View className="flex-1">
+                    <Text
+                      style={{
+                        color: p.is_cancelled ? colors.inkFaint : colors.ink,
+                        fontSize: 13.5,
+                        textDecorationLine: p.is_cancelled
+                          ? "line-through"
+                          : "none",
+                      }}
+                    >
+                      {PAYMENT_METHOD_LABELS[p.method] ?? p.method} · №
+                      {p.sequential_number}
+                    </Text>
+                    <Text style={{ color: colors.inkMuted, fontSize: 11.5 }}>
+                      {formatDateTime(p.paid_at ?? p.created_at)}
+                    </Text>
+                  </View>
+                  <Text
+                    className="tabular-nums"
+                    style={{
+                      color: p.is_cancelled ? colors.inkFaint : colors.ink,
+                      fontSize: 13.5,
+                      fontWeight: "600",
+                    }}
+                  >
+                    {formatMoney(p.amount)}
+                  </Text>
+                </View>
+              ))
+            )}
+            {!closed && Number(order.remaining_amount ?? 0) > 0 ? (
+              <View className="mt-2">
+                <Button
+                  title={`Добавить оплату · остаток ${formatMoney(order.remaining_amount)}`}
+                  variant="secondary"
+                  onPress={openPaySheet}
+                  style={{ minHeight: 44 }}
+                />
+              </View>
+            ) : null}
+          </SectionCard>
+        ) : null}
+      </View>
 
       <Sheet
         visible={actionSheet}
@@ -728,21 +761,21 @@ export function OrderDetailScreen({ route }: Props) {
               onPress={() =>
                 setPendingAction({ status: a.value, label: a.label })
               }
-              className="flex-row items-center gap-3 rounded-xl px-3 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="flex-row items-center gap-3 px-3.5"
+              style={{
+                minHeight: 50,
+                backgroundColor: colors.surfaceSubtle,
+                borderRadius: 14,
+              }}
             >
-              <Ionicons
-                name={
-                  a.value === "cancelled"
-                    ? "close-circle-outline"
-                    : a.value === "completed"
-                      ? "checkmark-done-outline"
-                      : "arrow-forward-circle-outline"
-                }
-                size={18}
-                color={colors.inkSoft}
-              />
-              <Text className="text-base" style={{ color: colors.ink }}>
+              {a.value === "cancelled" ? (
+                <XCircle size={18} color={colors.danger} />
+              ) : a.value === "completed" ? (
+                <CheckCircle2 size={18} color={colors.success} />
+              ) : (
+                <ArrowRightCircle size={18} color={colors.brand} />
+              )}
+              <Text style={{ color: colors.ink, fontSize: 14, fontWeight: "600" }}>
                 {a.label}
               </Text>
             </Pressable>
@@ -788,86 +821,45 @@ export function OrderDetailScreen({ route }: Props) {
         onClose={() => setPaySheet(false)}
       >
         <View className="gap-3">
-          <Text
-            className="text-xs font-medium"
-            style={{ color: colors.inkMuted }}
-          >
-            Способ оплаты
-          </Text>
-          <View className="flex-row gap-2">
-            {(["cash", "card", "bank"] as const).map((m) => (
-              <Pressable
-                key={m}
-                onPress={() => setPayMethod(m)}
-                className="flex-1 items-center rounded-xl py-2.5"
-                style={{
-                  backgroundColor:
-                    payMethod === m ? colors.brand : colors.surfaceSubtle,
-                }}
-              >
-                <Text
-                  className="text-xs font-medium"
-                  style={{ color: payMethod === m ? "#fff" : colors.inkSoft }}
-                >
-                  {PAYMENT_METHOD_LABELS[m]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
           <View>
             <Text
-              className="mb-1.5 text-xs font-medium"
-              style={{ color: colors.inkMuted }}
+              className="mb-1.5"
+              style={{ color: colors.inkMuted, fontSize: 12, fontWeight: "500" }}
             >
-              Сумма
+              Способ оплаты
             </Text>
-            <TextInput
-              value={payAmount}
-              onChangeText={setPayAmount}
-              keyboardType="numeric"
-              placeholder="0"
-              placeholderTextColor={colors.inkFaint}
-              className="rounded-xl px-4 py-3 text-base"
-              style={{
-                backgroundColor: colors.surfaceSubtle,
-                color: colors.ink,
-              }}
-            />
+            <View className="flex-row gap-1.5">
+              {(["cash", "card", "bank"] as const).map((m) => (
+                <View key={m} className="flex-1">
+                  <Chip
+                    title={PAYMENT_METHOD_LABELS[m]}
+                    active={payMethod === m}
+                    onPress={() => setPayMethod(m)}
+                    style={{ alignSelf: "stretch", alignItems: "center" }}
+                  />
+                </View>
+              ))}
+            </View>
           </View>
+          <TextField
+            label="Сумма"
+            value={payAmount}
+            onChangeText={setPayAmount}
+            keyboardType="numeric"
+            placeholder="0"
+          />
           <DateField
             label="Дата оплаты"
             value={payDate}
             onChangeText={setPayDate}
           />
-          <Pressable
+          <Button
+            title={payBusy ? "Сохранение…" : "Добавить оплату"}
             onPress={() => void submitPayment()}
-            disabled={payBusy}
-            className="items-center rounded-xl py-3.5"
-            style={{
-              backgroundColor: colors.brand,
-              opacity: payBusy ? 0.6 : 1,
-            }}
-          >
-            <Text className="text-sm font-semibold text-white">
-              {payBusy ? "Сохранение…" : "Добавить оплату"}
-            </Text>
-          </Pressable>
+            loading={payBusy}
+          />
         </View>
       </Sheet>
     </Screen>
   );
-}
-
-function paymentColorStatic(
-  colors: ReturnType<typeof useTheme>["colors"],
-  payment: ReturnType<typeof orderPaymentStatus>,
-): string {
-  switch (payment) {
-    case "paid":
-      return colors.success;
-    case "partial":
-      return colors.warning;
-    default:
-      return colors.danger;
-  }
 }

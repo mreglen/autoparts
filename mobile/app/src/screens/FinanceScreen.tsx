@@ -4,12 +4,17 @@ import {
   ActivityIndicator,
   Linking,
   Pressable,
+  RefreshControl,
   ScrollView,
-  Text,
-  TextInput,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Phone,
+} from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
@@ -37,9 +42,13 @@ import { useSession } from "../auth/session";
 import { describeError } from "../api/errors";
 import { ExpenseFormSheet } from "../components/finance/ExpenseFormSheet";
 import {
+  Button,
+  Chip,
   ConfirmDialog,
   DatePickerField,
+  EmptyState,
   Screen,
+  ScreenHeader,
   SearchField,
   Sheet,
   SkeletonRows,
@@ -50,6 +59,8 @@ import type { RootStackParamList } from "../navigation/types";
 import { pageFiltersKey } from "../storage/keys";
 import { usePersistedState } from "../storage/usePersistedState";
 import { useTheme } from "../theme/useTheme";
+import { radius } from "../theme/tokens";
+import { AppText as Text } from "@sg/shared/components/ui";
 import {
   formatMoney,
   formatServerDate,
@@ -141,132 +152,11 @@ function isoToLocalDate(value: string | null | undefined): Date | null {
   return new Date(year, month - 1, day);
 }
 
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      className="rounded-full px-3 py-1.5"
-      style={{ backgroundColor: active ? colors.brand : colors.surfaceSubtle }}
-    >
-      <Text
-        className="text-xs font-medium"
-        style={{ color: active ? "#fff" : colors.inkSoft }}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function ChipRow<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
-  options: { id: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
-      className="mb-2"
-    >
-      {options.map((option) => (
-        <Chip
-          key={option.id}
-          label={option.label}
-          active={value === option.id}
-          onPress={() => onChange(option.id)}
-        />
-      ))}
-    </ScrollView>
-  );
-}
-
-function FilterButton({
-  open,
-  count,
-  onPress,
-}: {
-  open: boolean;
-  count: number;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      className="flex-row items-center gap-1 rounded-full px-3 py-2"
-      style={{
-        backgroundColor: open ? colors.brandSoft : colors.surfaceSubtle,
-      }}
-      accessibilityRole="button"
-      accessibilityLabel="Период"
-      accessibilityState={{ expanded: open }}
-    >
-      <Ionicons
-        name={open ? "chevron-up" : "calendar-outline"}
-        size={15}
-        color={open ? colors.brand : colors.inkMuted}
-      />
-      <Text
-        className="text-xs font-medium"
-        style={{ color: open ? colors.brand : colors.inkSoft }}
-      >
-        Период
-      </Text>
-      {count > 0 ? (
-        <View
-          className="rounded-full px-1.5 py-0.5"
-          style={{ backgroundColor: colors.brand }}
-        >
-          <Text className="text-[10px] font-semibold" style={{ color: "#fff" }}>
-            {count}
-          </Text>
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
-
-function ExportButton({
-  busy,
-  disabled,
-  onPress,
-}: {
-  busy: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled || busy}
-      className="rounded-full p-2"
-      style={{ backgroundColor: colors.surfaceSubtle }}
-      accessibilityRole="button"
-      accessibilityLabel="Экспорт в Excel"
-    >
-      <Ionicons
-        name={busy ? "hourglass-outline" : "download-outline"}
-        size={18}
-        color={disabled ? colors.inkFaint : colors.brand}
-      />
-    </Pressable>
-  );
+function ddmm(value: string): string {
+  const d = isoToLocalDate(value);
+  if (!d) return value;
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getDate())}.${p(d.getMonth() + 1)}`;
 }
 
 function FinanceField({
@@ -279,12 +169,10 @@ function FinanceField({
   const { colors } = useTheme();
   return (
     <View className="flex-row justify-between gap-3">
-      <Text className="text-xs" style={{ color: colors.inkMuted }}>
-        {label}
-      </Text>
+      <Text style={{ color: colors.inkMuted, fontSize: 12 }}>{label}</Text>
       <Text
-        className="flex-1 text-right text-xs font-medium"
-        style={{ color: colors.ink }}
+        className="flex-1 text-right"
+        style={{ color: colors.ink, fontSize: 12, fontWeight: "500" }}
       >
         {children}
       </Text>
@@ -292,24 +180,14 @@ function FinanceField({
   );
 }
 
-function MethodBadge({ method }: { method: PaymentMethod }) {
-  const { colors } = useTheme();
-  const palette =
-    method === "card"
-      ? { bg: colors.brandSoft, fg: colors.brand }
-      : method === "cash"
-        ? { bg: colors.successSoft, fg: colors.success }
-        : { bg: colors.warningSoft, fg: colors.warning };
-  return (
-    <View
-      className="self-start rounded-full px-2 py-0.5"
-      style={{ backgroundColor: palette.bg }}
-    >
-      <Text className="text-[10px] font-semibold" style={{ color: palette.fg }}>
-        {PAYMENT_METHOD_LABELS[method] ?? method}
-      </Text>
-    </View>
-  );
+function methodColor(
+  method: PaymentMethod | "all",
+  colors: ReturnType<typeof useTheme>["colors"],
+): string {
+  if (method === "card") return colors.brand;
+  if (method === "cash") return colors.success;
+  if (method === "bank") return colors.warning;
+  return colors.ink;
 }
 
 export function FinanceScreen() {
@@ -573,9 +451,6 @@ export function FinanceScreen() {
   )
     ? expenseType
     : "all";
-  const expenseArticleLabel =
-    expenseArticleOptions.find((o) => o.id === expenseArticleFilter)?.label ??
-    "Все";
 
   const filteredExpenses = useMemo(() => {
     const byArticle =
@@ -611,24 +486,69 @@ export function FinanceScreen() {
   const dateFromMaxDate =
     dateTo < todayIso ? (isoToLocalDate(dateTo) ?? todayDate) : todayDate;
   const dateToMinDate = isoToLocalDate(dateFrom) ?? todayDate;
-  const periodChanged =
-    dateFrom !== filterDefaults.dateFrom || dateTo !== filterDefaults.dateTo;
 
   const receiptDateValue = receiptDetail
     ? toDateInputValue(receiptDetail.paid_at ?? receiptDetail.created_at)
     : "";
 
+  const methodTotals: { id: ReceiptMethodFilter; label: string; sum: number }[] =
+    [
+      { id: "all", label: "Все", sum: Number(receipts?.total_amount ?? 0) },
+      { id: "card", label: "Карта", sum: Number(receipts?.totals?.card ?? 0) },
+      {
+        id: "cash",
+        label: "Наличные",
+        sum: Number(receipts?.totals?.cash ?? 0),
+      },
+      {
+        id: "bank",
+        label: "Расчётный счёт",
+        sum: Number(receipts?.totals?.bank ?? 0),
+      },
+    ];
+
   return (
-    <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
+    <Screen scroll={false}>
+      <ScreenHeader
+        title="Финансы"
+        subtitle="Поступления, методы оплаты и долги"
+        right={
+          tab !== "debts" ? (
+            <Pressable
+              onPress={() => void exportReport()}
+              disabled={xlsxBusy || loading}
+              hitSlop={8}
+              className="items-center justify-center"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+              }}
+              accessibilityLabel="Экспорт в Excel"
+            >
+              <Download
+                size={18}
+                color={xlsxBusy ? colors.inkFaint : colors.brand}
+              />
+            </Pressable>
+          ) : undefined
+        }
+      />
+
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 6, paddingBottom: 8 }}
+        className="mt-3"
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={{ gap: 6 }}
       >
         {TABS.map((item) => (
           <Chip
             key={item.id}
-            label={item.label}
+            title={item.label}
             active={tab === item.id}
             onPress={() => updateFilters({ tab: item.id })}
           />
@@ -636,150 +556,189 @@ export function FinanceScreen() {
       </ScrollView>
 
       {tab !== "debts" ? (
-        <SearchField
-          value={listQuery}
-          onChangeText={setListQuery}
-          placeholder={
-            tab === "receipts"
-              ? "Клиент, телефон, № заказа"
-              : "Статья, описание, сотрудник"
-          }
-          className="mb-2"
-        />
-      ) : null}
-
-      {tab !== "debts" ? (
-        <View className="mb-2 flex-row flex-wrap items-center gap-2">
-          <FilterButton
-            open={filtersOpen}
-            count={periodChanged ? 1 : 0}
+        <>
+          <Pressable
             onPress={() => setFiltersOpen((prev) => !prev)}
-          />
-          <View className="flex-1" />
-          {tab === "expenses" && canManageExpenses ? (
-            <Pressable
-              onPress={() => setExpenseForm({ open: true, initial: null })}
-              className="flex-row items-center gap-1 rounded-full px-3 py-2"
-              style={{ backgroundColor: colors.brand }}
-              accessibilityRole="button"
-              accessibilityLabel="Добавить расход"
+            className="mt-2.5 flex-row items-center gap-2 px-4"
+            style={{
+              height: 40,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 13,
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: filtersOpen }}
+          >
+            <CalendarDays size={15} color={colors.brand} />
+            <Text
+              className="flex-1"
+              style={{ color: colors.ink, fontSize: 12, fontWeight: "700" }}
             >
-              <Ionicons name="add" size={15} color="#fff" />
-              <Text className="text-xs font-semibold" style={{ color: "#fff" }}>
-                Расход
-              </Text>
-            </Pressable>
+              Период: {ddmm(dateFrom)} — {ddmm(dateTo)}
+            </Text>
+            {filtersOpen ? (
+              <ChevronUp size={15} color={colors.inkMuted} />
+            ) : (
+              <ChevronDown size={15} color={colors.inkMuted} />
+            )}
+          </Pressable>
+          {filtersOpen ? (
+            <View
+              className="mt-2 gap-3 px-3 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: radius.row,
+              }}
+            >
+              <View className="flex-row gap-2">
+                <View className="flex-1">
+                  <DatePickerField
+                    label="С"
+                    value={dateFrom}
+                    onChange={(value) =>
+                      updateFilters({
+                        dateFrom: value,
+                        dateTo: value > dateTo ? value : dateTo,
+                      })
+                    }
+                    maximumDate={dateFromMaxDate}
+                  />
+                </View>
+                <View className="flex-1">
+                  <DatePickerField
+                    label="По"
+                    value={dateTo}
+                    onChange={(value) =>
+                      updateFilters({
+                        dateTo: value,
+                        dateFrom: value < dateFrom ? value : dateFrom,
+                      })
+                    }
+                    minimumDate={dateToMinDate}
+                    maximumDate={todayDate}
+                  />
+                </View>
+              </View>
+            </View>
           ) : null}
-          <ExportButton
-            busy={xlsxBusy}
-            disabled={loading}
-            onPress={() => void exportReport()}
-          />
-        </View>
+          <View className="mt-2.5">
+            <SearchField
+              value={listQuery}
+              onChangeText={setListQuery}
+              placeholder={
+                tab === "receipts"
+                  ? "Клиент, телефон, № заказа"
+                  : "Статья, описание, сотрудник"
+              }
+            />
+          </View>
+        </>
       ) : (
-        <View
-          className="mb-3 flex-row items-center gap-2 rounded-xl px-3"
-          style={{ backgroundColor: colors.surfaceSubtle, height: 42 }}
-        >
-          <Ionicons name="search" size={16} color={colors.inkFaint} />
-          <TextInput
+        <View className="mt-2.5">
+          <SearchField
             value={debtQuery}
             onChangeText={setDebtQuery}
             placeholder="Клиент"
-            placeholderTextColor={colors.inkFaint}
-            className="flex-1 text-sm"
-            style={{ color: colors.ink }}
           />
         </View>
       )}
 
       {tab === "receipts" ? (
-        <ChipRow
-          options={METHOD_OPTIONS}
-          value={method}
-          onChange={(value) => updateFilters({ method: value })}
-        />
-      ) : tab === "expenses" ? (
-        <ChipRow
-          options={expenseArticleOptions}
-          value={expenseArticleFilter}
-          onChange={(value) => updateFilters({ expenseType: value })}
-        />
-      ) : null}
-
-      {filtersOpen && tab !== "debts" ? (
-        <View
-          className="mb-3 gap-3 rounded-xl p-3"
-          style={{ backgroundColor: colors.surfaceSubtle }}
-        >
-          <Text
-            className="text-xs font-semibold uppercase"
-            style={{ color: colors.inkMuted }}
-          >
-            Период
-          </Text>
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <DatePickerField
-                label="С"
-                value={dateFrom}
-                onChange={(value) =>
-                  updateFilters({
-                    dateFrom: value,
-                    dateTo: value > dateTo ? value : dateTo,
-                  })
-                }
-                maximumDate={dateFromMaxDate}
-              />
-            </View>
-            <View className="flex-1">
-              <DatePickerField
-                label="По"
-                value={dateTo}
-                onChange={(value) =>
-                  updateFilters({
-                    dateTo: value,
-                    dateFrom: value < dateFrom ? value : dateFrom,
-                  })
-                }
-                minimumDate={dateToMinDate}
-                maximumDate={todayDate}
-              />
-            </View>
-          </View>
+        <View className="mt-2.5 flex-row flex-wrap" style={{ gap: 6 }}>
+          {methodTotals.map((m) => {
+            const active = method === m.id;
+            const valueColor = methodColor(m.id, colors);
+            return (
+              <Pressable
+                key={m.id}
+                onPress={() => updateFilters({ method: m.id })}
+                className="px-3 py-2"
+                style={{
+                  width: "49%",
+                  minHeight: 58,
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: active ? colors.brand : colors.line,
+                  borderRadius: 14,
+                }}
+              >
+                <Text
+                  style={{
+                    color: colors.inkMuted,
+                    fontSize: 10,
+                    lineHeight: 13,
+                  }}
+                >
+                  {m.label}
+                </Text>
+                <Text
+                  className="mt-0.5"
+                  style={{
+                    color: valueColor,
+                    fontSize: 15,
+                    lineHeight: 19,
+                    fontWeight: "800",
+                  }}
+                >
+                  {formatMoney(m.sum)}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
+      ) : tab === "expenses" ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="mt-2.5"
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={{ gap: 6 }}
+        >
+          {expenseArticleOptions.map((option) => (
+            <Chip
+              key={option.id}
+              title={option.label}
+              active={expenseArticleFilter === option.id}
+              onPress={() => updateFilters({ expenseType: option.id })}
+            />
+          ))}
+        </ScrollView>
       ) : null}
 
       {stale ? <StaleDataBadge fetchedAt={stale.fetchedAt} /> : null}
 
-      {loading ? (
-        <SkeletonRows count={8} />
-      ) : tab === "receipts" ? (
-        <>
-          <View
-            className="mb-3 rounded-xl p-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <View className="flex-row items-center justify-between">
-              <Text className="text-sm" style={{ color: colors.inkMuted }}>
-                {method === "all"
-                  ? "Итого поступило"
-                  : `Итого · ${METHOD_OPTIONS.find((o) => o.id === method)?.label ?? ""}`}
+      <ScrollView
+        className="mt-2.5 flex-1"
+        contentContainerStyle={{ paddingBottom: 12 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void load(true)}
+            tintColor={colors.brand}
+          />
+        }
+      >
+        {loading ? (
+          <SkeletonRows count={8} />
+        ) : tab === "receipts" ? (
+          <>
+            <View className="mb-2 flex-row items-baseline justify-between">
+              <Text
+                style={{
+                  color: colors.inkMuted,
+                  fontSize: 13,
+                  fontWeight: "800",
+                }}
+              >
+                Поступления
               </Text>
               <Text
-                className="text-base font-bold"
-                style={{ color: colors.ink }}
+                style={{ color: colors.inkMuted, fontSize: 11 }}
               >
-                {formatMoney(receiptsTotal)}
-              </Text>
-            </View>
-            <View className="mt-1 flex-row items-center justify-between">
-              <Text className="text-xs" style={{ color: colors.inkMuted }}>
-                Карта {formatMoney(receipts?.totals.card)} · Нал{" "}
-                {formatMoney(receipts?.totals.cash)} · Расчётный{" "}
-                {formatMoney(receipts?.totals.bank)}
-              </Text>
-              <Text className="text-xs" style={{ color: colors.inkMuted }}>
                 {filteredReceipts.length}{" "}
                 {plural(
                   filteredReceipts.length,
@@ -787,229 +746,246 @@ export function FinanceScreen() {
                   "поступления",
                   "поступлений",
                 )}
+                {" · "}
+                {formatMoney(receiptsTotal)}
               </Text>
             </View>
-          </View>
-          {filteredReceipts.length === 0 ? (
-            <Text
-              className="py-8 text-center text-sm"
-              style={{ color: colors.inkMuted }}
-            >
-              {listQ
-                ? "Ничего не найдено"
-                : "Нет поступлений за период"}
-            </Text>
-          ) : (
-            filteredReceipts.map((r) => (
-              <View
-                key={r.id}
-                className="mb-2 rounded-xl p-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
-              >
+            {filteredReceipts.length === 0 ? (
+              <EmptyState
+                title={
+                  listQ ? "Ничего не найдено" : "Нет поступлений за период"
+                }
+              />
+            ) : (
+              filteredReceipts.map((r) => (
                 <Pressable
+                  key={r.id}
                   onPress={() => setReceiptDetail(r)}
-                  accessibilityRole="button"
+                  className="mb-2 flex-row items-center px-4"
+                  style={{
+                    minHeight: 54,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 14,
+                  }}
                 >
-                  <View className="flex-row items-start justify-between gap-2">
-                    <View className="min-w-0 flex-1">
-                      <Text
-                        className="text-sm font-medium"
-                        style={{ color: colors.ink }}
-                        numberOfLines={1}
-                      >
-                        {r.client_name || "—"}
-                      </Text>
-                      <Text
-                        className="mt-0.5 text-xs"
-                        style={{ color: colors.inkMuted }}
-                        numberOfLines={1}
-                      >
-                        {formatServerDateTime(r.paid_at ?? r.created_at)}
-                      </Text>
-                    </View>
-                    <View className="items-end">
-                      <Text
-                        className="text-sm font-semibold"
-                        style={{ color: colors.success }}
-                      >
-                        +{formatMoney(r.amount)}
-                      </Text>
-                      <View className="mt-1">
-                        <MethodBadge method={r.method} />
-                      </View>
-                    </View>
-                  </View>
-                </Pressable>
-                <Pressable
-                  onPress={() => openOrder(r.repair_order_id)}
-                  className="mt-1.5 self-start"
-                  hitSlop={6}
-                >
-                  <Text
-                    className="text-xs font-medium"
-                    style={{ color: colors.brand }}
-                  >
-                    Заказ-наряд № {r.repair_order_number}
-                  </Text>
-                </Pressable>
-              </View>
-            ))
-          )}
-        </>
-      ) : tab === "expenses" ? (
-        <>
-          <View
-            className="mb-3 flex-row items-center justify-between rounded-xl p-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <Text className="text-sm" style={{ color: colors.inkMuted }}>
-              {expenseArticleFilter === "all"
-                ? "Всего расходов"
-                : `Итого · ${expenseArticleLabel}`}
-            </Text>
-            <Text
-              className="text-base font-bold"
-              style={{ color: colors.danger }}
-            >
-              −{formatMoney(expensesTotal)}
-            </Text>
-          </View>
-          {filteredExpenses.length === 0 ? (
-            <Text
-              className="py-8 text-center text-sm"
-              style={{ color: colors.inkMuted }}
-            >
-              {listQ
-                ? "Ничего не найдено"
-                : expenseArticleFilter === "all"
-                  ? "Нет расходов за период"
-                  : "Нет расходов по этой статье"}
-            </Text>
-          ) : (
-            filteredExpenses.map((e) => (
-              <Pressable
-                key={e.id}
-                onPress={() => setExpenseDetail(e)}
-                className="mb-2 rounded-xl p-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
-                accessibilityRole="button"
-              >
-                <View className="flex-row items-start justify-between gap-2">
                   <View className="min-w-0 flex-1">
                     <Text
-                      className="text-sm font-semibold"
-                      style={{ color: colors.ink }}
+                      style={{
+                        color: colors.ink,
+                        fontSize: 13,
+                        lineHeight: 18,
+                        fontWeight: "700",
+                      }}
+                      numberOfLines={1}
+                    >
+                      {r.client_name || "—"} · заказ №
+                      {r.repair_order_number || "—"}
+                    </Text>
+                    <Text
+                      className="mt-0.5"
+                      style={{
+                        color: colors.inkMuted,
+                        fontSize: 11,
+                        lineHeight: 15,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {formatServerDateTime(r.paid_at ?? r.created_at)} ·{" "}
+                      {(PAYMENT_METHOD_LABELS[r.method] ?? r.method).toLowerCase()}
+                    </Text>
+                  </View>
+                  <Text
+                    className="ml-3"
+                    style={{
+                      color: methodColor(r.method, colors),
+                      fontSize: 11,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                    }}
+                  >
+                    {formatMoney(r.amount)}
+                  </Text>
+                </Pressable>
+              ))
+            )}
+          </>
+        ) : tab === "expenses" ? (
+          <>
+            <View className="mb-2 flex-row items-baseline justify-between">
+              <Text
+                style={{
+                  color: colors.inkMuted,
+                  fontSize: 13,
+                  fontWeight: "800",
+                }}
+              >
+                Расходы
+              </Text>
+              <Text style={{ color: colors.danger, fontSize: 12, fontWeight: "800" }}>
+                −{formatMoney(expensesTotal)}
+              </Text>
+            </View>
+            {filteredExpenses.length === 0 ? (
+              <EmptyState
+                title={
+                  listQ
+                    ? "Ничего не найдено"
+                    : expenseArticleFilter === "all"
+                      ? "Нет расходов за период"
+                      : "Нет расходов по этой статье"
+                }
+              />
+            ) : (
+              filteredExpenses.map((e) => (
+                <Pressable
+                  key={e.id}
+                  onPress={() => setExpenseDetail(e)}
+                  className="mb-2 flex-row items-center px-4"
+                  style={{
+                    minHeight: 54,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 14,
+                  }}
+                >
+                  <View className="min-w-0 flex-1">
+                    <Text
+                      style={{
+                        color: colors.ink,
+                        fontSize: 13,
+                        lineHeight: 18,
+                        fontWeight: "700",
+                      }}
                       numberOfLines={1}
                     >
                       {e.article_name || e.type_label || e.type}
                     </Text>
                     <Text
-                      className="mt-0.5 text-xs"
-                      style={{ color: colors.inkMuted }}
-                      numberOfLines={1}
+                      className="mt-0.5"
+                      style={{
+                        color: colors.inkMuted,
+                        fontSize: 11,
+                        lineHeight: 15,
+                      }}
+                      numberOfLines={2}
                     >
                       {formatServerDate(e.expense_date)}
                       {e.employee_name ? ` · ${e.employee_name}` : ""}
+                      {e.description ? ` · ${e.description}` : ""}
                     </Text>
-                    <Text
-                      className="mt-0.5 text-xs"
-                      style={{ color: colors.inkMuted }}
-                      numberOfLines={1}
-                    >
-                      {e.created_by_name}
-                    </Text>
-                    {e.description ? (
-                      <Text
-                        className="mt-0.5 text-xs"
-                        style={{ color: colors.inkMuted }}
-                        numberOfLines={2}
-                      >
-                        {e.description}
-                      </Text>
-                    ) : null}
                   </View>
                   <Text
-                    className="text-sm font-semibold"
-                    style={{ color: colors.danger }}
+                    className="ml-3"
+                    style={{
+                      color: colors.danger,
+                      fontSize: 11,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                    }}
                   >
                     −{formatMoney(e.amount)}
                   </Text>
-                </View>
-              </Pressable>
-            ))
-          )}
-        </>
-      ) : (
-        <>
-          <View
-            className="mb-3 flex-row items-center justify-between rounded-xl p-3"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <Text className="text-sm" style={{ color: colors.inkMuted }}>
-              Долг клиентов
-            </Text>
-            <Text
-              className="text-base font-bold"
-              style={{ color: colors.danger }}
-            >
-              {formatMoney(debtTotal)}
-            </Text>
-          </View>
-          {debts.length === 0 ? (
-            <Text
-              className="py-8 text-center text-sm"
-              style={{ color: colors.inkMuted }}
-            >
-              Должников нет
-            </Text>
-          ) : (
-            debts.map((c) => (
-              <View
-                key={c.id}
-                className="mb-2 flex-row items-center rounded-xl p-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
+                </Pressable>
+              ))
+            )}
+          </>
+        ) : (
+          <>
+            <View className="mb-2 flex-row items-baseline justify-between">
+              <Text
+                style={{
+                  color: colors.inkMuted,
+                  fontSize: 13,
+                  fontWeight: "800",
+                }}
               >
-                <View className="min-w-0 flex-1">
-                  <Text
-                    className="text-sm font-medium"
-                    style={{ color: colors.ink }}
-                    numberOfLines={1}
-                  >
-                    {c.name}
-                  </Text>
-                  <Text
-                    className="mt-0.5 text-xs"
-                    style={{ color: colors.inkMuted }}
-                    numberOfLines={1}
-                  >
-                    {c.phone || "—"} · заказов: {c.orders_count} · оплачено{" "}
-                    {formatMoney(c.paid_total)}
-                  </Text>
-                </View>
-                <Text
-                  className="ml-2 text-sm font-semibold"
-                  style={{ color: colors.danger }}
+                Долги клиентов
+              </Text>
+              <Text
+                style={{ color: colors.danger, fontSize: 12, fontWeight: "800" }}
+              >
+                {formatMoney(debtTotal)}
+              </Text>
+            </View>
+            {debts.length === 0 ? (
+              <EmptyState title="Должников нет" />
+            ) : (
+              debts.map((c) => (
+                <View
+                  key={c.id}
+                  className="mb-2 flex-row items-center px-4"
+                  style={{
+                    minHeight: 54,
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 14,
+                  }}
                 >
-                  {formatMoney(c.debt_amount)}
-                </Text>
-                {c.phone ? (
-                  <Pressable
-                    onPress={() => void Linking.openURL(`tel:${c.phone}`)}
-                    hitSlop={8}
-                    className="ml-2"
+                  <View className="min-w-0 flex-1">
+                    <Text
+                      style={{
+                        color: colors.ink,
+                        fontSize: 13,
+                        lineHeight: 18,
+                        fontWeight: "700",
+                      }}
+                      numberOfLines={1}
+                    >
+                      {c.name}
+                    </Text>
+                    <Text
+                      className="mt-0.5"
+                      style={{
+                        color: colors.inkMuted,
+                        fontSize: 11,
+                        lineHeight: 15,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {c.phone || "—"} · заказов: {c.orders_count} · оплачено{" "}
+                      {formatMoney(c.paid_total)}
+                    </Text>
+                  </View>
+                  <Text
+                    className="ml-3"
+                    style={{
+                      color: colors.danger,
+                      fontSize: 11,
+                      lineHeight: 16,
+                      fontWeight: "700",
+                    }}
                   >
-                    <Ionicons
-                      name="call-outline"
-                      size={18}
-                      color={colors.brand}
-                    />
-                  </Pressable>
-                ) : null}
-              </View>
-            ))
-          )}
-        </>
-      )}
+                    {formatMoney(c.debt_amount)}
+                  </Text>
+                  {c.phone ? (
+                    <Pressable
+                      onPress={() => void Linking.openURL(`tel:${c.phone}`)}
+                      hitSlop={8}
+                      className="ml-2"
+                    >
+                      <Phone size={16} color={colors.brand} />
+                    </Pressable>
+                  ) : null}
+                </View>
+              ))
+            )}
+          </>
+        )}
+      </ScrollView>
+
+      {tab === "expenses" && canManageExpenses ? (
+        <View className="pt-1">
+          <Button
+            title="Новый расход"
+            onPress={() => setExpenseForm({ open: true, initial: null })}
+            style={{ minHeight: 46 }}
+          />
+        </View>
+      ) : null}
 
       {/* Шторка поступления */}
       <Sheet
@@ -1030,7 +1006,7 @@ export function FinanceScreen() {
               {receiptDetail.client_phone || "—"}
             </FinanceField>
             <View className="flex-row justify-between gap-3">
-              <Text className="text-xs" style={{ color: colors.inkMuted }}>
+              <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
                 Заказ-наряд
               </Text>
               <Pressable
@@ -1042,8 +1018,8 @@ export function FinanceScreen() {
                 className="flex-1"
               >
                 <Text
-                  className="text-right text-xs font-medium"
-                  style={{ color: colors.brand }}
+                  className="text-right"
+                  style={{ color: colors.brand, fontSize: 12, fontWeight: "600" }}
                 >
                   № {receiptDetail.repair_order_number || "—"}
                 </Text>
@@ -1057,7 +1033,7 @@ export function FinanceScreen() {
               {formatMoney(receiptDetail.amount)}
             </FinanceField>
             <View className="flex-row items-center justify-between gap-3 pt-1">
-              <Text className="text-xs" style={{ color: colors.inkMuted }}>
+              <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
                 Дата
               </Text>
               {canCancelReceipt ? (
@@ -1070,8 +1046,8 @@ export function FinanceScreen() {
                 </View>
               ) : (
                 <Text
-                  className="flex-1 text-right text-xs font-medium"
-                  style={{ color: colors.ink }}
+                  className="flex-1 text-right"
+                  style={{ color: colors.ink, fontSize: 12, fontWeight: "500" }}
                 >
                   {formatServerDateTime(
                     receiptDetail.paid_at ?? receiptDetail.created_at,
@@ -1082,39 +1058,27 @@ export function FinanceScreen() {
             {savingReceiptDate ? (
               <View className="flex-row items-center justify-end gap-2 pt-1">
                 <ActivityIndicator size="small" color={colors.brand} />
-                <Text className="text-xs" style={{ color: colors.inkMuted }}>
+                <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
                   Сохранение…
                 </Text>
               </View>
             ) : null}
             <View className="mt-2 gap-2">
-              <Pressable
+              <Button
+                title="Открыть заказ-наряд"
                 onPress={() => {
                   const id = receiptDetail.repair_order_id;
                   setReceiptDetail(null);
                   openOrder(id);
                 }}
-                className="items-center rounded-xl py-3"
-                style={{ backgroundColor: colors.brand }}
-              >
-                <Text className="text-sm font-semibold text-white">
-                  Открыть заказ-наряд
-                </Text>
-              </Pressable>
+              />
               {canCancelReceipt ? (
-                <Pressable
+                <Button
+                  title={cancelingReceipt ? "Отмена…" : "Отменить поступление"}
+                  variant="danger"
                   onPress={() => setConfirmCancelReceipt(true)}
-                  disabled={cancelingReceipt}
-                  className="items-center rounded-xl py-3"
-                  style={{ backgroundColor: colors.dangerSoft }}
-                >
-                  <Text
-                    className="text-sm font-medium"
-                    style={{ color: colors.danger }}
-                  >
-                    {cancelingReceipt ? "Отмена…" : "Отменить поступление"}
-                  </Text>
-                </Pressable>
+                  loading={cancelingReceipt}
+                />
               ) : null}
             </View>
           </View>
@@ -1153,31 +1117,19 @@ export function FinanceScreen() {
             ) : null}
             {canManageExpenses ? (
               <View className="mt-2 gap-2">
-                <Pressable
+                <Button
+                  title="Редактировать"
                   onPress={() => {
                     setExpenseForm({ open: true, initial: expenseDetail });
                     setExpenseDetail(null);
                   }}
-                  className="items-center rounded-xl py-3"
-                  style={{ backgroundColor: colors.brand }}
-                >
-                  <Text className="text-sm font-semibold text-white">
-                    Редактировать
-                  </Text>
-                </Pressable>
-                <Pressable
+                />
+                <Button
+                  title={deletingExpense ? "Удаление…" : "Удалить расход"}
+                  variant="danger"
                   onPress={() => setConfirmDeleteExpense(true)}
-                  disabled={deletingExpense}
-                  className="items-center rounded-xl py-3"
-                  style={{ backgroundColor: colors.dangerSoft }}
-                >
-                  <Text
-                    className="text-sm font-medium"
-                    style={{ color: colors.danger }}
-                  >
-                    {deletingExpense ? "Удаление…" : "Удалить расход"}
-                  </Text>
-                </Pressable>
+                  loading={deletingExpense}
+                />
               </View>
             ) : null}
           </View>

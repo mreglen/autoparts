@@ -1,12 +1,20 @@
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { createBooking } from "../api/bookings";
 import { describeError } from "../api/errors";
-import { DateField, Screen, useToast } from "../components/ui";
+import {
+  Button,
+  DateField,
+  DetailHeader,
+  Screen,
+  TextField,
+  useToast,
+} from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "BookingNew">;
 
@@ -24,11 +32,6 @@ export function BookingFormScreen({ navigation }: Props) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const inputStyle = {
-    backgroundColor: colors.surfaceSubtle,
-    color: colors.ink,
-  } as const;
 
   const submit = async () => {
     setError("");
@@ -66,23 +69,24 @@ export function BookingFormScreen({ navigation }: Props) {
 
   return (
     <Screen>
-      <View className="gap-4">
-        <TextInput
+      <DetailHeader
+        title="Новая запись"
+        subtitle="Запись клиента на обслуживание"
+        onBack={() => navigation.goBack()}
+      />
+      <View className="mt-4 gap-3.5">
+        <TextField
+          label="Имя клиента *"
           value={name}
           onChangeText={setName}
-          placeholder="Имя клиента *"
-          placeholderTextColor={colors.inkFaint}
-          className="rounded-xl px-4 py-3 text-base"
-          style={inputStyle}
+          placeholder="Иван Петров"
         />
-        <TextInput
+        <TextField
+          label="Телефон"
           value={phone}
           onChangeText={setPhone}
-          placeholder="Телефон"
-          placeholderTextColor={colors.inkFaint}
+          placeholder="+7 900 000-00-00"
           keyboardType="phone-pad"
-          className="rounded-xl px-4 py-3 text-base"
-          style={inputStyle}
         />
         <View className="flex-row gap-3">
           <View className="flex-1">
@@ -93,72 +97,59 @@ export function BookingFormScreen({ navigation }: Props) {
             />
           </View>
           <View className="flex-1">
-            <Text
-              className="mb-1.5 text-xs font-medium"
-              style={{ color: colors.inkMuted }}
-            >
-              Время
-            </Text>
-            <TextInput
+            <TextField
+              label="Время"
               value={time}
               onChangeText={setTime}
               placeholder="ЧЧ:ММ"
-              placeholderTextColor={colors.inkFaint}
               keyboardType="numbers-and-punctuation"
-              className="rounded-xl px-4 py-3 text-base"
-              style={inputStyle}
             />
           </View>
         </View>
         <View className="flex-row gap-3">
           <View className="flex-1">
-            <TextInput
+            <TextField
+              label="Марка авто"
               value={make}
               onChangeText={setMake}
-              placeholder="Марка авто"
-              placeholderTextColor={colors.inkFaint}
-              className="rounded-xl px-4 py-3 text-base"
-              style={inputStyle}
+              placeholder="Kia"
             />
           </View>
           <View className="flex-1">
-            <TextInput
+            <TextField
+              label="Модель"
               value={model}
               onChangeText={setModel}
-              placeholder="Модель"
-              placeholderTextColor={colors.inkFaint}
-              className="rounded-xl px-4 py-3 text-base"
-              style={inputStyle}
+              placeholder="Rio"
             />
           </View>
         </View>
-        <TextInput
+        <TextField
+          label="Комментарий"
           value={notes}
           onChangeText={setNotes}
-          placeholder="Комментарий"
-          placeholderTextColor={colors.inkFaint}
+          placeholder="Пожелания клиента"
           multiline
           numberOfLines={3}
-          className="rounded-xl px-4 py-3 text-base"
-          style={[inputStyle, { minHeight: 80, textAlignVertical: "top" }]}
+          style={{ minHeight: 80, textAlignVertical: "top", paddingVertical: 12 }}
         />
 
         {error ? (
-          <Text className="text-sm" style={{ color: colors.danger }}>
+          <Text
+            style={{ color: colors.danger, fontSize: 12.5, fontWeight: "500" }}
+          >
             {error}
           </Text>
         ) : null}
 
-        <Pressable
-          onPress={() => void submit()}
-          disabled={busy}
-          className="items-center rounded-xl py-3.5"
-          style={{ backgroundColor: colors.brand, opacity: busy ? 0.6 : 1 }}
-        >
-          <Text className="text-base font-semibold text-white">
-            {busy ? "Сохранение…" : "Создать запись"}
-          </Text>
-        </Pressable>
+        <View className="mt-1">
+          <Button
+            title={busy ? "Сохранение…" : "Создать запись"}
+            onPress={() => void submit()}
+            loading={busy}
+            style={{ minHeight: 52 }}
+          />
+        </View>
       </View>
     </Screen>
   );

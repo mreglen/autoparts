@@ -1,12 +1,12 @@
 import { useMemo } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import {
   useNavigation,
   useRoute,
   type RouteProp,
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import { Car, ChevronRight, CloudOff, Search } from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 
 import { describeError } from "../api/errors";
@@ -17,10 +17,11 @@ import {
   type ShopPart,
 } from "../api/partsShop";
 import { vinVehicleTitle } from "../api/laximo";
-import { Screen } from "../components/ui";
+import { Button, DetailHeader, EmptyState, Screen } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import { buildVinBasketName } from "../utils/vinBasket";
+import { AppText as Text } from "@sg/shared/components/ui";
 import {
   applyMarkup,
   dedupeParts,
@@ -76,33 +77,23 @@ export function ClientVinOffersScreen() {
 
   return (
     <Screen>
-      <View
-        className="mb-4 rounded-xl px-4 py-3"
-        style={{ backgroundColor: colors.surfaceSubtle }}
-      >
-        <Text className="text-sm" style={{ color: colors.inkMuted }}>
-          OEM {oem}
-        </Text>
-        <Text
-          className="mt-0.5 text-base font-semibold"
-          style={{ color: colors.ink }}
-          numberOfLines={2}
-        >
-          {name || "Предложения"}
-        </Text>
-        {vehicle ? (
-          <View className="mt-2 flex-row items-center gap-2">
-            <Ionicons name="car-outline" size={14} color={colors.inkFaint} />
-            <Text
-              className="text-xs"
-              style={{ color: colors.inkFaint }}
-              numberOfLines={1}
-            >
-              {vinVehicleTitle(vehicle)}
-            </Text>
-          </View>
-        ) : null}
-      </View>
+      <DetailHeader
+        title={name || "Предложения"}
+        subtitle={`OEM ${oem}`}
+        onBack={() => navigation.goBack()}
+      />
+      {vehicle ? (
+        <View className="mb-3 mt-3 flex-row items-center gap-2">
+          <Car size={14} color={colors.inkFaint} />
+          <Text
+            className="text-xs"
+            style={{ color: colors.inkMuted }}
+            numberOfLines={1}
+          >
+            {vinVehicleTitle(vehicle)}
+          </Text>
+        </View>
+      ) : null}
 
       {isLoading ? (
         <View className="items-center py-10">
@@ -113,35 +104,25 @@ export function ClientVinOffersScreen() {
         </View>
       ) : error ? (
         <View className="items-center py-10 px-6">
-          <Ionicons
-            name="cloud-offline-outline"
-            size={36}
-            color={colors.inkFaint}
-          />
+          <CloudOff size={36} color={colors.inkFaint} />
           <Text
             className="mt-3 text-center text-sm"
             style={{ color: colors.inkMuted }}
           >
             {describeError(error)}
           </Text>
-          <Pressable
+          <Button
+            title="Повторить"
             onPress={() => void refetch()}
-            className="mt-4 rounded-xl px-5 py-2.5"
-            style={{ backgroundColor: colors.brand }}
-          >
-            <Text className="font-semibold text-white">Повторить</Text>
-          </Pressable>
+            style={{ marginTop: 16 }}
+          />
         </View>
       ) : parts.length === 0 ? (
-        <View className="items-center py-10 px-6">
-          <Ionicons name="search-outline" size={36} color={colors.inkFaint} />
-          <Text
-            className="mt-3 text-center text-sm"
-            style={{ color: colors.inkMuted }}
-          >
-            По этому OEM-номеру нет предложений.
-          </Text>
-        </View>
+        <EmptyState
+          icon={<Search size={26} color={colors.inkFaint} />}
+          title="Нет предложений"
+          subtitle="По этому OEM-номеру ничего не нашлось"
+        />
       ) : (
         parts.map((part) => {
           const stocks = Array.isArray(part.stocks?.stock)
@@ -174,8 +155,13 @@ export function ClientVinOffersScreen() {
             <Pressable
               key={`${partBrand(part)}|${partArticle(part)}`}
               onPress={() => openPart(part)}
-              className="mb-2 rounded-xl px-4 py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
+              className="mb-2 px-4 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
+              }}
             >
               <View className="flex-row items-start justify-between gap-3">
                 <View className="min-w-0 flex-1">
@@ -214,10 +200,10 @@ export function ClientVinOffersScreen() {
                   >
                     {price > 0 ? formatMoney(price) : "—"}
                   </Text>
-                  <Ionicons
-                    name="chevron-forward"
+                  <ChevronRight
                     size={16}
                     color={colors.inkFaint}
+                    style={{ marginTop: 4 }}
                   />
                 </View>
               </View>

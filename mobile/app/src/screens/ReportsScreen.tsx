@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { Pressable, ScrollView, Switch, View } from "react-native";
 import {
-  Pressable,
-  ScrollView,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Download,
+  FileText,
+  Hourglass,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
@@ -37,6 +40,7 @@ import {
   DatePickerField,
   NativeDatePicker,
   Screen,
+  ScreenHeader,
   SkeletonRows,
   StaleDataBadge,
   useToast,
@@ -56,6 +60,7 @@ import {
   toIsoDate,
 } from "../utils/format";
 import { orderStatusColor, orderStatusSoft } from "../utils/orderStatusColors";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 type Tab = "economics" | "stock" | "payroll";
 
@@ -249,12 +254,21 @@ function Chip({
   return (
     <Pressable
       onPress={onPress}
-      className="rounded-full px-3 py-1.5"
-      style={{ backgroundColor: active ? colors.brand : colors.surfaceSubtle }}
+      className="items-center justify-center px-3"
+      style={{
+        height: 30,
+        borderRadius: 15,
+        backgroundColor: active ? colors.brand : colors.surfaceMuted,
+        borderWidth: active ? 0 : 1,
+        borderColor: colors.line,
+      }}
     >
       <Text
-        className="text-xs font-medium"
-        style={{ color: active ? "#fff" : colors.inkSoft }}
+        className="text-xs"
+        style={{
+          color: active ? "#fff" : colors.inkMuted,
+          fontWeight: active ? "700" : "500",
+        }}
       >
         {label}
       </Text>
@@ -274,14 +288,19 @@ function SummaryTile({
   const { colors } = useTheme();
   return (
     <View
-      className="mb-2 min-w-[48%] flex-1 rounded-xl p-3"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="mb-2 min-w-[48%] flex-1 p-3"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 17,
+      }}
     >
-      <Text className="text-[10px]" style={{ color: colors.inkMuted }}>
+      <Text className="text-[10.5px] font-medium" style={{ color: colors.inkMuted }}>
         {label}
       </Text>
       <Text
-        className="mt-0.5 text-sm font-semibold"
+        className="mt-0.5 text-base font-bold"
         style={{ color: summaryToneColor(colors, tone) }}
         numberOfLines={1}
       >
@@ -372,10 +391,16 @@ function SearchField({
   const { colors } = useTheme();
   return (
     <View
-      className={`min-w-[140px] flex-1 flex-row items-center gap-2 rounded-xl px-3 ${className}`}
-      style={{ backgroundColor: colors.surfaceSubtle, height: 40 }}
+      className={`min-w-[140px] flex-1 flex-row items-center gap-2 px-3 ${className}`}
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 14,
+        height: 42,
+      }}
     >
-      <Ionicons name="search" size={16} color={colors.inkFaint} />
+      <Search size={16} color={colors.inkFaint} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -408,12 +433,17 @@ function MonthPickerButton({
     <>
       <Pressable
         onPress={() => setOpen(true)}
-        className="flex-row items-center gap-1.5 rounded-full px-3 py-2"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="flex-row items-center gap-1.5 px-3 py-2"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 15,
+        }}
         accessibilityRole="button"
         accessibilityLabel={`Месяц: ${monthLabel(value)}`}
       >
-        <Ionicons name="calendar-outline" size={15} color={colors.inkMuted} />
+        <CalendarDays size={15} color={colors.inkMuted} />
         <Text className="text-xs font-medium" style={{ color: colors.inkSoft }}>
           {monthLabel(value)}
         </Text>
@@ -444,19 +474,22 @@ function FilterButton({
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center gap-1 rounded-full px-3 py-2"
+      className="flex-row items-center gap-1 px-3 py-2"
       style={{
-        backgroundColor: open ? colors.brandSoft : colors.surfaceSubtle,
+        backgroundColor: open ? colors.brandSoft : colors.surface,
+        borderWidth: 1,
+        borderColor: open ? colors.brand : colors.line,
+        borderRadius: 15,
       }}
       accessibilityRole="button"
       accessibilityLabel="Фильтры"
       accessibilityState={{ expanded: open }}
     >
-      <Ionicons
-        name={open ? "chevron-up" : "options-outline"}
-        size={15}
-        color={open ? colors.brand : colors.inkMuted}
-      />
+      {open ? (
+        <ChevronUp size={15} color={colors.brand} />
+      ) : (
+        <SlidersHorizontal size={15} color={colors.inkMuted} />
+      )}
       <Text
         className="text-xs font-medium"
         style={{ color: open ? colors.brand : colors.inkSoft }}
@@ -491,16 +524,23 @@ function ExportButton({
     <Pressable
       onPress={onPress}
       disabled={disabled || busy}
-      className="rounded-full p-2"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="items-center justify-center"
+      style={{
+        width: 38,
+        height: 38,
+        borderRadius: 19,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+      }}
       accessibilityRole="button"
       accessibilityLabel="Экспорт в Excel"
     >
-      <Ionicons
-        name={busy ? "hourglass-outline" : "download-outline"}
-        size={18}
-        color={disabled ? colors.inkFaint : colors.brand}
-      />
+      {busy ? (
+        <Hourglass size={17} color={colors.inkFaint} />
+      ) : (
+        <Download size={17} color={disabled ? colors.inkFaint : colors.brand} />
+      )}
     </Pressable>
   );
 }
@@ -509,14 +549,15 @@ function EmptyReport({ text }: { text: string }) {
   const { colors } = useTheme();
   return (
     <View
-      className="items-center rounded-xl px-4 py-8"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="items-center px-4 py-8"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 17,
+      }}
     >
-      <Ionicons
-        name="document-text-outline"
-        size={28}
-        color={colors.inkFaint}
-      />
+      <FileText size={28} color={colors.inkFaint} />
       <Text className="mt-2 text-sm" style={{ color: colors.inkMuted }}>
         {text}
       </Text>
@@ -540,19 +581,24 @@ function EconomicsOrderCard({
   return (
     <Pressable
       onPress={onToggle}
-      className="mb-2 rounded-xl p-3"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="mb-2 p-3"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 17,
+      }}
       accessibilityRole="button"
       accessibilityState={{ expanded }}
     >
       <View className="flex-row items-start justify-between gap-2">
         <View className="min-w-0 flex-1">
           <View className="flex-row flex-wrap items-center gap-1.5">
-            <Ionicons
-              name={expanded ? "chevron-down" : "chevron-forward"}
-              size={14}
-              color={colors.inkMuted}
-            />
+            {expanded ? (
+              <ChevronDown size={14} color={colors.inkMuted} />
+            ) : (
+              <ChevronRight size={14} color={colors.inkMuted} />
+            )}
             <Pressable onPress={() => onOpenOrder(order.order_id)}>
               <Text
                 className="text-sm font-semibold"
@@ -692,19 +738,24 @@ function StockItemCard({
   return (
     <Pressable
       onPress={onToggle}
-      className="mb-2 rounded-xl p-3"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="mb-2 p-3"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 17,
+      }}
       accessibilityRole="button"
       accessibilityState={{ expanded }}
     >
       <View className="flex-row items-start justify-between gap-2">
         <View className="min-w-0 flex-1">
           <View className="flex-row items-center gap-1.5">
-            <Ionicons
-              name={expanded ? "chevron-down" : "chevron-forward"}
-              size={14}
-              color={colors.inkMuted}
-            />
+            {expanded ? (
+              <ChevronDown size={14} color={colors.inkMuted} />
+            ) : (
+              <ChevronRight size={14} color={colors.inkMuted} />
+            )}
             <Text
               className="flex-1 text-sm font-semibold"
               style={{ color: colors.ink }}
@@ -776,17 +827,21 @@ function PayrollEmployeeCard({
   const orders = employee.orders ?? [];
   return (
     <View
-      className="mb-2 rounded-xl p-3"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="mb-2 p-3"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 17,
+      }}
     >
       <Pressable onPress={onToggle} accessibilityRole="button">
         <View className="flex-row items-start gap-2">
-          <Ionicons
-            name={expanded ? "chevron-down" : "chevron-forward"}
-            size={14}
-            color={colors.inkMuted}
-            style={{ marginTop: 2 }}
-          />
+          {expanded ? (
+            <ChevronDown size={14} color={colors.inkMuted} style={{ marginTop: 2 }} />
+          ) : (
+            <ChevronRight size={14} color={colors.inkMuted} style={{ marginTop: 2 }} />
+          )}
           <View className="min-w-0 flex-1">
             <View className="flex-row items-center justify-between gap-2">
               <Text
@@ -1156,9 +1211,15 @@ export function ReportsScreen() {
 
   return (
     <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
+      <ScreenHeader
+        title="Отчёты"
+        subtitle="Выручка, экономика заказов, зарплата"
+      />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
+        className="mt-3"
+        style={{ flexGrow: 0 }}
         contentContainerStyle={{ gap: 6, paddingBottom: 8 }}
       >
         {tabs.map((item) => (
@@ -1218,8 +1279,13 @@ export function ReportsScreen() {
 
       {filtersOpen && tab === "economics" ? (
         <View
-          className="mb-3 gap-3 rounded-xl p-3"
-          style={{ backgroundColor: colors.surfaceSubtle }}
+          className="mb-3 gap-3 p-3"
+          style={{
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 17,
+          }}
         >
           <Text
             className="text-xs font-semibold uppercase"

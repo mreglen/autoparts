@@ -1,19 +1,20 @@
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Pressable, View } from "react-native";
 import {
   useNavigation,
   useRoute,
   type RouteProp,
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  CarFront,
+  ChevronRight,
+  CircleArrowRight,
+  CloudOff,
+  Package,
+  Search,
+  X,
+} from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 
 import { describeError } from "../api/errors";
@@ -26,9 +27,16 @@ import {
   vinVehicleTitle,
   type LaximoDetail,
 } from "../api/laximo";
-import { Screen } from "../components/ui";
+import {
+  Button,
+  DetailHeader,
+  IconBubble,
+  Screen,
+  SectionHeader,
+} from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 type CatalogRoute = RouteProp<RootStackParamList, "ClientVinCatalog">;
 
@@ -113,11 +121,23 @@ export function ClientVinCatalogScreen() {
 
   return (
     <Screen>
+      <DetailHeader
+        title={vinVehicleTitle(vehicle)}
+        subtitle={vehicle.vin ? `VIN ${vehicle.vin}` : undefined}
+        onBack={() => navigation.goBack()}
+      />
       <View
-        className="mb-4 flex-row items-center gap-3 rounded-xl px-4 py-3"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="mb-4 mt-3 flex-row items-center gap-3 px-4 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
       >
-        <Ionicons name="car-sport-outline" size={22} color={colors.brand} />
+        <IconBubble>
+          <CarFront size={20} color={colors.brand} />
+        </IconBubble>
         <View className="min-w-0 flex-1">
           <Text
             className="text-base font-semibold"
@@ -140,10 +160,16 @@ export function ClientVinCatalogScreen() {
       {canSearch ? (
         <View className="mb-4">
           <View
-            className="flex-row items-center gap-2 rounded-xl px-4"
-            style={{ backgroundColor: colors.surfaceSubtle }}
+            className="flex-row items-center gap-2 px-4"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 14,
+              height: 48,
+            }}
           >
-            <Ionicons name="search" size={18} color={colors.inkMuted} />
+            <Search size={18} color={colors.inkMuted} />
             <TextInput
               value={query}
               onChangeText={setQuery}
@@ -158,11 +184,7 @@ export function ClientVinCatalogScreen() {
               <ActivityIndicator size="small" color={colors.brand} />
             ) : (
               <Pressable onPress={() => void doSearch()} hitSlop={8}>
-                <Ionicons
-                  name="arrow-forward-circle"
-                  size={22}
-                  color={colors.brand}
-                />
+                <CircleArrowRight size={22} color={colors.brand} />
               </Pressable>
             )}
           </View>
@@ -173,13 +195,13 @@ export function ClientVinCatalogScreen() {
         <View className="mb-4">
           <View className="mb-2 flex-row items-center justify-between">
             <Text
-              className="text-xs font-semibold uppercase"
-              style={{ color: colors.inkFaint }}
+              className="text-xs font-semibold"
+              style={{ color: colors.inkMuted }}
             >
               Найдено в каталоге · {searchResults.length}
             </Text>
             <Pressable onPress={() => setSearchResults(null)} hitSlop={8}>
-              <Ionicons name="close" size={18} color={colors.inkMuted} />
+              <X size={18} color={colors.inkMuted} />
             </Pressable>
           </View>
           {searchError ? (
@@ -196,8 +218,13 @@ export function ClientVinCatalogScreen() {
                 key={`${d.oem}|${idx}`}
                 onPress={() => openDetail(d)}
                 disabled={!d.oem}
-                className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
+                className="mb-1 flex-row items-center justify-between px-4 py-3"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 14,
+                }}
               >
                 <View className="min-w-0 flex-1">
                   <Text
@@ -216,11 +243,7 @@ export function ClientVinCatalogScreen() {
                     </Text>
                   ) : null}
                 </View>
-                <Ionicons
-                  name="chevron-forward"
-                  size={16}
-                  color={colors.inkFaint}
-                />
+                <ChevronRight size={16} color={colors.inkFaint} />
               </Pressable>
             ))
           )}
@@ -236,24 +259,18 @@ export function ClientVinCatalogScreen() {
         </Text>
       ) : featuresError ? (
         <View className="items-center py-10 px-6">
-          <Ionicons
-            name="cloud-offline-outline"
-            size={36}
-            color={colors.inkFaint}
-          />
+          <CloudOff size={36} color={colors.inkFaint} />
           <Text
             className="mt-3 text-center text-sm"
             style={{ color: colors.inkMuted }}
           >
             {describeError(featuresError)}
           </Text>
-          <Pressable
+          <Button
+            title="Повторить"
             onPress={() => void refetchFeatures()}
-            className="mt-4 rounded-xl px-5 py-2.5"
-            style={{ backgroundColor: colors.brand }}
-          >
-            <Text className="font-semibold text-white">Повторить</Text>
-          </Pressable>
+            style={{ marginTop: 16 }}
+          />
         </View>
       ) : loading ? (
         <View className="items-center py-10">
@@ -261,12 +278,7 @@ export function ClientVinCatalogScreen() {
         </View>
       ) : useGroups ? (
         <>
-          <Text
-            className="mb-2 text-xs font-semibold uppercase"
-            style={{ color: colors.inkFaint }}
-          >
-            Группы запчастей
-          </Text>
+          <SectionHeader title="Группы запчастей" />
           {(groups?.quick_groups ?? []).length === 0 ? (
             <Text className="text-sm" style={{ color: colors.inkMuted }}>
               {groups?.message || "Группы не найдены."}
@@ -284,8 +296,13 @@ export function ClientVinCatalogScreen() {
                       title: g.name || "Группа",
                     })
                   }
-                  className="mb-1 flex-row items-center gap-3 rounded-xl px-4 py-3"
-                  style={{ backgroundColor: colors.surfaceSubtle }}
+                  className="mb-1 flex-row items-center gap-3 px-4 py-3"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 14,
+                  }}
                 >
                   {g.image_url ? (
                     <Image
@@ -294,11 +311,7 @@ export function ClientVinCatalogScreen() {
                       resizeMode="contain"
                     />
                   ) : (
-                    <Ionicons
-                      name="cube-outline"
-                      size={20}
-                      color={colors.inkMuted}
-                    />
+                    <Package size={20} color={colors.inkMuted} />
                   )}
                   <Text
                     className="min-w-0 flex-1 text-base"
@@ -307,23 +320,14 @@ export function ClientVinCatalogScreen() {
                   >
                     {g.name || "Группа"}
                   </Text>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color={colors.inkFaint}
-                  />
+                  <ChevronRight size={16} color={colors.inkFaint} />
                 </Pressable>
               ))
           )}
         </>
       ) : (
         <>
-          <Text
-            className="mb-2 text-xs font-semibold uppercase"
-            style={{ color: colors.inkFaint }}
-          >
-            Каталог
-          </Text>
+          <SectionHeader title="Каталог" />
           {(categories?.categories ?? []).length === 0 ? (
             <Text className="text-sm" style={{ color: colors.inkMuted }}>
               {categories?.message || "Категории не найдены."}
@@ -338,8 +342,13 @@ export function ClientVinCatalogScreen() {
                     category: c,
                   })
                 }
-                className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
+                className="mb-1 flex-row items-center justify-between px-4 py-3"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 14,
+                }}
               >
                 <Text
                   className="min-w-0 flex-1 text-base"
@@ -348,11 +357,7 @@ export function ClientVinCatalogScreen() {
                 >
                   {c.name || c.code || "Категория"}
                 </Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={16}
-                  color={colors.inkFaint}
-                />
+                <ChevronRight size={16} color={colors.inkFaint} />
               </Pressable>
             ))
           )}

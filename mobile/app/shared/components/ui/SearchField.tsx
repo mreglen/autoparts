@@ -1,7 +1,11 @@
-import { TextInput, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View } from "react-native";
+import { Search, X } from "lucide-react-native";
 
 import { useTheme } from "../../theme/useTheme";
+import { AppTextInput } from "./AppText";
+
+// Поле поиска по Penpot «input / Поиск»: h=48, radius=14, белое,
+// border 1px #dce4ec, иконка search слева, placeholder 14/400 #64748b.
 
 export function SearchField({
   value,
@@ -17,26 +21,31 @@ export function SearchField({
   const { colors } = useTheme();
   return (
     <View
-      className={`flex-row items-center gap-2 rounded-xl px-3 ${className}`}
-      style={{ backgroundColor: colors.surfaceSubtle, height: 42 }}
+      className={`flex-row items-center gap-2 px-3.5 ${className}`}
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 14,
+        height: 48,
+      }}
     >
-      <Ionicons name="search" size={16} color={colors.inkFaint} />
-      <TextInput
+      <Search size={18} color={colors.inkMuted} />
+      <AppTextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.inkFaint}
-        className="flex-1 text-sm"
-        style={{ color: colors.ink }}
+        placeholderTextColor={colors.inkMuted}
+        className="flex-1"
+        style={{ color: colors.ink, fontSize: 14, lineHeight: 18 }}
         autoCorrect={false}
         autoCapitalize="none"
         returnKeyType="search"
       />
       {value ? (
-        <Ionicons
-          name="close-circle"
-          size={16}
-          color={colors.inkFaint}
+        <X
+          size={18}
+          color={colors.inkMuted}
           onPress={() => onChangeText("")}
         />
       ) : null}

@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { FlatList, Modal, Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { FlatList, Modal, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
+import { ChevronRight, MessageSquare, Plus } from "lucide-react-native";
 
 import {
   fetchAutoserviceChats,
@@ -17,11 +17,20 @@ import { useAppRole } from "../auth/roles";
 import { hasPermission, PERM } from "../auth/access";
 import { currentPermissionCodes } from "../auth/permissions";
 import { useSession } from "../auth/session";
-import { ListRow, Screen, SkeletonRows, useToast } from "../components/ui";
+import {
+  Chip,
+  EmptyState,
+  ListRow,
+  Screen,
+  ScreenHeader,
+  SkeletonRows,
+  useToast,
+} from "../components/ui";
 import { NotificationsBell } from "../components/NotificationsBell";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import { formatDayMonth, plural } from "../utils/format";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 function chatTitle(chat: ChatListItem, isClient: boolean): string {
   if (isClient) return chat.organization_name || "Автосервис";
@@ -45,6 +54,8 @@ function chatTimeLabel(value?: string | null): string {
   return formatDayMonth(value);
 }
 
+type ChatFilter = "all" | "unread" | "orders";
+
 export function ChatsScreen() {
   const { colors } = useTheme();
   const { user } = useSession();
@@ -54,6 +65,7 @@ export function ChatsScreen() {
   const { show } = useToast();
   const [opening, setOpening] = useState(false);
   const [orgPickerOpen, setOrgPickerOpen] = useState(false);
+  const [filter, setFilter] = useState<ChatFilter>("all");
 
   const isClient = activeRole === "client";
   const codes = currentPermissionCodes();
@@ -77,7 +89,9 @@ export function ChatsScreen() {
       ? (clientQuery.data?.data?.chats ?? [])
       : (staffQuery.data ?? []);
     return raw
-      .filter((c) => (isClient ? isAutoserviceChat(c) : c.chat_type === "autoservice"))
+      .filter((c) =>
+        isClient ? isAutoserviceChat(c) : c.chat_type === "autoservice",
+      )
       .slice()
       .sort(
         (a, b) =>
@@ -85,6 +99,13 @@ export function ChatsScreen() {
           new Date(a.updated_at || a.last_message?.created_at || 0).getTime(),
       );
   }, [isClient, clientQuery.data, staffQuery.data]);
+
+  const visibleChats = useMemo(() => {
+    if (filter === "unread") return chats.filter((c) => c.unread_count > 0);
+    if (filter === "orders")
+      return chats.filter((c) => Boolean(c.autoservice_context_label));
+    return chats;
+  }, [chats, filter]);
 
   const loading = isClient ? clientQuery.isLoading : staffQuery.isLoading;
 
@@ -109,145 +130,255 @@ export function ChatsScreen() {
     }
   };
 
-  const handleClientWritePress = () => {
-    if (clientOrgs.length > 1) {
-      setOrgPickerOpen(true);
+  const handleNewChat = () => {
+    if (isClient) {
+      if (clientOrgs.length > 1) {
+        setOrgPickerOpen(true);
+      } else {
+        void handleWriteToService(clientOrgs[0]?.organization_id ?? null);
+      }
     } else {
-      void handleWriteToService(clientOrgs[0]?.organization_id ?? null);
+      navigation.navigate("NewClientChat");
     }
   };
 
-  const emptyText = isClient
-    ? "Чатов с автосервисом пока нет"
-    : "Клиентских чатов пока нет";
+  const showNewChat = isClient || canStaffChat;
 
   return (
-    <Screen scroll={false} contentContainerStyle={{ padding: 0 }}>
-      <View className="px-4 pb-2 pt-3">
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-xl font-bold" style={{ color: colors.ink }}>
-            Сообщения
-          </Text>
-          <View className="flex-row items-center gap-2">
+    <Screen scroll={false}>
+      <ScreenHeader
+        title="Сообщения"
+        subtitle={
+          isClient
+            ? "Диалоги с автосервисами"
+            : "Клиентские диалоги с контекстом заказа и записи"
+        }
+        right={
+          <View className="ml-3 mt-1 flex-row items-center gap-2">
             <NotificationsBell />
-          {isClient ? (
-            <Pressable
-              onPress={handleClientWritePress}
-              disabled={opening}
-              className="flex-row items-center rounded-xl px-3 py-2"
-              style={{ backgroundColor: colors.brandSoft }}
-            >
-              <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.brand} />
-              <Text className="ml-1.5 text-sm font-semibold" style={{ color: colors.brand }}>
-                {opening ? "Открытие…" : "Написать"}
-              </Text>
-            </Pressable>
-          ) : canStaffChat ? (
-            <Pressable
-              onPress={() => navigation.navigate("NewClientChat")}
-              className="flex-row items-center rounded-xl px-3 py-2"
-              style={{ backgroundColor: colors.brandSoft }}
-            >
-              <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.brand} />
-              <Text className="ml-1.5 text-sm font-semibold" style={{ color: colors.brand }}>
-                Клиенту
-              </Text>
-            </Pressable>
-          ) : null}
+            {showNewChat ? (
+              <Pressable
+                onPress={handleNewChat}
+                disabled={opening}
+                accessibilityLabel={
+                  isClient ? "Написать автосервису" : "Новый чат клиенту"
+                }
+                hitSlop={10}
+                className="p-1"
+              >
+                <Plus size={26} color={colors.ink} />
+              </Pressable>
+            ) : null}
           </View>
-        </View>
+        }
+      />
+
+      <View className="mb-3 mt-4 flex-row gap-2">
+        <Chip
+          title="Все"
+          active={filter === "all"}
+          onPress={() => setFilter("all")}
+        />
+        <Chip
+          title="Непрочитанные"
+          active={filter === "unread"}
+          onPress={() => setFilter("unread")}
+        />
+        <Chip
+          title={isClient ? "По сервисам" : "По заказам"}
+          active={filter === "orders"}
+          onPress={() => setFilter("orders")}
+        />
       </View>
 
       {loading ? (
-        <View className="px-4">
-          <SkeletonRows count={6} />
-        </View>
+        <SkeletonRows count={6} />
       ) : (
         <FlatList
-          data={chats}
+          data={visibleChats}
           keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}
+          contentContainerStyle={{ paddingBottom: 32, gap: 8 }}
           onRefresh={() => {
             if (isClient) void clientQuery.refetch();
             else void staffQuery.refetch();
           }}
-          refreshing={isClient ? clientQuery.isRefetching : staffQuery.isRefetching}
+          refreshing={
+            isClient ? clientQuery.isRefetching : staffQuery.isRefetching
+          }
           ListEmptyComponent={
-            <Text className="py-10 text-center text-sm" style={{ color: colors.inkMuted }}>
-              {emptyText}
-            </Text>
+            <EmptyState
+              icon={<MessageSquare size={36} color={colors.inkFaint} />}
+              title={
+                filter !== "all"
+                  ? "Ничего не найдено"
+                  : isClient
+                    ? "Чатов с автосервисом пока нет"
+                    : "Клиентских чатов пока нет"
+              }
+              subtitle={
+                filter === "all" && showNewChat
+                  ? isClient
+                    ? "Напишите автосервису — иконка «+» сверху"
+                    : "Начните диалог с клиентом — иконка «+» сверху"
+                  : undefined
+              }
+            />
           }
           renderItem={({ item }) => {
-            const lastText = item.last_message?.message || item.last_message_text || "";
+            const lastText =
+              item.last_message?.message || item.last_message_text || "";
             const lastAt = item.last_message?.created_at || item.updated_at;
             const unread = item.unread_count > 0;
-            const initial = (chatTitle(item, isClient) || "Ч").charAt(0).toUpperCase();
+            const initial = (chatTitle(item, isClient) || "Ч")
+              .charAt(0)
+              .toUpperCase();
             return (
               <Pressable
                 onPress={() => openThread(item)}
-                className="mb-2 flex-row items-center rounded-2xl px-3 py-3"
-                style={{ backgroundColor: colors.surfaceSubtle }}
+                className="flex-row items-center px-3 py-3"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: 18,
+                }}
               >
                 <View
-                  className="mr-3 h-11 w-11 items-center justify-center rounded-full"
+                  className="h-11 w-11 items-center justify-center rounded-full"
                   style={{ backgroundColor: colors.brandSoft }}
                 >
-                  <Text className="text-base font-bold" style={{ color: colors.brand }}>
+                  <Text
+                    style={{
+                      color: colors.brand,
+                      fontSize: 15,
+                      lineHeight: 19,
+                      fontWeight: "800",
+                    }}
+                  >
                     {initial}
                   </Text>
                 </View>
-                <View className="min-w-0 flex-1">
+                <View className="ml-3 min-w-0 flex-1">
                   <View className="flex-row items-center justify-between">
                     <Text
-                      className="flex-1 text-[15px]"
-                      style={{ color: colors.ink, fontWeight: unread ? "700" : "600" }}
+                      className="flex-1"
+                      style={{
+                        color: colors.ink,
+                        fontSize: 14,
+                        lineHeight: 19,
+                        fontWeight: "800",
+                      }}
                       numberOfLines={1}
                     >
                       {chatTitle(item, isClient)}
                     </Text>
-                    <Text className="ml-2 text-[11px]" style={{ color: colors.inkFaint }}>
+                    <Text
+                      className="ml-2"
+                      style={{
+                        color: colors.inkMuted,
+                        fontSize: 10.5,
+                        lineHeight: 14,
+                        fontWeight: "600",
+                      }}
+                    >
                       {chatTimeLabel(lastAt)}
                     </Text>
                   </View>
+                  <Text
+                    className="mt-0.5"
+                    style={{
+                      color: unread ? colors.inkSoft : colors.inkMuted,
+                      fontSize: 11.7,
+                      lineHeight: 17,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {lastText || "Нет сообщений"}
+                  </Text>
                   {item.autoservice_context_label ? (
-                    <Text className="mt-0.5 text-xs" style={{ color: colors.inkMuted }} numberOfLines={1}>
-                      {item.autoservice_context_label}
-                    </Text>
-                  ) : null}
-                  <View className="mt-0.5 flex-row items-center">
-                    <Text
-                      className="flex-1 text-sm"
-                      style={{ color: unread ? colors.inkSoft : colors.inkMuted }}
-                      numberOfLines={1}
+                    <View
+                      className="mt-1.5 self-start px-2"
+                      style={{
+                        backgroundColor: colors.brandSoft,
+                        borderRadius: 12,
+                        height: 24,
+                        justifyContent: "center",
+                      }}
                     >
-                      {lastText || "Нет сообщений"}
-                    </Text>
-                    {unread ? (
-                      <View
-                        className="ml-2 h-5 min-w-[20px] items-center justify-center rounded-full px-1.5"
-                        style={{ backgroundColor: colors.brand }}
+                      <Text
+                        style={{
+                          color: colors.brand,
+                          fontSize: 10.2,
+                          lineHeight: 14,
+                          fontWeight: "800",
+                        }}
+                        numberOfLines={1}
                       >
-                        <Text className="text-[11px] font-bold" style={{ color: "#fff" }}>
-                          {item.unread_count}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
+                        {item.autoservice_context_label}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
+                {unread ? (
+                  <View
+                    className="ml-2 h-6 min-w-[24px] items-center justify-center px-1.5"
+                    style={{
+                      backgroundColor: colors.brandSoft,
+                      borderRadius: 12,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: colors.brand,
+                        fontSize: 11,
+                        lineHeight: 14,
+                        fontWeight: "800",
+                      }}
+                    >
+                      {item.unread_count}
+                    </Text>
+                  </View>
+                ) : null}
+                <ChevronRight
+                  size={18}
+                  color={colors.inkMuted}
+                  style={{ marginLeft: 6 }}
+                />
               </Pressable>
             );
           }}
         />
       )}
 
-      <Modal visible={orgPickerOpen} transparent animationType="fade" onRequestClose={() => setOrgPickerOpen(false)}>
-        <Pressable className="flex-1 items-center justify-center bg-black/40 p-6" onPress={() => setOrgPickerOpen(false)}>
+      <Modal
+        visible={orgPickerOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOrgPickerOpen(false)}
+      >
+        <Pressable
+          className="flex-1 items-center justify-center bg-black/40 p-6"
+          onPress={() => setOrgPickerOpen(false)}
+        >
           <Pressable
-            className="w-full max-w-sm rounded-2xl p-2"
-            style={{ backgroundColor: colors.surface }}
+            className="w-full max-w-sm p-2"
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
             onPress={(e) => e.stopPropagation()}
           >
-            <Text className="px-3 pb-2 pt-1 text-base font-semibold" style={{ color: colors.ink }}>
+            <Text
+              className="px-3 pb-2 pt-1"
+              style={{
+                color: colors.ink,
+                fontSize: 16.5,
+                lineHeight: 21,
+                fontWeight: "800",
+              }}
+            >
               Выберите автосервис
             </Text>
             {clientOrgs.map((org) => (

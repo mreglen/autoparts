@@ -1,7 +1,8 @@
-import { Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View } from "react-native";
+import { Clock } from "lucide-react-native";
 
 import { useTheme } from "../../theme/useTheme";
+import { AppText as Text } from "./index";
 
 interface StaleDataBadgeProps {
   fetchedAt: Date | string | number | null | undefined;
@@ -24,7 +25,7 @@ export function StaleDataBadge({ fetchedAt }: StaleDataBadgeProps) {
       className="flex-row items-center gap-1 self-start rounded-full px-2.5 py-1"
       style={{ backgroundColor: colors.warningSoft }}
     >
-      <Ionicons name="time-outline" size={12} color={colors.warning} />
+      <Clock size={12} color={colors.warning} />
       <Text className="text-xs font-medium" style={{ color: colors.warning }}>
         Данные от {label}
       </Text>

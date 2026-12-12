@@ -1,11 +1,11 @@
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import {
   useNavigation,
   useRoute,
   type RouteProp,
 } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import { ChevronRight } from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 
 import {
@@ -14,9 +14,10 @@ import {
   vinVehicleQuery,
   type LaximoDetail,
 } from "../api/laximo";
-import { Screen } from "../components/ui";
+import { DetailHeader, Screen, SectionHeader } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 type DetailsRoute = RouteProp<RootStackParamList, "ClientVinDetails">;
 
@@ -92,8 +93,13 @@ export function ClientVinDetailsScreen() {
       key={`${d.oem}|${d.detail_id ?? ""}|${idx}`}
       onPress={() => openDetail(d)}
       disabled={!d.oem}
-      className="mb-1 flex-row items-center justify-between rounded-xl px-4 py-3"
-      style={{ backgroundColor: colors.surfaceSubtle }}
+      className="mb-1 flex-row items-center justify-between px-4 py-3"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 14,
+      }}
     >
       <View className="min-w-0 flex-1">
         <Text
@@ -113,18 +119,17 @@ export function ClientVinDetailsScreen() {
             .join(" · ")}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.inkFaint} />
+      <ChevronRight size={16} color={colors.inkFaint} />
     </Pressable>
   );
 
   return (
     <Screen>
-      <Text
-        className="mb-3 text-base font-semibold"
-        style={{ color: colors.ink }}
-      >
-        {title}
-      </Text>
+      <DetailHeader
+        title={title}
+        onBack={() => navigation.goBack()}
+      />
+      <View className="mt-3" />
 
       {vq == null ? (
         <Text
@@ -150,14 +155,7 @@ export function ClientVinDetailsScreen() {
       ) : (
         sections.map((sec, sIdx) => (
           <View key={sIdx}>
-            {sec.title ? (
-              <Text
-                className="mb-2 mt-3 text-xs font-semibold uppercase"
-                style={{ color: colors.inkFaint }}
-              >
-                {sec.title}
-              </Text>
-            ) : null}
+            {sec.title ? <SectionHeader title={sec.title} /> : null}
             {sec.details.map(renderDetail)}
           </View>
         ))

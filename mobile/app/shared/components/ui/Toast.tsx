@@ -7,12 +7,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Animated, Easing, Text, View } from "react-native";
+import { Animated, Easing, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme } from "../../theme/useTheme";
 import { DURATION, EASING } from "../../theme/motion";
 import { hapticError, hapticSuccess } from "../../utils/haptics";
+import { AppText as Text } from "./index";
 
 interface ToastState {
   message: string;
@@ -86,8 +87,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           }}
         >
           <View
-            className="rounded-xl px-4 py-3"
-            style={{ backgroundColor: tone }}
+            className="rounded-2xl px-4 py-3"
+            style={{ backgroundColor: tone, borderWidth: 1, borderColor: colors.line }}
           >
             <Text className="text-sm font-medium" style={{ color: textTone }}>
               {toast.message}

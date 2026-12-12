@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Constants from "expo-constants";
 
 import { useSession } from "@sg/shared/auth/session";
 import {
+  ScreenHeader,
   ConfirmDialog,
   ListRow,
   Screen,
@@ -16,6 +16,10 @@ import { useTheme } from "@sg/shared/theme/useTheme";
 
 import { NotificationsBell } from "../components/NotificationsBell";
 import type { RootStackParamList } from "../navigation/types";
+import {
+  Store,
+} from "lucide-react-native";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 export function MoreScreen() {
   const { colors } = useTheme();
@@ -45,22 +49,22 @@ export function MoreScreen() {
 
   return (
     <Screen>
-      <View className="flex-row items-center justify-between pt-1">
-        <Text className="text-xl font-bold" style={{ color: colors.ink }}>
-          Ещё
-        </Text>
-        <NotificationsBell />
-      </View>
+      <ScreenHeader title="Ещё" right={<NotificationsBell />} />
 
       <View
-        className="mt-4 flex-row items-center rounded-2xl px-4 py-3.5"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="mt-4 flex-row items-center px-4 py-3.5"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 17,
+        }}
       >
         <View
           className="h-12 w-12 items-center justify-center rounded-full"
           style={{ backgroundColor: colors.brandSoft }}
         >
-          <Ionicons name="storefront-outline" size={22} color={colors.brand} />
+          <Store size={22} color={colors.brand}  />
         </View>
         <View className="ml-3 min-w-0 flex-1">
           <Text

@@ -1,15 +1,23 @@
 import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import { CarFront, Wrench } from "lucide-react-native";
 
 import { deleteGarageVehicle } from "../api/clientAccount";
 import { describeError } from "../api/errors";
-import { ConfirmDialog, Screen, useToast } from "../components/ui";
+import {
+  Button,
+  ConfirmDialog,
+  DetailHeader,
+  IconBubble,
+  Screen,
+  useToast,
+} from "../components/ui";
 import { invalidateEntities } from "../offline";
 import type { RootStackParamList } from "../navigation/types";
 import { normalizeVinForLookupOrNull } from "../utils/vehicleLookup";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ClientVehicle">;
 
@@ -60,34 +68,46 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
 
   return (
     <Screen>
+      <DetailHeader
+        title={title}
+        subtitle={orgName ?? undefined}
+        onBack={() => navigation.goBack()}
+      />
       <View
-        className="mb-4 flex-row items-center rounded-xl px-4 py-3"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="mb-4 mt-4 flex-row items-center px-4 py-4"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 20,
+        }}
       >
-        <Ionicons
-          name="car-sport-outline"
-          size={22}
-          color={colors.brand}
-          style={{ marginRight: 10 }}
-        />
-        <View className="min-w-0 flex-1">
+        <IconBubble size={52}>
+          <CarFront size={26} color={colors.brand} />
+        </IconBubble>
+        <View className="ml-3 min-w-0 flex-1">
           <Text
-            className="text-base font-semibold"
+            className="text-base font-bold"
             style={{ color: colors.ink }}
           >
             {title}
           </Text>
-          {orgName ? (
-            <Text className="text-xs" style={{ color: colors.inkMuted }}>
-              {orgName}
+          {vehicle.plate ? (
+            <Text className="mt-0.5 text-xs" style={{ color: colors.inkMuted }}>
+              {vehicle.plate}
             </Text>
           ) : null}
         </View>
       </View>
 
       <View
-        className="rounded-xl px-4"
-        style={{ backgroundColor: colors.surfaceSubtle }}
+        className="px-4"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 20,
+        }}
       >
         <Field label="VIN" value={vehicle.vin} />
         <Field label="Госномер" value={vehicle.plate} />
@@ -102,52 +122,30 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
 
       <View className="mt-6 gap-2">
         {lookupVin ? (
-          <Pressable
+          <Button
+            title="Подобрать запчасти по VIN"
             onPress={() =>
               navigation.navigate("ClientVin", { vin: lookupVin })
             }
-            className="flex-row items-center justify-center gap-2 rounded-xl py-3.5"
-            style={{ backgroundColor: colors.brand }}
-          >
-            <Ionicons name="construct-outline" size={18} color="#fff" />
-            <Text className="text-base font-semibold text-white">
-              Подобрать запчасти по VIN
-            </Text>
-          </Pressable>
+            icon={<Wrench size={18} color="#fff" />}
+          />
         ) : null}
-        <Pressable
+        <Button
+          title="Редактировать"
+          variant="secondary"
           onPress={() =>
             navigation.navigate("ClientVehicleForm", {
               vehicle,
               organizationId: vehicle.organization_id,
             })
           }
-          className="items-center rounded-xl py-3.5"
-          style={{ borderWidth: 1, borderColor: colors.line }}
-        >
-          <Text
-            className="text-base font-semibold"
-            style={{ color: colors.ink }}
-          >
-            Редактировать
-          </Text>
-        </Pressable>
-        <Pressable
+        />
+        <Button
+          title="Удалить автомобиль"
+          variant="danger"
+          loading={deleting}
           onPress={() => setConfirmDelete(true)}
-          disabled={deleting}
-          className="items-center rounded-xl py-3"
-          style={{
-            backgroundColor: colors.surfaceSubtle,
-            opacity: deleting ? 0.6 : 1,
-          }}
-        >
-          <Text
-            className="text-base font-medium"
-            style={{ color: colors.danger }}
-          >
-            {deleting ? "Удаление…" : "Удалить автомобиль"}
-          </Text>
-        </Pressable>
+        />
       </View>
 
       <ConfirmDialog

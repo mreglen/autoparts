@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -25,6 +16,11 @@ import { useTheme } from "@sg/shared/theme/useTheme";
 import { formatTime, parseServerDate } from "@sg/shared/utils/format";
 
 import type { RootStackParamList } from "../navigation/types";
+import {
+  ChevronDown,
+  Send,
+} from "lucide-react-native";
+import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 function dayLabel(value: string): string {
   const date = parseServerDate(value);
@@ -249,7 +245,7 @@ export function ChatThreadScreen() {
               className="absolute bottom-4 right-4 h-12 w-12 items-center justify-center rounded-full"
               style={{ backgroundColor: colors.brand, elevation: 4 }}
             >
-              <Ionicons name="chevron-down" size={24} color="#fff" />
+              <ChevronDown size={24} color="#fff"  />
               {hasNewMessages && (
                 <View
                   className="absolute -right-1 -top-1 h-4 w-4 rounded-full"
@@ -290,7 +286,7 @@ export function ChatThreadScreen() {
             className="ml-2 h-11 w-11 items-center justify-center rounded-full"
             style={{ backgroundColor: draft.trim() ? colors.brand : colors.line }}
           >
-            <Ionicons name="send" size={18} color="#fff" />
+            <Send size={18} color="#fff"  />
           </Pressable>
         </View>
       </KeyboardAvoidingView>

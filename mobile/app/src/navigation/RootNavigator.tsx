@@ -2,7 +2,14 @@ import { useEffect } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  Calendar,
+  ClipboardList,
+  Home,
+  LayoutDashboard,
+  MessageCircle,
+  MoreHorizontal,
+} from "lucide-react-native";
 import { ActivityIndicator, AppState, View } from "react-native";
 
 import { canAccessSection } from "../auth/access";
@@ -52,6 +59,7 @@ import { ContractorsScreen } from "../screens/ContractorsScreen";
 import { ExpenseArticlesScreen } from "../screens/ExpenseArticlesScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
 import { useTheme } from "../theme/useTheme";
+import { TabBar } from "@sg/shared/components/ui";
 import {
   connect as connectChatSocket,
   disconnect as disconnectChatSocket,
@@ -84,7 +92,6 @@ const TAB_SECTIONS: Record<string, string> = {
 };
 
 function Tabs() {
-  const { colors } = useTheme();
   const { user } = useSession();
   const codes = currentPermissionCodes();
   const allowed = (name: string) =>
@@ -96,15 +103,8 @@ function Tabs() {
   return (
     <Tab.Navigator
       initialRouteName={initial}
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.brand,
-        tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.line,
-        },
-      }}
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false }}
     >
       <Tab.Screen
         name="Today"
@@ -113,7 +113,7 @@ function Tabs() {
           title: "Сегодня",
           tabBarButton: allowed("Today") ? undefined : () => null,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="today-outline" color={color} size={size} />
+            <Home color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -124,7 +124,7 @@ function Tabs() {
           title: "Записи",
           tabBarButton: allowed("Bookings") ? undefined : () => null,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="calendar-outline" color={color} size={size} />
+            <Calendar color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -132,10 +132,10 @@ function Tabs() {
         name="Orders"
         component={OrdersTabScreen}
         options={{
-          title: "Заказ-наряды",
+          title: "Заказы",
           tabBarButton: allowed("Orders") ? undefined : () => null,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="construct-outline" color={color} size={size} />
+            <ClipboardList color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -143,10 +143,10 @@ function Tabs() {
         name="Planner"
         component={PlannerTabScreen}
         options={{
-          title: "Планировщик",
+          title: "План",
           tabBarButton: allowed("Planner") ? undefined : () => null,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="grid-outline" color={color} size={size} />
+            <LayoutDashboard color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -154,10 +154,10 @@ function Tabs() {
         name="Chats"
         component={ChatsScreen}
         options={{
-          title: "Сообщения",
+          title: "Чаты",
           tabBarButton: allowed("Chats") ? undefined : () => null,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubbles-outline" color={color} size={size} />
+            <MessageCircle color={color} size={size} strokeWidth={2} />
           ),
         }}
       />
@@ -167,11 +167,7 @@ function Tabs() {
         options={{
           title: "Ещё",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons
-              name="ellipsis-horizontal-outline"
-              color={color}
-              size={size}
-            />
+            <MoreHorizontal color={color} size={size} strokeWidth={2} />
           ),
         }}
       />

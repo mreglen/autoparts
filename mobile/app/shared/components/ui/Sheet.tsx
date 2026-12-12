@@ -1,17 +1,7 @@
 /* eslint-disable react-hooks/immutability, react-hooks/set-state-in-effect, react-hooks/refs, react-hooks/exhaustive-deps -- Reanimated shared values и синхронизация sheet с visible/keyboard требуют императивных присваиваний */
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  PanResponder,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   useAnimatedStyle,
@@ -21,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useTheme } from "../../theme/useTheme";
+import { AppText as Text } from "./index";
 
 interface SheetProps {
   visible: boolean;
@@ -132,8 +123,8 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
           style={[
             {
               backgroundColor: colors.surface,
-              borderTopLeftRadius: 20,
-              borderTopRightRadius: 20,
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
               paddingHorizontal: 20,
               paddingTop: 12,
               paddingBottom: insets.bottom + 16,

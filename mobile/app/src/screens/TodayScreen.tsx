@@ -1,26 +1,38 @@
 import { useCallback, useEffect, useState } from "react";
-import { Pressable, Text, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import {
+  Calendar,
+  ChevronRight,
+  ClipboardList,
+  CloudOff,
+  Coins,
+  Plus,
+} from "lucide-react-native";
 
 import { cachedGet, type CachedResult } from "../offline";
 import { ApiError, describeError } from "../api/errors";
 import {
+  Badge,
+  EmptyState,
+  IconBubble,
   Screen,
+  ScreenHeader,
+  SectionHeader,
   SkeletonRows,
   StaleDataBadge,
+  StatCard,
   PressableScale,
 } from "../components/ui";
 import { NotificationsBell } from "../components/NotificationsBell";
 import {
   formatMoney,
   formatTime,
-  greetingByHour,
   orderStatusLabel,
   plural,
 } from "../utils/format";
-import { orderStatusColor, orderStatusSoft } from "../utils/orderStatusColors";
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "@sg/shared/components/ui";
 
 interface PayrollBlock {
   year: number;
@@ -55,64 +67,55 @@ interface DashboardSummary {
   today?: TodayItem[];
 }
 
-interface Tile {
-  label: string;
-  value: string;
-  hint?: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  accent: "warning" | "brand" | "danger" | "success";
+const WEEKDAYS = [
+  "Воскресенье",
+  "Понедельник",
+  "Вторник",
+  "Среда",
+  "Четверг",
+  "Пятница",
+  "Суббота",
+];
+const MONTHS = [
+  "января",
+  "февраля",
+  "марта",
+  "апреля",
+  "мая",
+  "июня",
+  "июля",
+  "августа",
+  "сентября",
+  "октября",
+  "ноября",
+  "декабря",
+];
+
+function todaySubtitle(): string {
+  const d = new Date();
+  return `${WEEKDAYS[d.getDay()]} · ${d.getDate()} ${MONTHS[d.getMonth()]}`;
 }
 
-function buildTiles(summary: DashboardSummary): Tile[] {
-  const tiles: Tile[] = [];
-  if ((summary.review_orders ?? 0) > 0) {
-    tiles.push({
-      label: "На проверке",
-      value: String(summary.review_orders),
-      hint: plural(summary.review_orders ?? 0, "заказ", "заказа", "заказов"),
-      icon: "alert-circle-outline",
-      accent: "warning",
-    });
+function statusBadgeVariant(
+  status: string | null | undefined,
+): "success" | "warning" | "danger" | "brand" | "neutral" {
+  switch (status) {
+    case "done":
+    case "completed":
+    case "paid":
+      return "success";
+    case "in_progress":
+      return "brand";
+    case "review":
+    case "new":
+    case "waiting_parts":
+      return "warning";
+    case "debt":
+    case "cancelled":
+      return "danger";
+    default:
+      return "neutral";
   }
-  if ((summary.new_bookings ?? 0) > 0) {
-    tiles.push({
-      label: "Новые записи",
-      value: String(summary.new_bookings),
-      hint: "Требуют подтверждения",
-      icon: "calendar-outline",
-      accent: "warning",
-    });
-  }
-  if (Number(summary.debt_total) > 0) {
-    tiles.push({
-      label: "Дебит клиентов",
-      value: formatMoney(summary.debt_total),
-      hint: `${summary.debtors_count ?? 0} ${plural(summary.debtors_count ?? 0, "клиент", "клиента", "клиентов")}`,
-      icon: "card-outline",
-      accent: "danger",
-    });
-  }
-  if (summary.in_progress_orders != null) {
-    tiles.push({
-      label: "В работе",
-      value: String(summary.in_progress_orders),
-      hint:
-        summary.level === "own"
-          ? "Мои заказы"
-          : `${summary.active_orders ?? 0} активных`,
-      icon: "construct-outline",
-      accent: "brand",
-    });
-  }
-  if (summary.revenue_30d != null) {
-    tiles.push({
-      label: "Выручка за 30 дней",
-      value: formatMoney(summary.revenue_30d),
-      icon: "trending-up-outline",
-      accent: "success",
-    });
-  }
-  return tiles;
 }
 
 export function TodayScreen() {
@@ -122,7 +125,6 @@ export function TodayScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [pressedKey, setPressedKey] = useState<string | null>(null);
   const [stale, setStale] = useState<CachedResult<DashboardSummary> | null>(
     null,
   );
@@ -157,10 +159,11 @@ export function TodayScreen() {
     await load();
   }, [load]);
 
-  const greeting = greetingByHour(new Date().getHours());
-  const tiles = summary ? buildTiles(summary) : [];
   const todayItems = summary?.today ?? [];
   const payroll = summary?.payroll_month ?? null;
+  const debtTotal = Number(summary?.debt_total) || 0;
+  const reviewOrders = summary?.review_orders ?? 0;
+  const newBookings = summary?.new_bookings ?? 0;
 
   const handleItemPress = (item: TodayItem) => {
     if (item.kind === "inspection") {
@@ -172,219 +175,205 @@ export function TodayScreen() {
 
   return (
     <Screen onRefresh={onRefresh} refreshing={refreshing}>
-      <View className="mb-4 flex-row items-start justify-between">
-        <View>
-          <Text className="text-2xl font-bold" style={{ color: colors.ink }}>
-            {greeting}
-          </Text>
-          <Text className="mt-0.5 text-sm" style={{ color: colors.inkMuted }}>
-            Рабочий стол автосервиса
-          </Text>
-        </View>
-        <View className="flex-row items-center gap-2">
-          {stale ? <StaleDataBadge fetchedAt={stale.fetchedAt} /> : null}
-          <NotificationsBell />
-        </View>
-      </View>
+      <ScreenHeader
+        title="Сегодня"
+        subtitle={
+          summary?.level === "own"
+            ? `${todaySubtitle()} · мои заказы`
+            : todaySubtitle()
+        }
+        right={
+          <View className="ml-3 mt-1 flex-row items-center gap-2">
+            {stale ? <StaleDataBadge fetchedAt={stale.fetchedAt} /> : null}
+            <NotificationsBell />
+          </View>
+        }
+      />
 
       {loading ? (
-        <SkeletonRows count={4} />
-      ) : error && !summary ? (
-        <View className="items-center gap-3 pt-10">
-          <Ionicons
-            name="cloud-offline-outline"
-            size={40}
-            color={colors.inkFaint}
-          />
-          <Text className="text-sm" style={{ color: colors.inkMuted }}>
-            {error}
-          </Text>
-          <Pressable
-            onPress={() => {
-              setLoading(true);
-              void load();
-            }}
-            className="rounded-xl px-4 py-2.5"
-            style={{ backgroundColor: colors.brandSoft }}
-          >
-            <Text
-              className="text-sm font-medium"
-              style={{ color: colors.brand }}
-            >
-              Повторить
-            </Text>
-          </Pressable>
+        <View className="mt-6">
+          <SkeletonRows count={4} />
         </View>
+      ) : error && !summary ? (
+        <EmptyState
+          icon={<CloudOff size={36} color={colors.inkFaint} />}
+          title="Нет данных"
+          subtitle={error}
+          actionTitle="Повторить"
+          onAction={() => {
+            setLoading(true);
+            void load();
+          }}
+        />
       ) : summary ? (
-        <View className="gap-5">
-          {tiles.length > 0 ? (
-            <View>
-              <Text
-                className="mb-2 text-xs font-semibold uppercase"
-                style={{ color: colors.inkMuted }}
-              >
-                Требует внимания
-              </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {tiles.map((tile) => (
-                  <Pressable
-                    key={tile.label}
-                    onPressIn={() => setPressedKey(tile.label)}
-                    onPressOut={() => setPressedKey(null)}
-                    className="min-w-[46%] flex-1 rounded-xl p-3"
-                    style={{
-                      backgroundColor: colors.surfaceSubtle,
-                      opacity: pressedKey === tile.label ? 0.7 : 1,
-                    }}
-                  >
-                    <View className="flex-row items-center gap-1.5">
-                      <Ionicons
-                        name={tile.icon}
-                        size={14}
-                        color={
-                          tile.accent === "warning"
-                            ? colors.warning
-                            : tile.accent === "danger"
-                              ? colors.danger
-                              : tile.accent === "success"
-                                ? colors.success
-                                : colors.brand
-                        }
-                      />
-                      <Text
-                        className="text-xs"
-                        style={{ color: colors.inkMuted }}
-                        numberOfLines={1}
-                      >
-                        {tile.label}
-                      </Text>
-                    </View>
-                    <Text
-                      className="mt-1 text-xl font-bold"
-                      style={{ color: colors.ink }}
-                    >
-                      {tile.value}
-                    </Text>
-                    {tile.hint ? (
-                      <Text
-                        className="text-xs"
-                        style={{ color: colors.inkFaint }}
-                        numberOfLines={1}
-                      >
-                        {tile.hint}
-                      </Text>
-                    ) : null}
-                  </Pressable>
-                ))}
+        <View className="mt-5 gap-2.5">
+          <View className="flex-row gap-2">
+            <StatCard
+              value={String(todayItems.length)}
+              label="записей"
+              tone="brand"
+              style={{ flex: 1 }}
+            />
+            <StatCard
+              value={String(summary.in_progress_orders ?? 0)}
+              label="в работе"
+              tone="warning"
+              style={{ flex: 1 }}
+            />
+            <StatCard
+              value={formatMoney(debtTotal)}
+              label="долг"
+              tone={debtTotal > 0 ? "danger" : "ink"}
+              style={{ flex: 1 }}
+            />
+          </View>
+
+          {reviewOrders > 0 || newBookings > 0 ? (
+            <PressableScale
+              onPress={() =>
+                navigation.navigate(reviewOrders > 0 ? "Orders" : "Bookings")
+              }
+              className="flex-row items-center justify-between px-4 py-3.5"
+              style={{
+                backgroundColor: "#fef3c7",
+                borderRadius: 17,
+              }}
+            >
+              <View className="min-w-0 flex-1">
+                <Text
+                  style={{
+                    color: colors.warning,
+                    fontSize: 15,
+                    lineHeight: 20,
+                    fontWeight: "800",
+                  }}
+                >
+                  {reviewOrders > 0
+                    ? `${reviewOrders} ${plural(reviewOrders, "заказ", "заказа", "заказов")} на проверке`
+                    : `${newBookings} ${plural(newBookings, "новая запись", "новые записи", "новых записей")}`}
+                </Text>
+                <Text
+                  className="mt-0.5"
+                  style={{ color: colors.ink, fontSize: 12, lineHeight: 15 }}
+                >
+                  {debtTotal > 0
+                    ? `Общий долг: ${formatMoney(debtTotal)}`
+                    : "Требуют внимания"}
+                </Text>
               </View>
-            </View>
+              <Text
+                style={{
+                  color: colors.warning,
+                  fontSize: 11,
+                  lineHeight: 14,
+                  fontWeight: "800",
+                  marginLeft: 12,
+                }}
+              >
+                Открыть
+              </Text>
+            </PressableScale>
           ) : null}
 
           {payroll ? (
-            <View>
-              <Text
-                className="mb-2 text-xs font-semibold uppercase"
-                style={{ color: colors.inkMuted }}
-              >
-                Моя зарплата
-              </Text>
-              <Pressable
-                onPressIn={() => setPressedKey("payroll")}
-                onPressOut={() => setPressedKey(null)}
-                className="rounded-xl p-3"
-                style={{
-                  backgroundColor: colors.surfaceSubtle,
-                  opacity: pressedKey === "payroll" ? 0.7 : 1,
-                }}
-              >
+            <PressableScale
+              className="flex-row items-center px-3 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
+                minHeight: 64,
+              }}
+            >
+              <IconBubble size={40}>
+                <Coins size={20} color={colors.brand} />
+              </IconBubble>
+              <View className="ml-3 min-w-0 flex-1">
                 <Text
-                  className="text-base font-semibold"
-                  style={{ color: colors.ink }}
+                  style={{
+                    color: colors.ink,
+                    fontSize: 14.5,
+                    lineHeight: 18,
+                    fontWeight: "700",
+                  }}
                 >
-                  {formatMoney(payroll.total)}
+                  Моя зарплата · {formatMoney(payroll.total)}
                 </Text>
-              </Pressable>
-              <Text
-                className="mt-0.5 text-xs"
-                style={{ color: colors.inkMuted }}
-              >
-                Начислено за {payroll.month}.{payroll.year} ·{" "}
-                {payroll.completed_orders}{" "}
-                {plural(payroll.completed_orders, "заказ", "заказа", "заказов")}
-              </Text>
-            </View>
+                <Text
+                  className="mt-0.5"
+                  style={{
+                    color: colors.inkMuted,
+                    fontSize: 11.5,
+                    lineHeight: 14,
+                  }}
+                  numberOfLines={1}
+                >
+                  Начислено за {payroll.month}.{payroll.year} ·{" "}
+                  {payroll.completed_orders}{" "}
+                  {plural(
+                    payroll.completed_orders,
+                    "заказ",
+                    "заказа",
+                    "заказов",
+                  )}
+                </Text>
+              </View>
+            </PressableScale>
           ) : null}
 
           <View>
-            <Text
-              className="mb-2 text-xs font-semibold uppercase"
-              style={{ color: colors.inkMuted }}
-            >
-              {summary.level === "own" ? "Мои заказы сегодня" : "Сегодня"}
-            </Text>
+            <SectionHeader title="Лента дня" />
             {todayItems.length === 0 ? (
-              <View
-                className="items-center rounded-xl p-6"
-                style={{ backgroundColor: colors.surfaceSubtle }}
-              >
-                <Ionicons
-                  name="calendar-clear-outline"
-                  size={32}
-                  color={colors.inkFaint}
-                />
-                <Text
-                  className="mt-2 text-sm"
-                  style={{ color: colors.inkMuted }}
-                >
-                  Записей нет
-                </Text>
-              </View>
+              <EmptyState
+                icon={<Calendar size={32} color={colors.inkFaint} />}
+                title="Записей нет"
+                subtitle="На сегодня ничего не запланировано"
+              />
             ) : (
               <View className="gap-2">
                 {todayItems.map((item) => (
                   <PressableScale
                     key={`${item.kind}-${item.id}`}
                     onPress={() => handleItemPress(item)}
-                    className="flex-row items-center gap-3 rounded-xl p-3"
-                    style={{ backgroundColor: colors.surfaceSubtle }}
+                    className="flex-row items-center px-3 py-3"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderWidth: 1,
+                      borderColor: colors.line,
+                      borderRadius: 17,
+                      minHeight: 68,
+                    }}
                   >
-                    <Text
-                      className="w-12 text-sm font-semibold"
-                      style={{ color: colors.ink }}
-                    >
-                      {formatTime(item.scheduled_at) || "—"}
-                    </Text>
-                    <View className="min-w-0 flex-1">
+                    <IconBubble size={40}>
+                      {item.kind === "inspection" ? (
+                        <Calendar size={20} color={colors.brand} />
+                      ) : (
+                        <ClipboardList size={20} color={colors.brand} />
+                      )}
+                    </IconBubble>
+                    <View className="ml-3 min-w-0 flex-1">
                       <View className="flex-row items-center gap-2">
                         <Text
-                          className="text-sm font-medium"
-                          style={{ color: colors.ink }}
+                          style={{
+                            color: colors.ink,
+                            fontSize: 14.5,
+                            lineHeight: 18,
+                            fontWeight: "700",
+                          }}
                           numberOfLines={1}
                         >
+                          {formatTime(item.scheduled_at) || "—"} ·{" "}
                           {item.client_name || "—"}
                         </Text>
-                        <View
-                          className="rounded-full px-2 py-0.5"
-                          style={{
-                            backgroundColor: orderStatusSoft(
-                              colors,
-                              item.status,
-                            ),
-                          }}
-                        >
-                          <Text
-                            className="text-[10px] font-medium"
-                            style={{
-                              color: orderStatusColor(colors, item.status),
-                            }}
-                          >
-                            {orderStatusLabel(item.status)}
-                          </Text>
-                        </View>
                       </View>
                       <Text
-                        className="mt-0.5 text-xs"
-                        style={{ color: colors.inkMuted }}
+                        className="mt-0.5"
+                        style={{
+                          color: colors.inkMuted,
+                          fontSize: 11.5,
+                          lineHeight: 14,
+                        }}
                         numberOfLines={1}
                       >
                         {item.kind === "inspection"
@@ -394,10 +383,58 @@ export function TodayScreen() {
                         {item.work_zone_name ? ` · ${item.work_zone_name}` : ""}
                       </Text>
                     </View>
+                    <Badge
+                      title={orderStatusLabel(item.status)}
+                      variant={statusBadgeVariant(item.status)}
+                      style={{ marginLeft: 8 }}
+                    />
+                    <ChevronRight
+                      size={18}
+                      color={colors.inkMuted}
+                      style={{ marginLeft: 6 }}
+                    />
                   </PressableScale>
                 ))}
               </View>
             )}
+          </View>
+
+          <View>
+            <SectionHeader title="Быстрые действия" />
+            <View className="flex-row gap-2">
+              {(
+                [
+                  { label: "Запись", route: "BookingNew" },
+                  { label: "Заказ", route: "OrderForm" },
+                  { label: "Оплата", route: "Finance" },
+                ] as const
+              ).map((q) => (
+                <PressableScale
+                  key={q.label}
+                  onPress={() => navigation.navigate(q.route)}
+                  className="flex-1 flex-row items-center justify-center gap-1.5"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                    borderRadius: 15,
+                    height: 54,
+                  }}
+                >
+                  <Plus size={16} color={colors.brand} />
+                  <Text
+                    style={{
+                      color: colors.brand,
+                      fontSize: 12,
+                      lineHeight: 15,
+                      fontWeight: "800",
+                    }}
+                  >
+                    {q.label}
+                  </Text>
+                </PressableScale>
+              ))}
+            </View>
           </View>
         </View>
       ) : null}
