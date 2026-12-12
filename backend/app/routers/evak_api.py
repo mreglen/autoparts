@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.security import get_password_hash
 from app.db.database import get_db
 from app.models.evak import EvakCompany, EvakExpense, EvakRide, EvakTruck, EvakUser
+from app.models.user import User
 from app.schemas.evak import (
     EvakCompanySettingsUpdate,
     EvakDriverCreate,
@@ -131,6 +132,9 @@ def create_driver(payload: EvakDriverCreate, user: EvakUser = Depends(require_ev
     username = payload.username.strip().lower()
     if db.query(EvakUser).filter(EvakUser.username == username).first():
         raise HTTPException(status_code=400, detail="Пользователь с таким логином уже существует")
+    sg_user = db.query(User).filter(func.lower(User.email) == username).first() if "@" in username else None
+    if sg_user and (sg_user.is_director or sg_user.is_admin):
+        raise HTTPException(status_code=400, detail="Этот email зарезервирован для входа администратора")
     driver = EvakUser(
         company_id=user.company_id,
         username=username,

@@ -1,7 +1,7 @@
 import unittest
 from decimal import Decimal
 
-from fastapi import Depends, FastAPI
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -9,11 +9,12 @@ from sqlalchemy.pool import StaticPool
 
 import app.models  # noqa: F401
 from app.core.auth import get_current_user
+from app.core.security import get_password_hash
 from app.db.database import get_db
 from app.models.evak import EvakCompany, EvakExpense, EvakRide, EvakSsoToken, EvakTruck, EvakUser
 from app.models.user import User
 from app.routers import evak_api, evak_auth, evak_geo
-from app.utils.evak_auth import create_evak_token, decode_evak_token
+from app.utils.evak_auth import decode_evak_token
 from app.routers.evak_geo import haversine_km
 
 
@@ -58,53 +59,105 @@ class EvakApiTests(unittest.TestCase):
         self._rl_patch.start()
         self.addCleanup(self._rl_patch.stop)
 
-    def register_company(self, username="owner", company="ЭвакТранс"):
-        resp = self.client.post("/api/evak/auth/register-company", json={
-            "company_name": company,
-            "username": username,
-            "password": "secret123",
-            "first_name": "Иван",
-            "last_name": "Петров",
-        })
+    def create_sg_user(self, user_id=1, email="owner@test.ru", password="secret123"):
+        db = self.Session()
+        db.add(User(
+            id=user_id,
+            public_code=f"U{user_id:09d}"[:10],
+            email=email,
+            first_name="Иван",
+            last_name="Петров",
+            is_director=True,
+            hashed_password=get_password_hash(password),
+        ))
+        db.commit()
+        db.close()
+
+    def login_admin(self, user_id=1, email="owner@test.ru", password="secret123"):
+        self.create_sg_user(user_id=user_id, email=email, password=password)
+        resp = self.client.post("/api/evak/auth/login", json={"username": email, "password": password})
         assert resp.status_code == 200, resp.text
         return resp.json()
 
     def auth_headers(self, token):
         return {"Authorization": f"Bearer {token}"}
 
-    def test_register_and_login(self):
-        data = self.register_company()
+    def test_admin_login_provisions_account(self):
+        data = self.login_admin()
         self.assertEqual(data["user"]["role"], "admin")
-        self.assertEqual(data["user"]["company_name"], "ЭвакТранс")
+        self.assertEqual(data["user"]["username"], "owner@test.ru")
         self.assertTrue(data["access_token"])
 
-        resp = self.client.post("/api/evak/auth/login", json={"username": "owner", "password": "secret123"})
+        resp = self.client.post("/api/evak/auth/login", json={"username": "owner@test.ru", "password": "secret123"})
         self.assertEqual(resp.status_code, 200)
-        resp = self.client.post("/api/evak/auth/login", json={"username": "owner", "password": "wrong"})
+        resp = self.client.post("/api/evak/auth/login", json={"username": "owner@test.ru", "password": "wrong"})
         self.assertEqual(resp.status_code, 401)
 
         resp = self.client.get("/api/evak/auth/me", headers=self.auth_headers(data["access_token"]))
         self.assertEqual(resp.status_code, 200)
-        self.assertEqual(resp.json()["username"], "owner")
+        self.assertEqual(resp.json()["username"], "owner@test.ru")
 
     def test_token_kind(self):
-        data = self.register_company()
+        data = self.login_admin()
         payload = decode_evak_token(data["access_token"])
         self.assertIsNotNone(payload)
         self.assertEqual(payload["kind"], "evak")
         self.assertEqual(payload["role"], "admin")
         self.assertIsNone(decode_evak_token("garbage"))
 
-    def test_duplicate_username_rejected(self):
-        self.register_company()
+    def test_public_registration_removed(self):
         resp = self.client.post("/api/evak/auth/register-company", json={
-            "company_name": "Другая", "username": "OWNER", "password": "secret123",
+            "company_name": "Другая", "username": "owner@test.ru", "password": "secret123",
         })
-        self.assertEqual(resp.status_code, 400)
+        self.assertEqual(resp.status_code, 404)
+
+    def test_unlinked_legacy_admin_cannot_login(self):
+        db = self.Session()
+        company = EvakCompany(name="Старая компания")
+        db.add(company)
+        db.flush()
+        db.add(EvakUser(
+            company_id=company.id,
+            username="legacy@test.ru",
+            password_hash=get_password_hash("secret123"),
+            role="admin",
+            is_active=True,
+        ))
+        db.commit()
+        db.close()
+
+        resp = self.client.post("/api/evak/auth/login", json={"username": "legacy@test.ru", "password": "secret123"})
+        self.assertEqual(resp.status_code, 401)
+
+    def test_legacy_sso_admin_login_with_sg_email(self):
+        self.create_sg_user(user_id=5, email="linked@test.ru", password="mainpass")
+        db = self.Session()
+        company = EvakCompany(name="Компания SSO")
+        db.add(company)
+        db.flush()
+        db.add(EvakUser(
+            company_id=company.id,
+            username="sg5",
+            password_hash=get_password_hash("random-old-password"),
+            role="admin",
+            linked_sg_user_id=5,
+            is_active=True,
+        ))
+        db.commit()
+        db.close()
+
+        resp = self.client.post("/api/evak/auth/login", json={"username": "linked@test.ru", "password": "mainpass"})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(resp.json()["user"]["username"], "linked@test.ru")
 
     def test_driver_crud_and_role_protection(self):
-        data = self.register_company()
+        data = self.login_admin()
         headers = self.auth_headers(data["access_token"])
+
+        resp = self.client.post("/api/evak/drivers", json={
+            "username": "owner@test.ru", "password": "driverpass",
+        }, headers=headers)
+        self.assertEqual(resp.status_code, 400)
 
         resp = self.client.post("/api/evak/drivers", json={
             "username": "driver1", "password": "driverpass", "first_name": "Сергей",
@@ -134,7 +187,7 @@ class EvakApiTests(unittest.TestCase):
         self.assertEqual(resp.json()["driver_user_id"], driver_id)
 
     def test_ride_lifecycle_and_price_from_tariff(self):
-        data = self.register_company()
+        data = self.login_admin()
         headers = self.auth_headers(data["access_token"])
 
         resp = self.client.post("/api/evak/rides", json={
@@ -162,7 +215,7 @@ class EvakApiTests(unittest.TestCase):
         self.assertIsNone(resp.json())
 
     def test_expenses_and_dashboard(self):
-        data = self.register_company()
+        data = self.login_admin()
         headers = self.auth_headers(data["access_token"])
 
         ride_resp = self.client.post("/api/evak/rides", json={
@@ -209,8 +262,8 @@ class EvakApiTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
 
     def test_company_isolation(self):
-        first = self.register_company(username="owner1", company="Компания 1")
-        second = self.register_company(username="owner2", company="Компания 2")
+        first = self.login_admin(user_id=1, email="owner1@test.ru")
+        second = self.login_admin(user_id=2, email="owner2@test.ru")
         h1 = self.auth_headers(first["access_token"])
         h2 = self.auth_headers(second["access_token"])
 
@@ -219,7 +272,7 @@ class EvakApiTests(unittest.TestCase):
         self.assertEqual(resp.json(), [])
 
     def test_driver_sees_only_own_rides(self):
-        data = self.register_company()
+        data = self.login_admin()
         headers = self.auth_headers(data["access_token"])
         self.client.post("/api/evak/drivers", json={"username": "drv1", "password": "driverpass"}, headers=headers)
         self.client.post("/api/evak/drivers", json={"username": "drv2", "password": "driverpass"}, headers=headers)
@@ -250,7 +303,7 @@ class EvakApiTests(unittest.TestCase):
         self.assertIn("/эвакуатор/sso?token=", resp.json()["sso_url"])
 
         db = self.Session()
-        db.add(User(id=777, public_code="TST777", email="director@test.ru", first_name="Директор", last_name="Тестов", is_director=True))
+        db.add(User(id=777, public_code="TST777", email="director@test.ru", first_name="Директор", last_name="Тестов", is_director=True, hashed_password=get_password_hash("directorpass")))
         db.commit()
         db.close()
 
@@ -258,7 +311,23 @@ class EvakApiTests(unittest.TestCase):
         self.assertEqual(resp.status_code, 200, resp.text)
         data = resp.json()
         self.assertEqual(data["user"]["role"], "admin")
+        self.assertEqual(data["user"]["username"], "director@test.ru")
         self.assertEqual(data["user"]["company_name"], "Автосервис Тест")
+
+        resp = self.client.post("/api/evak/auth/login", json={"username": "director@test.ru", "password": "directorpass"})
+        self.assertEqual(resp.status_code, 200, resp.text)
+        resp = self.client.post("/api/evak/auth/login", json={"username": "director@test.ru", "password": "wrong"})
+        self.assertEqual(resp.status_code, 401)
+
+        db = self.Session()
+        sg_user = db.query(User).filter(User.id == 777).first()
+        sg_user.hashed_password = get_password_hash("newpass")
+        db.commit()
+        db.close()
+        resp = self.client.post("/api/evak/auth/login", json={"username": "director@test.ru", "password": "directorpass"})
+        self.assertEqual(resp.status_code, 401)
+        resp = self.client.post("/api/evak/auth/login", json={"username": "director@test.ru", "password": "newpass"})
+        self.assertEqual(resp.status_code, 200)
 
         resp = self.client.post("/api/evak/sso/exchange", json={"token": token})
         self.assertEqual(resp.status_code, 401)

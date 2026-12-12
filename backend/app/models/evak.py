@@ -24,7 +24,7 @@ class EvakUser(Base):
 
     id = Column(Integer, primary_key=True)
     company_id = Column(Integer, ForeignKey("evak_companies.id"), nullable=False, index=True)
-    username = Column(String(64), nullable=False, unique=True, index=True)
+    username = Column(String(255), nullable=False, unique=True, index=True)
     password_hash = Column(String(255), nullable=False)
     first_name = Column(String(120), nullable=True)
     last_name = Column(String(120), nullable=True)

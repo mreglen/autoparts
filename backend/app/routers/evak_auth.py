@@ -1,8 +1,10 @@
-"""Авторизация и регистрация продукта «Эвакуатор» + SSO из кабинета автосервиса."""
+"""Авторизация продукта «Эвакуатор» + SSO из кабинета автосервиса."""
 import secrets
 from datetime import datetime, timedelta
+from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -13,12 +15,11 @@ from app.models.user import User
 from app.schemas.evak import (
     EvakLoginRequest,
     EvakLoginResponse,
-    EvakRegisterCompanyRequest,
     EvakSsoExchangeRequest,
     EvakSsoMintResponse,
     EvakUserResponse,
 )
-from app.utils.evak_auth import create_evak_token, evak_user_display_name, get_evak_user
+from app.utils.evak_auth import create_evak_token, get_evak_user
 from app.utils.rate_limit import check_rate_limit, client_ip
 
 router = APIRouter(prefix="/evak/auth", tags=["EvakAuth"])
@@ -45,34 +46,71 @@ def build_login_response(user: EvakUser) -> EvakLoginResponse:
     return EvakLoginResponse(access_token=create_evak_token(user), user=evak_user_response(user))
 
 
-@router.post("/register-company", response_model=EvakLoginResponse)
-def register_company(payload: EvakRegisterCompanyRequest, request: Request, db: Session = Depends(get_db)):
-    rl = check_rate_limit(key=f"evak-register:{client_ip(request)}", max_requests=10, window_seconds=3600)
-    if not rl.allowed:
-        raise HTTPException(status_code=429, detail="Слишком много регистраций. Попробуйте позже.")
+def normalize_username(value: str) -> str:
+    return value.strip().lower()
 
-    username = payload.username.strip().lower()
-    if db.query(EvakUser).filter(EvakUser.username == username).first():
-        raise HTTPException(status_code=400, detail="Пользователь с таким логином уже существует")
 
-    company = EvakCompany(name=payload.company_name.strip(), phone=payload.phone)
+def can_admin_evak(sg_user: User) -> bool:
+    return bool(sg_user and (sg_user.is_director or sg_user.is_admin))
+
+
+def sync_linked_admin_identity(evak_user: EvakUser, sg_user: User, db: Session) -> None:
+    email = normalize_username(sg_user.email or "")
+    if email and evak_user.username != email:
+        conflict = db.query(EvakUser).filter(
+            EvakUser.username == email,
+            EvakUser.id != evak_user.id,
+        ).first()
+        if not conflict:
+            evak_user.username = email
+    evak_user.first_name = sg_user.first_name
+    evak_user.last_name = sg_user.last_name
+    evak_user.phone = sg_user.phone
+
+
+def get_or_create_linked_admin(db: Session, sg_user: User, organization_name: Optional[str] = None) -> EvakUser:
+    evak_user = db.query(EvakUser).filter(EvakUser.linked_sg_user_id == sg_user.id).first()
+    if evak_user:
+        sync_linked_admin_identity(evak_user, sg_user, db)
+        return evak_user
+
+    email = normalize_username(sg_user.email or "")
+    if not email:
+        raise HTTPException(status_code=400, detail="У пользователя не указан email")
+    conflict = db.query(EvakUser).filter(EvakUser.username == email).first()
+    if conflict:
+        raise HTTPException(status_code=409, detail="Этот email уже используется как логин в сервисе эвакуатора")
+
+    company_name = organization_name or (sg_user.organization.name if sg_user.organization_id and sg_user.organization else None) or "Моя компания"
+    company = EvakCompany(name=company_name.strip())
     db.add(company)
     db.flush()
 
-    user = EvakUser(
+    evak_user = EvakUser(
         company_id=company.id,
-        username=username,
-        password_hash=get_password_hash(payload.password),
-        first_name=payload.first_name,
-        last_name=payload.last_name,
-        phone=payload.phone,
+        username=email,
+        password_hash=get_password_hash(secrets.token_urlsafe(24)),
+        first_name=sg_user.first_name,
+        last_name=sg_user.last_name,
+        phone=sg_user.phone,
         role="admin",
+        linked_sg_user_id=sg_user.id,
         is_active=True,
     )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    return build_login_response(user)
+    db.add(evak_user)
+    db.flush()
+    return evak_user
+
+
+def verify_evak_password(db: Session, user: EvakUser, password: str) -> bool:
+    if user.role != "admin":
+        return verify_password(password, user.password_hash)
+    if not user.linked_sg_user_id:
+        return False
+    sg_user = db.query(User).filter(User.id == user.linked_sg_user_id).first()
+    if not sg_user or not can_admin_evak(sg_user) or not sg_user.hashed_password:
+        return False
+    return verify_password(password, sg_user.hashed_password)
 
 
 @router.post("/login", response_model=EvakLoginResponse)
@@ -82,12 +120,27 @@ def login(payload: EvakLoginRequest, request: Request, db: Session = Depends(get
     if not rl.allowed:
         raise HTTPException(status_code=429, detail="Слишком много попыток входа. Подождите немного.")
 
-    username = payload.username.strip().lower()
-    user = db.query(EvakUser).filter(EvakUser.username == username).first()
-    if not user or not verify_password(payload.password, user.password_hash):
+    username = normalize_username(payload.username)
+    sg_user = db.query(User).filter(func.lower(User.email) == username).first() if "@" in username else None
+    user = None
+    if sg_user and can_admin_evak(sg_user):
+        user = db.query(EvakUser).filter(EvakUser.linked_sg_user_id == sg_user.id).first()
+    if not user:
+        user = db.query(EvakUser).filter(EvakUser.username == username).first()
+
+    if not user and sg_user and can_admin_evak(sg_user) and sg_user.hashed_password and verify_password(payload.password, sg_user.hashed_password):
+        user = get_or_create_linked_admin(db, sg_user)
+    elif not user or not verify_evak_password(db, user, payload.password):
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Учётная запись отключена")
+    if user.role == "admin" and user.linked_sg_user_id:
+        linked_sg_user = db.query(User).filter(User.id == user.linked_sg_user_id).first()
+        if linked_sg_user:
+            sync_linked_admin_identity(user, linked_sg_user, db)
+    db.commit()
+    db.refresh(user)
     return build_login_response(user)
 
 
@@ -128,34 +181,10 @@ def sso_exchange(payload: EvakSsoExchangeRequest, db: Session = Depends(get_db))
     if not sg_user:
         raise HTTPException(status_code=401, detail="Пользователь не найден")
 
-    evak_user = db.query(EvakUser).filter(EvakUser.linked_sg_user_id == sg_user.id).first()
-    if not evak_user:
-        company = EvakCompany(name=(row.organization_name or "Моя компания").strip())
-        db.add(company)
-        db.flush()
-
-        base_username = f"sg{sg_user.id}"
-        username = base_username
-        suffix = 1
-        while db.query(EvakUser).filter(EvakUser.username == username).first():
-            suffix += 1
-            username = f"{base_username}_{suffix}"
-
-        evak_user = EvakUser(
-            company_id=company.id,
-            username=username,
-            # пароль не используется — вход только через SSO, но хэш обязателен
-            password_hash=get_password_hash(secrets.token_urlsafe(24)),
-            first_name=sg_user.first_name,
-            last_name=sg_user.last_name,
-            phone=sg_user.phone,
-            role="admin",
-            linked_sg_user_id=sg_user.id,
-            is_active=True,
-        )
-        db.add(evak_user)
-        db.flush()
-    elif not evak_user.is_active:
+    if not can_admin_evak(sg_user):
+        raise HTTPException(status_code=403, detail="Переход доступен только директору организации")
+    evak_user = get_or_create_linked_admin(db, sg_user, row.organization_name)
+    if not evak_user.is_active:
         raise HTTPException(status_code=403, detail="Учётная запись отключена")
 
     row.used_at = now

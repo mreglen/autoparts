@@ -5,15 +5,6 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
-class EvakRegisterCompanyRequest(BaseModel):
-    company_name: str = Field(min_length=2, max_length=255)
-    username: str = Field(min_length=3, max_length=64)
-    password: str = Field(min_length=6, max_length=128)
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
-    phone: Optional[str] = None
-
-
 class EvakLoginRequest(BaseModel):
     username: str
     password: str

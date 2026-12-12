@@ -8,42 +8,28 @@ const labelClass = 'mb-1.5 block text-[13px] font-medium text-ink-soft';
 
 export default function EvakLoginPage() {
     const navigate = useNavigate();
-    const [mode, setMode] = useState('login'); // login | register
-    const [form, setForm] = useState({ username: '', password: '', company_name: '', first_name: '', last_name: '', phone: '' });
+    const [form, setForm] = useState({ username: '', password: '' });
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
     const set = (key) => (e) => setForm((prev) => ({ ...prev, [key]: e.target.value }));
-
-    const handleAuthResponse = (data) => {
-        if (data?.user?.role === 'driver') {
-            setError('Вы зарегистрированы как водитель. Водители работают в мобильном приложении — вход в админ-панель недоступен.');
-            return;
-        }
-        setEvakToken(data.access_token);
-        navigate(EVAK_PATH_ADMIN, { replace: true });
-    };
 
     const submit = async (e) => {
         e.preventDefault();
         setError('');
         setLoading(true);
         try {
-            const data = mode === 'login'
-                ? await evakApi('/auth/login', { method: 'POST', auth: false, body: { username: form.username, password: form.password } })
-                : await evakApi('/auth/register-company', {
-                    method: 'POST',
-                    auth: false,
-                    body: {
-                        company_name: form.company_name,
-                        username: form.username,
-                        password: form.password,
-                        first_name: form.first_name || undefined,
-                        last_name: form.last_name || undefined,
-                        phone: form.phone || undefined,
-                    },
-                });
-            handleAuthResponse(data);
+            const data = await evakApi('/auth/login', {
+                method: 'POST',
+                auth: false,
+                body: { username: form.username, password: form.password },
+            });
+            if (data?.user?.role === 'driver') {
+                setError('Это учётная запись водителя. Водители работают в мобильном приложении — вход в админ-панель недоступен.');
+                return;
+            }
+            setEvakToken(data.access_token);
+            navigate(EVAK_PATH_ADMIN, { replace: true });
         } catch (err) {
             setError(err.message || 'Ошибка входа');
         } finally {
@@ -61,51 +47,30 @@ export default function EvakLoginPage() {
                 </div>
 
                 <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
-                    <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-surface-subtle p-1">
-                        {[['login', 'Вход'], ['register', 'Регистрация']].map(([key, label]) => (
-                            <button
-                                key={key}
-                                type="button"
-                                onClick={() => { setMode(key); setError(''); }}
-                                className={`rounded-lg py-2 text-sm font-semibold transition ${
-                                    mode === key ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'
-                                }`}
-                            >
-                                {label}
-                            </button>
-                        ))}
-                    </div>
-
                     <form onSubmit={submit} className="space-y-4">
-                        {mode === 'register' && (
-                            <>
-                                <div>
-                                    <label className={labelClass}>Название компании</label>
-                                    <input className={inputClass} value={form.company_name} onChange={set('company_name')} required placeholder="ЭвакТранс" />
-                                </div>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <div>
-                                        <label className={labelClass}>Имя</label>
-                                        <input className={inputClass} value={form.first_name} onChange={set('first_name')} />
-                                    </div>
-                                    <div>
-                                        <label className={labelClass}>Фамилия</label>
-                                        <input className={inputClass} value={form.last_name} onChange={set('last_name')} />
-                                    </div>
-                                </div>
-                                <div>
-                                    <label className={labelClass}>Телефон</label>
-                                    <input className={inputClass} value={form.phone} onChange={set('phone')} placeholder="+7 …" />
-                                </div>
-                            </>
-                        )}
                         <div>
-                            <label className={labelClass}>Логин</label>
-                            <input className={inputClass} value={form.username} onChange={set('username')} required autoComplete="username" />
+                            <label className={labelClass}>Email администратора</label>
+                            <input
+                                type="email"
+                                className={inputClass}
+                                value={form.username}
+                                onChange={set('username')}
+                                required
+                                autoComplete="username"
+                                placeholder="name@example.ru"
+                            />
                         </div>
                         <div>
                             <label className={labelClass}>Пароль</label>
-                            <input type="password" className={inputClass} value={form.password} onChange={set('password')} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+                            <input
+                                type="password"
+                                className={inputClass}
+                                value={form.password}
+                                onChange={set('password')}
+                                required
+                                autoComplete="current-password"
+                                placeholder="Пароль от кабинета «Свой Гараж»"
+                            />
                         </div>
 
                         {error && (
@@ -119,11 +84,13 @@ export default function EvakLoginPage() {
                             disabled={loading}
                             className="w-full rounded-xl bg-brand-600 py-3.5 text-[16px] font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
                         >
-                            {loading ? 'Подождите…' : mode === 'login' ? 'Войти' : 'Создать компанию'}
+                            {loading ? 'Подождите…' : 'Войти'}
                         </button>
                     </form>
                 </div>
-                <p className="mt-6 text-center text-xs text-ink-faint">Админ-панель для владельцев эвакуаторов</p>
+                <p className="mt-6 text-center text-xs text-ink-faint">
+                    Вход администратора — по email и паролю от кабинета «Свой Гараж». Водители работают в мобильном приложении.
+                </p>
             </div>
         </div>
     );

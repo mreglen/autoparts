@@ -1,7 +1,7 @@
-"""Авторизация продукта «Эвакуатор» — полностью отдельная от основной.
+"""Авторизация продукта «Эвакуатор».
 
-Свои пользователи (evak_users), свои JWT (kind='evak'), никакой связи с
-user_sessions основного сайта.
+Свои пользователи (evak_users) и JWT (kind='evak'); пароль администратора
+проверяется через связанный аккаунт основного сайта, без user_sessions.
 """
 from datetime import datetime, timedelta
 from typing import Optional
