@@ -35,7 +35,7 @@ class RepairOrderStatusTimestampTests(unittest.TestCase):
         self.assertEqual(order.status_completed_at, fixed_at)
         self.assertEqual(order.scheduled_end_at, datetime(2026, 8, 1, 10, 0, 0))
 
-    def test_completed_fills_missing_end_date(self):
+    def test_completed_keeps_missing_end_date_empty(self):
         order = MagicMock()
         order.status_completed_at = None
         order.scheduled_end_at = None
@@ -43,7 +43,8 @@ class RepairOrderStatusTimestampTests(unittest.TestCase):
 
         record_repair_order_status_timestamp(order, "completed", at=fixed_at)
 
-        self.assertEqual(order.scheduled_end_at, fixed_at)
+        self.assertEqual(order.status_completed_at, fixed_at)
+        self.assertIsNone(order.scheduled_end_at)
 
     def test_record_ignores_unknown_status(self):
         order = MagicMock(spec=[])

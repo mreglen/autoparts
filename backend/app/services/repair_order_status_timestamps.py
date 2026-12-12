@@ -33,6 +33,3 @@ def record_repair_order_status_timestamp(
     # UTC-значение здесь означалось бы как МСК и уехало на 3 часа назад.
     timestamp = at or datetime.now()
     setattr(order, field_name, timestamp)
-    if normalized in ("done", "completed") and order.scheduled_end_at is None:
-        # Дата окончания = момент выполнения/закрытия, только если её не выставили вручную
-        order.scheduled_end_at = timestamp
