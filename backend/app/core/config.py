@@ -104,6 +104,7 @@ class Settings(BaseSettings):
     SITEMAP_REBUILD_HOUR_UTC: int = 3
 
     # SEO new parts: Rossko sync (создание карточек) и sitemap export
+    NEW_PARTS_SEO_SYNC_ENABLED: bool = True
     NEW_PARTS_SEO_SYNC_DAILY_LIMIT: int = 1000
     NEW_PARTS_SEO_SYNC_NOT_FOUND_RETRY_DAYS: int = 7
     NEW_PARTS_SEO_SYNC_ROSSKO_DELAY_SEC: float = 0.2

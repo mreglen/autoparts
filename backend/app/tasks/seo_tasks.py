@@ -31,6 +31,10 @@ def _run_with_session_sync(sync_fn):
 
 @celery_app.task(bind=True, max_retries=1, name="seo.run_new_parts_sync_batch")
 def run_new_parts_seo_sync_batch_task(self):
+    from app.core.config import settings
+
+    if not settings.NEW_PARTS_SEO_SYNC_ENABLED:
+        return {"ok": True, "skipped": True, "reason": "disabled"}
     try:
         result = run_seo_sync_batch_sync()
         logger.info("Celery SEO sync batch finished: %s", result)
@@ -100,6 +104,10 @@ def refresh_new_parts_seo_cards_task(self):
 
 @celery_app.task(bind=True, max_retries=1, name="seo.seed_precheck_batch")
 def seed_precheck_batch_task(self):
+    from app.core.config import settings
+
+    if not settings.NEW_PARTS_SEO_SYNC_ENABLED:
+        return {"ok": True, "skipped": True, "reason": "disabled"}
     try:
         from app.services.seo_rossko_seed_service import run_seed_precheck_batch
 
@@ -114,6 +122,10 @@ def seed_precheck_batch_task(self):
 
 @celery_app.task(bind=True, max_retries=1, name="seo.tecdoc_harvest")
 def tecdoc_harvest_task(self):
+    from app.core.config import settings
+
+    if not settings.NEW_PARTS_SEO_SYNC_ENABLED:
+        return {"ok": True, "skipped": True, "reason": "disabled"}
     try:
         from app.services.tecdoc_pair_harvest_service import (
             harvest_tecdoc_cross_pairs,
@@ -135,6 +147,10 @@ def tecdoc_harvest_task(self):
 
 @celery_app.task(bind=True, max_retries=1, name="seo.seed_populate")
 def seed_populate_task(self):
+    from app.core.config import settings
+
+    if not settings.NEW_PARTS_SEO_SYNC_ENABLED:
+        return {"ok": True, "skipped": True, "reason": "disabled"}
     try:
         from app.services.seo_rossko_seed_service import populate_seed_queue_from_catalog
 

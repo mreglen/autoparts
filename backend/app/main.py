@@ -126,6 +126,7 @@ from app.db.schema_patches import (
     ensure_user_notification_preference_columns,
     ensure_user_notification_prefs_column,
     ensure_users_cabinet_access_columns,
+    ensure_evak_users_username_email_length,
     ensure_product_photo_thumb_url_column,
     ensure_rossko_settings_table,
     ensure_rossko_settings_row_defaults,
@@ -384,6 +385,7 @@ try:
     ensure_repair_order_deliveries_table()
     ensure_organization_employees_tables()
     ensure_users_cabinet_access_columns()
+    ensure_evak_users_username_email_length()
     from app.db.database import SessionLocal
     from app.services.organization_employee_sync import backfill_organization_employee_cards
 
@@ -599,46 +601,49 @@ async def startup_event():
         name="Rebuild cached products sitemap daily",
         replace_existing=True,
     )
-    scheduler.add_job(
-        func=run_new_parts_seo_sync_tick,
-        trigger=IntervalTrigger(minutes=seo_sync_interval),
-        id="new_parts_seo_sync_batch",
-        name="Rossko SEO cards micro-batch sync",
-        replace_existing=True,
-    )
+    if settings.NEW_PARTS_SEO_SYNC_ENABLED:
+        scheduler.add_job(
+            func=run_new_parts_seo_sync_tick,
+            trigger=IntervalTrigger(minutes=seo_sync_interval),
+            id="new_parts_seo_sync_batch",
+            name="Rossko SEO cards micro-batch sync",
+            replace_existing=True,
+        )
+        scheduler.add_job(
+            func=run_seo_seed_precheck_tick,
+            trigger=IntervalTrigger(minutes=seo_precheck_interval),
+            id="seo_rossko_seed_precheck",
+            name="Rossko SEO seed queue pre-check",
+            replace_existing=True,
+        )
+        scheduler.add_job(
+            func=run_seo_tecdoc_harvest,
+            trigger=CronTrigger(hour=2, minute=0),
+            id="seo_tecdoc_harvest",
+            name="Harvest TecDoc brand/article pairs for Rossko seed queue",
+            replace_existing=True,
+        )
+        scheduler.add_job(
+            func=run_seo_seed_populate,
+            trigger=CronTrigger(hour=2, minute=30),
+            id="seo_rossko_seed_populate",
+            name="Populate Rossko SEO seed queue nightly",
+            replace_existing=True,
+        )
+        scheduler.add_job(
+            func=run_seo_seed_populate,
+            trigger=CronTrigger(hour=14, minute=0),
+            id="seo_rossko_seed_populate_afternoon",
+            name="Populate Rossko SEO seed queue afternoon",
+            replace_existing=True,
+        )
+    else:
+        logger.info("Rossko SEO card generation disabled (NEW_PARTS_SEO_SYNC_ENABLED=false)")
     scheduler.add_job(
         func=run_refresh_new_parts_seo_cards,
         trigger=IntervalTrigger(hours=settings.NEW_PARTS_SEO_REFRESH_INTERVAL_HOURS),
         id="refresh_new_parts_seo_cards",
         name="Refresh Rossko SEO card prices and stock",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        func=run_seo_seed_precheck_tick,
-        trigger=IntervalTrigger(minutes=seo_precheck_interval),
-        id="seo_rossko_seed_precheck",
-        name="Rossko SEO seed queue pre-check",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        func=run_seo_tecdoc_harvest,
-        trigger=CronTrigger(hour=2, minute=0),
-        id="seo_tecdoc_harvest",
-        name="Harvest TecDoc brand/article pairs for Rossko seed queue",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        func=run_seo_seed_populate,
-        trigger=CronTrigger(hour=2, minute=30),
-        id="seo_rossko_seed_populate",
-        name="Populate Rossko SEO seed queue nightly",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        func=run_seo_seed_populate,
-        trigger=CronTrigger(hour=14, minute=0),
-        id="seo_rossko_seed_populate_afternoon",
-        name="Populate Rossko SEO seed queue afternoon",
         replace_existing=True,
     )
     scheduler.add_job(
