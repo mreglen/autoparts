@@ -375,6 +375,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
   const [updActionError, setUpdActionError] = useState('');
   const [draftMode, setDraftMode] = useState(Boolean(draftProp));
   const [sellerKind, setSellerKind] = useState(null);
+  const [pendingSellerKind, setPendingSellerKind] = useState(null);
   const [nextUpdPreview, setNextUpdPreview] = useState(null);
   const [updConfirmOpen, setUpdConfirmOpen] = useState(false);
 
@@ -433,6 +434,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
     setUpdActionError('');
     setNextUpdPreview(null);
     setSellerKind(null);
+    setPendingSellerKind(null);
     seeded.current = false;
   }, [orderId, selectedUpdId, draftMode]);
 
@@ -503,6 +505,7 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
   const handleCreateUpd = useCallback(() => {
     setUpdActionError('');
     setSellerKind(null);
+    setPendingSellerKind(null);
     seeded.current = false;
     setDraftMode(true);
   }, []);
@@ -889,13 +892,35 @@ export default function RepairOrderUpdPrintPage({ orderId: orderIdProp = null, u
             <p className="rounded-sg bg-danger-50 px-4 py-3 text-sm text-danger-700">{updActionError}</p>
           ) : null}
           <div className="grid gap-2 sm:grid-cols-2">
-            <Button type="button" onClick={() => pickSellerKind('legal')}>
-              Юрлицо
-            </Button>
-            <Button type="button" variant="secondary" onClick={() => pickSellerKind('ip')}>
-              ИП
-            </Button>
+            {[
+              { id: 'legal', label: 'Юрлицо', hint: 'ООО, АО и другие организации' },
+              { id: 'ip', label: 'ИП', hint: 'Индивидуальный предприниматель' },
+            ].map((option) => {
+              const active = pendingSellerKind === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setPendingSellerKind(option.id)}
+                  className={`rounded-lg border-2 bg-white px-4 py-3 text-left transition ${
+                    active ? 'border-black' : 'border-gray-300 hover:border-gray-500'
+                  }`}
+                >
+                  <span className={`block text-sm font-semibold ${active ? 'text-black' : 'text-gray-800'}`}>
+                    {option.label}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-gray-500">{option.hint}</span>
+                </button>
+              );
+            })}
           </div>
+          <Button
+            type="button"
+            disabled={!pendingSellerKind}
+            onClick={() => pendingSellerKind && pickSellerKind(pendingSellerKind)}
+          >
+            Подтвердить
+          </Button>
         </div>
       ) : (
       <div className="space-y-3">
