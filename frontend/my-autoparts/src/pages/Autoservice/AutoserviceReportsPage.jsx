@@ -1265,14 +1265,14 @@ export default function AutoserviceReportsPage() {
                     <tr className={autoserviceListTheadRowClass}>
                       <th className={`w-10 ${autoserviceListThClass}`} aria-hidden="true" />
                       <th className={`w-20 ${autoserviceListThClass}`}>Заказ</th>
-                      <th className={`min-w-0 ${autoserviceListThClass}`}>Клиент</th>
+                      <th className={`w-44 ${autoserviceListThClass}`}>Клиент</th>
                       <th className={`min-w-0 ${autoserviceListThClass}`}>Автомобиль</th>
-                      <th className={`w-28 whitespace-nowrap ${autoserviceListThClass}`}>Дата</th>
+                      <th className={`w-24 whitespace-nowrap ${autoserviceListThClass}`}>Дата</th>
                       <th className={`w-28 whitespace-nowrap ${autoserviceListThRightClass}`}>Сумма</th>
                       <th className={`w-24 whitespace-nowrap ${autoserviceListThRightClass}`}>Запчасти</th>
                       <th className={`w-24 whitespace-nowrap ${autoserviceListThRightClass}`}>Зарплата</th>
-                      <th className={`w-28 whitespace-nowrap ${autoserviceListThRightClass}`}>Прибыль</th>
-                      <th className={`w-28 whitespace-nowrap ${autoserviceListThRightClass}`}>Дебит</th>
+                      <th className={`w-24 whitespace-nowrap ${autoserviceListThRightClass}`}>Прибыль</th>
+                      <th className={`w-24 whitespace-nowrap ${autoserviceListThRightClass}`}>Дебит</th>
                       <th className={`w-32 ${autoserviceListThClass}`}>Статус</th>
                     </tr>
                   </thead>
@@ -1311,8 +1311,8 @@ export default function AutoserviceReportsPage() {
                             <td className={autoserviceListTdClass}>
                               <div className="w-0 min-w-full truncate text-ink-muted">{vehicleLabel(row.vehicle)}</div>
                             </td>
-                            <td className={`w-28 whitespace-nowrap ${autoserviceListTdClass} tabular-nums text-ink-muted`}>
-                              {(row.report_date || row.scheduled_at) ? formatWallClockDateTime(row.report_date || row.scheduled_at) : '—'}
+                            <td className={`w-24 whitespace-nowrap ${autoserviceListTdClass} tabular-nums text-ink-muted`}>
+                              {(row.report_date || row.scheduled_at) ? formatServerDate(row.report_date || row.scheduled_at) : '—'}
                             </td>
                             <td className={`w-28 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums font-semibold`}>
                               {formatFinanceCurrency(row.grand_total)}
@@ -1323,10 +1323,10 @@ export default function AutoserviceReportsPage() {
                             <td className={`w-24 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums text-ink-muted`}>
                               {formatFinanceCurrency(row.payroll_total)}
                             </td>
-                            <td className={`w-28 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums font-semibold`}>
+                            <td className={`w-24 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums font-semibold`}>
                               {formatFinanceCurrency(row.net_profit)}
                             </td>
-                            <td className={`w-28 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums ${Number(row.remaining_amount) > 0 ? 'text-danger-600' : 'text-ink-muted'}`}>
+                            <td className={`w-24 whitespace-nowrap ${autoserviceListTdRightClass} tabular-nums ${Number(row.remaining_amount) > 0 ? 'text-danger-600' : 'text-ink-muted'}`}>
                               {formatFinanceCurrency(row.remaining_amount)}
                             </td>
                             <td className={`w-32 !py-1 ${autoserviceListTdClass}`}>
