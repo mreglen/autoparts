@@ -5,6 +5,7 @@ import {
     evakRouteSummary,
 } from '../../utils/evakApiClient';
 import { evakCardClass, evakCategoryLabel, EvakEmpty } from './evakUi';
+import { EvakCategoryIcon, EvakTruckIcon } from './evakIcons';
 
 const PERIOD_OPTIONS = [
     ['week', 'Неделя'],
@@ -12,13 +13,11 @@ const PERIOD_OPTIONS = [
     ['all', 'Всё время'],
 ];
 
-const itemIcon = (item) => {
-    if (item.kind === 'expense') {
-        const icons = { fuel: '⛽', repair: '🔧', wash: '🧼', tires: '🛞', other: '📄' };
-        return icons[item.expense?.category] || '📄';
-    }
-    return '🚛';
-};
+const ItemIcon = ({ item }) => (
+    item.kind === 'expense'
+        ? <EvakCategoryIcon category={item.expense?.category} className="h-4 w-4 text-ink-soft" />
+        : <EvakTruckIcon className="h-4 w-4 text-ink-soft" />
+);
 
 const itemTitle = (item) => {
     if (item.kind === 'expense') return `Расход: ${evakCategoryLabel(item.expense?.category)}`;
@@ -134,8 +133,8 @@ export default function EvakHistoryPage() {
                                 const amount = itemAmount(item);
                                 return (
                                     <div key={idx} className={`${evakCardClass} flex items-center gap-3 px-4 py-3`}>
-                                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-subtle text-base">
-                                            {itemIcon(item)}
+                                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-subtle">
+                                            <ItemIcon item={item} />
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <div className="text-xs font-semibold text-ink">{itemTitle(item)}</div>

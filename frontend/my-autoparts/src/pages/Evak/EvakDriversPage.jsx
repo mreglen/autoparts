@@ -8,6 +8,7 @@ import {
     evakLabelClass,
     evakPrimaryButtonClass,
 } from './evakUi';
+import { EvakTruckIcon } from './evakIcons';
 
 const emptyDriverForm = { username: '', password: '', first_name: '', last_name: '', phone: '' };
 const emptyTruckForm = { plate_number: '', model: '', driver_user_id: '' };
@@ -175,7 +176,7 @@ export default function EvakDriversPage() {
                         {trucks.length === 0 && <EvakEmpty text="Эвакуаторов пока нет" />}
                         {trucks.map((truck) => (
                             <div key={truck.id} className="flex items-center gap-3 rounded-xl bg-surface-subtle px-3 py-2.5">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-base">🚛</div>
+                                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600"><EvakTruckIcon className="h-5 w-5" /></div>
                                 <div className="min-w-0 flex-1">
                                     <div className="text-xs font-semibold text-ink">{truck.plate_number}{truck.model ? ` · ${truck.model}` : ''}</div>
                                     <div className="text-[11px] text-ink-muted">{truck.driver_name || 'Водитель не назначен'}</div>

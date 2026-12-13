@@ -7,17 +7,25 @@ import {
     EVAK_PATH_ADMIN,
     EVAK_PATH_LOGIN,
 } from '../../utils/evakApiClient';
+import {
+    EvakDashboardIcon,
+    EvakDriversIcon,
+    EvakHistoryIcon,
+    EvakRidesIcon,
+    EvakTruckIcon,
+    EvakWalletIcon,
+} from './evakIcons';
 
 const EvakUserContext = createContext(null);
 
 export const useEvakUser = () => useContext(EvakUserContext);
 
 const NAV_ITEMS = [
-    { to: EVAK_PATH_ADMIN, end: true, icon: '▤', label: 'Дашборд' },
-    { to: `${EVAK_PATH_ADMIN}/reysy`, icon: '⌖', label: 'Рейсы' },
-    { to: `${EVAK_PATH_ADMIN}/rashody`, icon: '₽', label: 'Расходы' },
-    { to: `${EVAK_PATH_ADMIN}/istoriya`, icon: '≡', label: 'История' },
-    { to: `${EVAK_PATH_ADMIN}/voditeli`, icon: '⚲', label: 'Водители' },
+    { to: EVAK_PATH_ADMIN, end: true, icon: EvakDashboardIcon, label: 'Дашборд' },
+    { to: `${EVAK_PATH_ADMIN}/reysy`, icon: EvakRidesIcon, label: 'Рейсы' },
+    { to: `${EVAK_PATH_ADMIN}/rashody`, icon: EvakWalletIcon, label: 'Расходы' },
+    { to: `${EVAK_PATH_ADMIN}/istoriya`, icon: EvakHistoryIcon, label: 'История' },
+    { to: `${EVAK_PATH_ADMIN}/voditeli`, icon: EvakDriversIcon, label: 'Водители' },
 ];
 
 const TITLES = [
@@ -83,7 +91,9 @@ export default function EvakLayout() {
                 {/* Сайдбар */}
                 <aside className="fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col bg-[#0F172A] md:flex">
                     <div className="flex items-center gap-3 px-6 pt-6">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-brand-600 text-lg">🚛</div>
+                        <div className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-brand-600 text-white">
+                            <EvakTruckIcon className="h-5 w-5" />
+                        </div>
                         <span className="text-[17px] font-bold text-white">Эвакуатор</span>
                     </div>
                     <nav className="mt-8 flex-1 space-y-1 px-3">
@@ -98,7 +108,7 @@ export default function EvakLayout() {
                                     }`
                                 }
                             >
-                                <span className="w-4 text-center text-[15px]">{item.icon}</span>
+                                <item.icon className="h-4 w-4 shrink-0" />
                                 {item.label}
                             </NavLink>
                         ))}
@@ -138,7 +148,7 @@ export default function EvakLayout() {
                                 }`
                             }
                         >
-                            <span className="text-base">{item.icon}</span>
+                            <item.icon className="h-5 w-5" />
                             {item.label}
                         </NavLink>
                     ))}

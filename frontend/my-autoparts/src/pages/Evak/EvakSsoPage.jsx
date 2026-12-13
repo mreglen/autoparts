@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { evakApi, setEvakToken, EVAK_PATH_ADMIN, EVAK_PATH_LOGIN } from '../../utils/evakApiClient';
+import { EvakWarningIcon } from './evakIcons';
 
 export default function EvakSsoPage() {
     const [searchParams] = useSearchParams();
@@ -34,7 +35,7 @@ export default function EvakSsoPage() {
             <div className="w-full max-w-sm rounded-2xl border border-line bg-white p-8 text-center shadow-sm">
                 {error ? (
                     <>
-                        <div className="mb-3 text-3xl">⚠️</div>
+                        <div className="mb-3 flex justify-center text-warning-600"><EvakWarningIcon className="h-8 w-8" /></div>
                         <p className="text-sm text-ink">{error}</p>
                         <button
                             type="button"

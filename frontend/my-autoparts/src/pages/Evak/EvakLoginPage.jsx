@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { evakApi, setEvakToken, EVAK_PATH_ADMIN } from '../../utils/evakApiClient';
+import { EvakTruckIcon } from './evakIcons';
 
 const inputClass =
     'w-full rounded-xl border border-line bg-white px-4 py-3 text-[15px] text-ink outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20';
@@ -41,7 +42,7 @@ export default function EvakLoginPage() {
         <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 py-10">
             <div className="w-full max-w-[400px]">
                 <div className="mb-8 text-center">
-                    <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-brand-600 text-4xl">🚛</div>
+                    <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-brand-600 text-white"><EvakTruckIcon className="h-10 w-10" /></div>
                     <h1 className="text-[28px] font-extrabold text-ink">Эвакуатор</h1>
                     <p className="mt-1 text-sm text-ink-muted">Учёт рейсов, расходов и прибыли</p>
                 </div>

@@ -7,6 +7,7 @@ import { api } from '../api/client';
 import { categoryMeta, colors, Expense, formatDateTime, formatMoney } from '../theme';
 import { Alert } from 'react-native';
 import { Card, Empty, ScreenHeader, styles as ui } from '../ui';
+import { CategoryIcon } from '../icons';
 
 export default function ExpensesScreen({ navigation }: any) {
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -81,7 +82,7 @@ export default function ExpensesScreen({ navigation }: any) {
                   const meta = categoryMeta[cat] || categoryMeta.other;
                   return (
                     <View key={cat} style={styles.catRow}>
-                      <Text style={styles.catIcon}>{meta.icon}</Text>
+                      <View style={styles.catIcon}><CategoryIcon category={cat} size={20} color={colors.muted} /></View>
                       <View style={{ flex: 1 }}>
                         <View style={styles.catTop}>
                           <Text style={styles.catLabel}>{meta.label}</Text>
@@ -114,7 +115,7 @@ export default function ExpensesScreen({ navigation }: any) {
               <TouchableOpacity key={expense.id} onLongPress={() => remove(expense)}>
                 <Card style={{ marginBottom: 8, paddingVertical: 12 }}>
                   <View style={styles.expRow}>
-                    <Text style={styles.catIcon}>{meta.icon}</Text>
+                    <View style={styles.catIcon}><CategoryIcon category={expense.category} size={20} color={colors.muted} /></View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.expTitle}>{meta.label}</Text>
                       <Text style={styles.expSub} numberOfLines={1}>
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
   sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 },
   addBtn: { fontSize: 13, fontWeight: '700', color: colors.brand },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
-  catIcon: { fontSize: 20, width: 28 },
+  catIcon: { width: 28, alignItems: 'center' },
   catTop: { flexDirection: 'row', justifyContent: 'space-between' },
   catLabel: { fontSize: 13, fontWeight: '600', color: colors.ink },
   catSum: { fontSize: 13, fontWeight: '700', color: colors.ink },

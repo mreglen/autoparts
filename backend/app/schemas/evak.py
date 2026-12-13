@@ -83,6 +83,7 @@ class EvakRideCreate(BaseModel):
     price: Optional[Decimal] = None
     comment: Optional[str] = None
     truck_id: Optional[int] = None
+    driver_id: Optional[int] = None
 
 
 class EvakRideFinishRequest(BaseModel):

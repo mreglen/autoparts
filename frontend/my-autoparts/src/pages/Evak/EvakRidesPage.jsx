@@ -6,10 +6,13 @@ import {
     evakRouteSummary,
 } from '../../utils/evakApiClient';
 import Toast from '../../components/UI/Toast';
+import Modal from '../../components/UI/Modal';
 import {
     evakCardClass,
     EvakEmpty,
     evakInputClass,
+    evakLabelClass,
+    evakPrimaryButtonClass,
     EvakStatusChip,
     evakTableClass,
     evakTbodyClass,
@@ -18,6 +21,7 @@ import {
     evakTheadClass,
     evakTrClass,
 } from './evakUi';
+import { EvakPlusIcon } from './evakIcons';
 
 const PERIOD_OPTIONS = [
     ['week', 'Неделя'],
@@ -32,6 +36,18 @@ const STATUS_OPTIONS = [
     ['cancelled', 'Отменённые'],
 ];
 
+const EMPTY_FORM = {
+    driver_id: '',
+    from: '',
+    to: '',
+    client_name: '',
+    client_phone: '',
+    client_car: '',
+    distance_km: '',
+    price: '',
+    comment: '',
+};
+
 export default function EvakRidesPage() {
     const [rides, setRides] = useState([]);
     const [drivers, setDrivers] = useState([]);
@@ -41,6 +57,11 @@ export default function EvakRidesPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [toast, setToast] = useState(null);
+    const [createOpen, setCreateOpen] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [form, setForm] = useState(EMPTY_FORM);
+
+    const setField = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
     useEffect(() => {
         evakApi('/drivers').then(setDrivers).catch(() => {});
@@ -74,6 +95,41 @@ export default function EvakRidesPage() {
             setToast({ message: newStatus === 'completed' ? 'Рейс завершён' : 'Рейс отменён', variant: 'success' });
         } catch (err) {
             setToast({ message: err.message, variant: 'error' });
+        }
+    };
+
+    const createRide = async (e) => {
+        e.preventDefault();
+        if (!form.driver_id || !form.from.trim() || !form.to.trim()) {
+            setToast({ message: 'Заполните водителя и точки маршрута', variant: 'error' });
+            return;
+        }
+        setSaving(true);
+        try {
+            const ride = await evakApi('/rides', {
+                method: 'POST',
+                body: {
+                    points: [
+                        { address: form.from.trim(), kind: 'start' },
+                        { address: form.to.trim(), kind: 'end' },
+                    ],
+                    driver_id: Number(form.driver_id),
+                    client_name: form.client_name.trim() || null,
+                    client_phone: form.client_phone.trim() || null,
+                    client_car: form.client_car.trim() || null,
+                    distance_km: form.distance_km ? Number(form.distance_km) : null,
+                    price: form.price ? Number(form.price) : null,
+                    comment: form.comment.trim() || null,
+                },
+            });
+            setRides((prev) => [ride, ...prev]);
+            setCreateOpen(false);
+            setForm(EMPTY_FORM);
+            setToast({ message: 'Рейс создан', variant: 'success' });
+        } catch (err) {
+            setToast({ message: err.message, variant: 'error' });
+        } finally {
+            setSaving(false);
         }
     };
 
@@ -175,6 +231,74 @@ export default function EvakRidesPage() {
                     </div>
                 )}
             </div>
+
+            <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                aria-label="Новый рейс"
+                className="fixed bottom-20 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg transition hover:bg-brand-700 md:bottom-6 md:right-6"
+            >
+                <EvakPlusIcon className="h-6 w-6" />
+            </button>
+
+            <Modal
+                open={createOpen}
+                onClose={() => setCreateOpen(false)}
+                title="Новый рейс"
+            >
+                <form onSubmit={createRide} className="space-y-3">
+                    <div>
+                        <label className={evakLabelClass}>Водитель *</label>
+                        <select value={form.driver_id} onChange={setField('driver_id')} className={evakInputClass} required>
+                            <option value="">Выберите водителя</option>
+                            {drivers.filter((d) => d.role === 'driver').map((d) => (
+                                <option key={d.id} value={d.id}>
+                                    {[d.first_name, d.last_name].filter(Boolean).join(' ') || d.username}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label className={evakLabelClass}>Откуда *</label>
+                        <input value={form.from} onChange={setField('from')} className={evakInputClass} placeholder="Адрес подачи" required />
+                    </div>
+                    <div>
+                        <label className={evakLabelClass}>Куда *</label>
+                        <input value={form.to} onChange={setField('to')} className={evakInputClass} placeholder="Адрес назначения" required />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label className={evakLabelClass}>Клиент</label>
+                            <input value={form.client_name} onChange={setField('client_name')} className={evakInputClass} />
+                        </div>
+                        <div>
+                            <label className={evakLabelClass}>Телефон</label>
+                            <input value={form.client_phone} onChange={setField('client_phone')} className={evakInputClass} />
+                        </div>
+                    </div>
+                    <div>
+                        <label className={evakLabelClass}>Авто клиента</label>
+                        <input value={form.client_car} onChange={setField('client_car')} className={evakInputClass} placeholder="Марка, госномер" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                            <label className={evakLabelClass}>Пробег, км</label>
+                            <input type="number" min="0" step="0.1" value={form.distance_km} onChange={setField('distance_km')} className={evakInputClass} />
+                        </div>
+                        <div>
+                            <label className={evakLabelClass}>Цена, ₽</label>
+                            <input type="number" min="0" step="1" value={form.price} onChange={setField('price')} className={evakInputClass} placeholder="По тарифу" />
+                        </div>
+                    </div>
+                    <div>
+                        <label className={evakLabelClass}>Комментарий</label>
+                        <input value={form.comment} onChange={setField('comment')} className={evakInputClass} />
+                    </div>
+                    <button type="submit" disabled={saving} className={`${evakPrimaryButtonClass} w-full`}>
+                        {saving ? 'Создание…' : 'Создать рейс'}
+                    </button>
+                </form>
+            </Modal>
         </div>
     );
 }

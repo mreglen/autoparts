@@ -6,12 +6,13 @@ import {
     evakRouteSummary,
 } from '../../utils/evakApiClient';
 import { evakCardClass, EvakEmpty, EvakStatusChip, evakTableClass, evakTbodyClass, evakTdClass, evakThClass, evakTheadClass, evakTrClass } from './evakUi';
+import { EvakChartIcon, EvakTruckIcon, EvakTrendUpIcon, EvakWalletIcon } from './evakIcons';
 
 const KPI_TONES = [
-    ['bg-success-50 text-success-600', '↑'],
-    ['bg-danger-50 text-danger-600', '↑'],
-    ['bg-brand-50 text-brand-600', '↑'],
-    ['bg-warning-50 text-warning-600', '●'],
+    ['bg-success-50 text-success-600', EvakTrendUpIcon],
+    ['bg-danger-50 text-danger-600', EvakWalletIcon],
+    ['bg-brand-50 text-brand-600', EvakChartIcon],
+    ['bg-warning-50 text-warning-600', EvakTruckIcon],
 ];
 
 export default function EvakDashboardPage() {
@@ -61,8 +62,8 @@ export default function EvakDashboardPage() {
                 {kpis.map(([label, value], i) => (
                     <div key={label} className={`${evakCardClass} p-5`}>
                         <div className="flex items-center gap-3">
-                            <div className={`flex h-10 w-10 items-center justify-center rounded-[10px] text-lg font-bold ${KPI_TONES[i][0]}`}>
-                                {KPI_TONES[i][1]}
+                            <div className={`flex h-10 w-10 items-center justify-center rounded-[10px] ${KPI_TONES[i][0]}`}>
+                                {(() => { const Icon = KPI_TONES[i][1]; return <Icon className="h-5 w-5" />; })()}
                             </div>
                             <div>
                                 <div className="text-[13px] font-medium text-ink-muted">{label}</div>

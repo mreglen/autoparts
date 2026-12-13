@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../../utils/apiClient';
+import { EvakTruckIcon } from './evakIcons';
 
 // Мост SSO: директор автосервиса нажимает «Эвакуатор» в меню кабинета —
 // здесь выпускаем одноразовый токен и перебрасываем в админку эвакуатора.
@@ -30,7 +31,7 @@ export default function EvakSsoBridgePage() {
             <div className="w-full max-w-sm rounded-2xl border border-line bg-white p-8 text-center shadow-sm">
                 {error ? (
                     <>
-                        <div className="mb-3 text-3xl">🚛</div>
+                        <div className="mb-3 flex justify-center text-ink-faint"><EvakTruckIcon className="h-8 w-8" /></div>
                         <p className="text-sm text-ink">{error}</p>
                     </>
                 ) : (

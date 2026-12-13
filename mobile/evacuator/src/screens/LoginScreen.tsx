@@ -6,6 +6,7 @@ import { api, LoginResponse } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { colors } from '../theme';
 import { Button, Field } from '../ui';
+import { Truck } from '../icons';
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -40,7 +41,7 @@ export default function LoginScreen() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.logo}>
-            <Text style={{ fontSize: 40 }}>🚛</Text>
+            <Truck size={44} color={colors.white} />
           </View>
           <Text style={styles.title}>Эвакуатор</Text>
           <Text style={styles.subtitle}>Учёт рейсов, расходов и прибыли</Text>

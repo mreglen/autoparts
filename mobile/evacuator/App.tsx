@@ -4,11 +4,12 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { api, getToken, setToken, EvakUser } from './src/api/client';
 import { AuthContext } from './src/auth/AuthContext';
 import { colors } from './src/theme';
+import { TAB_ICONS } from './src/icons';
 import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import RidesScreen from './src/screens/RidesScreen';
@@ -20,13 +21,6 @@ import NewExpenseScreen from './src/screens/NewExpenseScreen';
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
 
-const TAB_ICONS: Record<string, string> = {
-  Home: '⌂',
-  Rides: '⌖',
-  Expenses: '₽',
-  History: '≡',
-};
-
 function MainTabs() {
   return (
     <Tabs.Navigator
@@ -35,9 +29,10 @@ function MainTabs() {
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.faint,
         tabBarStyle: { height: 62, paddingBottom: 8, paddingTop: 4 },
-        tabBarIcon: ({ color }) => (
-          <Text style={{ fontSize: 18, color }}>{TAB_ICONS[route.name] || '•'}</Text>
-        ),
+        tabBarIcon: ({ color }) => {
+          const Icon = TAB_ICONS[route.name] || TAB_ICONS.Home;
+          return <Icon size={22} color={color} />;
+        },
         tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
       })}
     >

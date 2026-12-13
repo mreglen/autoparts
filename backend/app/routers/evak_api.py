@@ -252,9 +252,23 @@ def update_truck(truck_id: int, payload: EvakTruckUpdate, user: EvakUser = Depen
 def create_ride(payload: EvakRideCreate, user: EvakUser = Depends(get_evak_user), db: Session = Depends(get_db)):
     if len(payload.points) < 2:
         raise HTTPException(status_code=400, detail="Нужны минимум две точки маршрута")
+
+    driver_id = user.id
+    if payload.driver_id and payload.driver_id != user.id:
+        if user.role != "admin":
+            raise HTTPException(status_code=403, detail="Назначить рейс другому водителю может только администратор")
+        driver = db.query(EvakUser).filter(
+            EvakUser.id == payload.driver_id,
+            EvakUser.company_id == user.company_id,
+            EvakUser.is_active == True,
+        ).first()
+        if not driver:
+            raise HTTPException(status_code=400, detail="Водитель не найден")
+        driver_id = driver.id
+
     truck_id = payload.truck_id
     if truck_id is None:
-        truck = db.query(EvakTruck).filter(EvakTruck.driver_user_id == user.id, EvakTruck.is_active == True).first()
+        truck = db.query(EvakTruck).filter(EvakTruck.driver_user_id == driver_id, EvakTruck.is_active == True).first()
         truck_id = truck.id if truck else None
 
     price = payload.price
@@ -265,7 +279,7 @@ def create_ride(payload: EvakRideCreate, user: EvakUser = Depends(get_evak_user)
 
     ride = EvakRide(
         company_id=user.company_id,
-        driver_id=user.id,
+        driver_id=driver_id,
         truck_id=truck_id,
         status="active",
         client_name=payload.client_name,

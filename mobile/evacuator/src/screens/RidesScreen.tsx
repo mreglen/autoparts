@@ -1,11 +1,12 @@
 import React, { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { api } from '../api/client';
 import { colors, formatDateTime, formatMoney, rideStatusMeta, routeSummary, Ride } from '../theme';
 import { Card, Chip, Empty, ScreenHeader, styles as ui } from '../ui';
+import { Plus } from '../icons';
 
 const FILTERS: { key: string; label: string }[] = [
   { key: 'all', label: 'Все' },
@@ -14,6 +15,7 @@ const FILTERS: { key: string; label: string }[] = [
 ];
 
 export default function RidesScreen() {
+  const navigation = useNavigation<any>();
   const [filter, setFilter] = useState('all');
   const [rides, setRides] = useState<Ride[]>([]);
   const [refreshing, setRefreshing] = useState(false);
@@ -83,8 +85,16 @@ export default function RidesScreen() {
             );
           })
         )}
-        <View style={{ height: 8 }} />
+        <View style={{ height: 80 }} />
       </ScrollView>
+      <TouchableOpacity
+        style={styles.fab}
+        onPress={() => navigation.navigate('NewRide')}
+        activeOpacity={0.85}
+        accessibilityLabel="Новый маршрут"
+      >
+        <Plus size={28} color={colors.white} />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -105,4 +115,10 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 8 },
   price: { fontSize: 16, fontWeight: '800', color: colors.success },
   km: { fontSize: 11, color: colors.faint },
+  fab: {
+    position: 'absolute', right: 16, bottom: 16, width: 56, height: 56, borderRadius: 28,
+    backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
 });

@@ -12,6 +12,7 @@ import {
     evakTheadClass,
     evakTrClass,
 } from './evakUi';
+import { EvakXIcon } from './evakIcons';
 
 const CATEGORY_ORDER = ['fuel', 'repair', 'wash', 'tires', 'other'];
 const CATEGORY_TONES = {
@@ -145,9 +146,10 @@ export default function EvakExpensesPage() {
                                             <button
                                                 type="button"
                                                 onClick={() => removeExpense(expense)}
-                                                className="rounded-lg px-2 py-1 text-[11px] font-semibold text-ink-faint transition hover:bg-danger-50 hover:text-danger-700"
+                                                className="rounded-lg p-1.5 text-ink-faint transition hover:bg-danger-50 hover:text-danger-700"
+                                                aria-label="Удалить расход"
                                             >
-                                                ✕
+                                                <EvakXIcon className="h-3.5 w-3.5" />
                                             </button>
                                         </td>
                                     </tr>
