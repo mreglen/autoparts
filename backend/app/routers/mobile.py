@@ -27,7 +27,8 @@ def get_mobile_meta(
     offset = now.astimezone().utcoffset() or timedelta(0)
     row = get_or_create_site_settings(db)
 
-    prefix = "mobile_seller_" if (app or "").strip().lower() == "seller" else "mobile_"
+    app_key = (app or "").strip().lower()
+    prefix = {"seller": "mobile_seller_", "evacuator": "mobile_evak_"}.get(app_key, "mobile_")
     version = (getattr(row, f"{prefix}apk_version", None) or "").strip()
     url = (getattr(row, f"{prefix}apk_url", None) or "").strip()
     notes = (getattr(row, f"{prefix}apk_notes", None) or "").strip()

@@ -17,6 +17,7 @@ import ExpensesScreen from './src/screens/ExpensesScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import NewRideScreen from './src/screens/NewRideScreen';
 import NewExpenseScreen from './src/screens/NewExpenseScreen';
+import AppUpdatePrompt from './src/update/AppUpdatePrompt';
 
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
@@ -103,6 +104,7 @@ export default function App() {
       <AuthContext.Provider value={authValue}>
         <NavigationContainer>
           <StatusBar style="dark" />
+          {user ? <AppUpdatePrompt /> : null}
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             {user ? (
               <>

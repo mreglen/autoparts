@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -38,6 +40,18 @@ APPS = {
         "log": BACKEND_ROOT / "var" / "mobile-seller-app-build.log",
         "apk_prefix": "sg-seller",
     },
+    "evacuator": {
+        "mobile_dir": REPO_ROOT / "mobile" / "evacuator",
+        "state": BACKEND_ROOT / "var" / "mobile-evak-app-build-job.json",
+        "log": BACKEND_ROOT / "var" / "mobile-evak-app-build.log",
+        "apk_prefix": "sg-evak",
+    },
+}
+
+SITE_SETTINGS_PREFIX = {
+    "autoservice": "mobile_",
+    "seller": "mobile_seller_",
+    "evacuator": "mobile_evak_",
 }
 
 
@@ -218,6 +232,65 @@ def start_build(
     _write_started_state(app, user_id=user_id, pid=proc.pid)
     logger.warning("Mobile APK build started app=%s user_id=%s pid=%s", app, user_id, proc.pid)
     return get_build_status(app)
+
+
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+_MIN_APK_BYTES = 1024 * 1024
+
+
+def publish_local_apk(
+    *,
+    app: str,
+    apk_bytes: bytes,
+    filename: str,
+    version: str | None = None,
+    notes: str | None = None,
+) -> dict[str, Any]:
+    """Публикует локально собранный APK и прописывает его в site_settings."""
+    cfg = APPS.get(app)
+    if cfg is None:
+        raise RuntimeError(f"Неизвестное приложение: {app}")
+    prefix = cfg["apk_prefix"]
+    version = (version or "").strip()
+    if not version:
+        m = re.search(r"-(\d+\.\d+\.\d+)\.apk$", filename or "")
+        version = m.group(1) if m else ""
+    if not _VERSION_RE.match(version):
+        raise RuntimeError("Не удалось определить версию APK — укажите её явно (X.Y.Z)")
+    if len(apk_bytes) < _MIN_APK_BYTES:
+        raise RuntimeError("Файл слишком маленький — это не APK")
+    if apk_bytes[:2] != b"PK":
+        raise RuntimeError("Файл не похож на APK (нет ZIP-сигнатуры)")
+
+    name = f"{prefix}-{version}.apk"
+    PUBLIC_DOWNLOADS.mkdir(parents=True, exist_ok=True)
+    targets = [PUBLIC_DOWNLOADS / name]
+    web_dir = WEB_ROOT / "downloads"
+    try:
+        web_dir.mkdir(parents=True, exist_ok=True)
+        targets.append(web_dir / name)
+    except OSError as e:
+        logger.warning("Cannot prepare %s: %s", web_dir, e)
+    for target in targets:
+        target.write_bytes(apk_bytes)
+
+    from app.db.database import SessionLocal
+    from app.utils.site_settings_db import get_or_create_site_settings
+
+    db = SessionLocal()
+    try:
+        row = get_or_create_site_settings(db)
+        settings_prefix = SITE_SETTINGS_PREFIX[app]
+        setattr(row, f"{settings_prefix}apk_version", version)
+        setattr(row, f"{settings_prefix}apk_url", f"/downloads/{name}")
+        if notes:
+            setattr(row, f"{settings_prefix}apk_notes", notes)
+        db.commit()
+    finally:
+        db.close()
+
+    logger.warning("Local APK published app=%s version=%s file=%s", app, version, name)
+    return {"version": version, "url": f"/downloads/{name}", "name": name}
 
 
 def _write_started_state(app: str, *, user_id: int | None, pid: int) -> None:

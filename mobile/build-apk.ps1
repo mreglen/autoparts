@@ -3,12 +3,13 @@
 # ломают prebuild/Gradle), при необходимости патчит подпись релиза и запускает
 # gradlew assembleRelease. Готовый APK копируется в mobile/releases/.
 #
-# Использование:  powershell -File mobile\build-apk.ps1 [-App autoservice|seller] [-SkipSync] [-Bump]
-#   -App   seller — собрать приложение продавца из mobile/seller (в C:\s-seller)
+# Использование:  powershell -File mobile\build-apk.ps1 [-App autoservice|seller|evacuator] [-SkipSync] [-Bump]
+#   -App   seller    — приложение продавца из mobile/seller (в C:\s-seller)
+#   -App   evacuator — приложение водителя эвакуатора из mobile/evacuator (в C:\s-evak)
 #   -Bump  увеличить patch-версию в app.json (1.0.1 -> 1.0.2) и versionCode
 #          в android/app/build.gradle перед сборкой
 param(
-    [ValidateSet("autoservice", "seller")]
+    [ValidateSet("autoservice", "seller", "evacuator")]
     [string]$App = "autoservice",
     [switch]$SkipSync,
     [switch]$Bump,
@@ -17,11 +18,12 @@ param(
 
 $ErrorActionPreference = "Stop"
 $mobileDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$appDirName = switch ($App) { "seller" { "seller" } "evacuator" { "evacuator" } default { "app" } }
 if (-not $BuildDir) {
-    $BuildDir = if ($App -eq "seller") { "C:\s-seller" } else { "C:\s" }
+    $BuildDir = switch ($App) { "seller" { "C:\s-seller" } "evacuator" { "C:\s-evak" } default { "C:\s" } }
 }
-$appDir = Join-Path $mobileDir $(if ($App -eq "seller") { "seller" } else { "app" })
-$apkPrefix = if ($App -eq "seller") { "sg-seller" } else { "sg-autoservice" }
+$appDir = Join-Path $mobileDir $appDirName
+$apkPrefix = switch ($App) { "seller" { "sg-seller" } "evacuator" { "sg-evak" } default { "sg-autoservice" } }
 $keysDir = Join-Path $mobileDir "keys"
 $releasesDir = Join-Path $mobileDir "releases"
 $appJsonPath = Join-Path $appDir "app.json"
@@ -59,7 +61,7 @@ Copy-Item (Join-Path $keysDir "sg-release.jks") $androidApp -Force
 Copy-Item (Join-Path $keysDir "keystore.properties") $androidApp -Force
 $gradleFile = Join-Path $androidApp "build.gradle"
 $gradle = Get-Content $gradleFile -Raw
-if ($gradle -notmatch "signingConfigs\.release") {
+if ($gradle -notmatch "signingConfig signingConfigs\.release") {
     Write-Host "==> Патч build.gradle: release signingConfig"
     $gradle = $gradle.Replace(
         "signingConfigs {`r`n        debug {",

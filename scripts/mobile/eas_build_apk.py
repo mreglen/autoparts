@@ -36,13 +36,18 @@ SITE_SETTINGS_PREFIX = "mobile_"
 
 
 def configure_app(app: str) -> None:
-    """Переключает пути на приложение продавца (mobile/seller)."""
+    """Переключает пути на приложение продавца или эвакуатора."""
     global MOBILE_DIR, STATE_PATH, APK_NAME_PREFIX, SITE_SETTINGS_PREFIX
     if app == "seller":
         MOBILE_DIR = REPO_ROOT / "mobile" / "seller"
         STATE_PATH = BACKEND_DIR / "var" / "mobile-seller-app-build-job.json"
         APK_NAME_PREFIX = "sg-seller"
         SITE_SETTINGS_PREFIX = "mobile_seller_"
+    elif app == "evacuator":
+        MOBILE_DIR = REPO_ROOT / "mobile" / "evacuator"
+        STATE_PATH = BACKEND_DIR / "var" / "mobile-evak-app-build-job.json"
+        APK_NAME_PREFIX = "sg-evak"
+        SITE_SETTINGS_PREFIX = "mobile_evak_"
 
 _BUILD_URL_RE = re.compile(r"builds/([0-9a-fA-F-]{36})")
 _APK_URL_RE = re.compile(r'"(?:buildUrl|applicationArchiveUrl|archiveUrl)"\s*:\s*"(https?://[^"]+)"')
@@ -186,9 +191,9 @@ def main() -> int:
     parser.add_argument("--notes", default=None, help="Примечание к обновлению в приложении")
     parser.add_argument(
         "--app",
-        choices=["autoservice", "seller"],
+        choices=["autoservice", "seller", "evacuator"],
         default="autoservice",
-        help="Какое приложение собирать (mobile/app или mobile/seller)",
+        help="Какое приложение собирать (mobile/app, mobile/seller или mobile/evacuator)",
     )
     args = parser.parse_args()
     configure_app(args.app)

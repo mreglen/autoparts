@@ -10,9 +10,11 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#EEF2FF"
+      "backgroundColor": "#FFFFFF"
     },
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "ru.svoygarage.evacuator"
@@ -20,14 +22,23 @@
     "android": {
       "package": "ru.svoygarage.evacuator",
       "adaptiveIcon": {
-        "backgroundColor": "#4F46E5",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
-      "permissions": ["android.permission.INTERNET"]
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ]
     },
-    "plugins": ["expo-secure-store"],
+    "plugins": [
+      "expo-secure-store"
+    ],
     "extra": {
-      "apiBaseUrl": "https://svoygarage.ru/server/api"
-    }
+      "apiBaseUrl": "https://svoygarage.ru/server/api",
+      "eas": {
+        "projectId": "4c55667d-bc32-465b-be5a-507e3e521248"
+      }
+    },
+    "owner": "khram4uk"
   }
 }

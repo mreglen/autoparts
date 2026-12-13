@@ -8,6 +8,8 @@ const resolveBaseUrl = (): string => {
   return (fromConfig || 'https://svoygarage.ru/server/api').replace(/\/+$/, '');
 };
 
+export const apiBaseUrl = (): string => resolveBaseUrl();
+
 export const getToken = async (): Promise<string> => {
   try {
     return (await SecureStore.getItemAsync(TOKEN_KEY)) || '';

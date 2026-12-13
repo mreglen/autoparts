@@ -848,7 +848,7 @@ setup_mobile_app() {
   # Зависимости и runtime-каталог для «npx expo start --tunnel» (админка → Приложение).
   ensure_expo_env
   local dir
-  for dir in "$MOBILE_APP" "$ROOT/mobile/seller"; do
+  for dir in "$MOBILE_APP" "$ROOT/mobile/seller" "$ROOT/mobile/evacuator"; do
     setup_mobile_app_dir "$dir"
   done
 }

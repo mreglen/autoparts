@@ -1,8 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { apiRequest } from '../../utils/apiClient';
+import { apiRequest, apiRequestFormData } from '../../utils/apiClient';
 import Toast from '../../components/UI/Toast';
 
 const POLL_MS = 10000;
+
+const APP_OPTIONS = [
+  { id: 'autoservice', label: 'Автосервис' },
+  { id: 'seller', label: 'Продавец' },
+  { id: 'evacuator', label: 'Эвакуатор' },
+];
 
 function statusLabel(status) {
   switch (status) {
@@ -38,17 +44,22 @@ function formatBytes(bytes) {
 }
 
 export default function MobileAppBuildSection() {
+  const [app, setApp] = useState('autoservice');
   const [info, setInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [notes, setNotes] = useState('');
   const pollRef = useRef(null);
+  const fileRef = useRef(null);
 
-  const loadStatus = useCallback(async ({ silent = false } = {}) => {
+  const loadStatus = useCallback(async ({ silent = false, targetApp } = {}) => {
     try {
-      const data = await apiRequest('/admin/mobile-app/build/status');
+      const data = await apiRequest(
+        `/admin/mobile-app/build/status?app=${targetApp || app}`
+      );
       setInfo(data);
       setError(null);
       return data;
@@ -58,7 +69,14 @@ export default function MobileAppBuildSection() {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [app]);
+
+  const switchApp = (nextApp) => {
+    setApp(nextApp);
+    setInfo(null);
+    setLoading(true);
+    loadStatus({ targetApp: nextApp });
+  };
 
   useEffect(() => {
     loadStatus();
@@ -96,7 +114,7 @@ export default function MobileAppBuildSection() {
     try {
       const data = await apiRequest('/admin/mobile-app/build/start', {
         method: 'POST',
-        body: JSON.stringify({ notes: notes.trim() || null }),
+        body: JSON.stringify({ app, notes: notes.trim() || null }),
       });
       setInfo(data);
       setNotice('Сборка запущена. Статус обновляется автоматически.');
@@ -114,16 +132,62 @@ export default function MobileAppBuildSection() {
   const logTail = Array.isArray(info?.log_tail) ? info.log_tail : [];
   const apk = info?.apk || null;
 
+  const uploadApk = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.apk')) {
+      setError('Выберите файл .apk');
+      return;
+    }
+    setUploading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('app', app);
+      if (notes.trim()) fd.append('notes', notes.trim());
+      const data = await apiRequestFormData('/admin/mobile-app/apk/upload', fd);
+      setNotice(`APK опубликован: ${data.name} — приложение получит обновление автоматически.`);
+      await loadStatus({ silent: true });
+    } catch (err) {
+      setError(err?.message || 'Не удалось загрузить APK');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <div className="mt-6 border-t border-gray-100 pt-5">
       <h3 className="mb-1 text-sm font-semibold text-gray-900">Сборка APK</h3>
       <p className="mb-4 text-sm text-gray-500">
         Удалённая сборка через EAS Build: результат сохраняется в{' '}
         <code>/downloads</code> и автоматически прописывается в настройки
-        «Версия APK» / «Ссылка на APK». Перед сборкой увеличьте версию в{' '}
-        <code>mobile/app/app.json</code> и задеплойте репозиторий — EAS собирает
-        код с сервера.
+        «Версия APK» / «Ссылка на APK» выбранного приложения. Перед сборкой
+        увеличьте версию в <code>app.json</code> приложения и задеплойте
+        репозиторий — EAS собирает код с сервера. Локально собранный APK можно
+        просто загрузить кнопкой «Загрузить APK» — обновление опубликуется
+        автоматически.
       </p>
+
+      <div className="mb-4 flex flex-wrap gap-2">
+        {APP_OPTIONS.map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => switchApp(opt.id)}
+            disabled={running || busy || uploading}
+            className={`rounded-full px-3 py-1.5 text-xs font-medium ${
+              app === opt.id
+                ? 'bg-indigo-600 text-white'
+                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+            } disabled:opacity-50`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
 
       {info && !canRun && info?.reason && !running ? (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -163,6 +227,21 @@ export default function MobileAppBuildSection() {
         >
           {busy || running ? 'Сборка выполняется…' : 'Собрать APK'}
         </button>
+        <button
+          type="button"
+          disabled={busy || loading || running || uploading}
+          onClick={() => fileRef.current?.click()}
+          className="rounded-lg border border-indigo-300 px-4 py-2 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+        >
+          {uploading ? 'Загрузка…' : 'Загрузить APK'}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".apk,application/vnd.android.package-archive"
+          className="hidden"
+          onChange={uploadApk}
+        />
         <button
           type="button"
           disabled={loading}

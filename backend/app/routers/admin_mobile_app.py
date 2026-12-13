@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from pydantic import BaseModel, Field
 
 from app.core.auth import get_current_admin_user
@@ -213,7 +213,7 @@ def expo_stop(current_user: User = Depends(get_current_admin_user)):
 
 class MobileAppBuildStartRequest(BaseModel):
     notes: Optional[str] = Field(None, max_length=500)
-    app: str = Field("autoservice", pattern="^(autoservice|seller)$")
+    app: str = Field("autoservice", pattern="^(autoservice|seller|evacuator)$")
 
 
 @router.get("/build/status")
@@ -222,6 +222,34 @@ def build_status(
     current_user: User = Depends(get_current_admin_user),
 ):
     return build_service.get_build_status(app)
+
+
+@router.post("/apk/upload")
+async def apk_upload(
+    file: UploadFile = File(...),
+    app: str = Form("autoservice"),
+    version: Optional[str] = Form(None),
+    notes: Optional[str] = Form(None),
+    current_user: User = Depends(get_current_admin_user),
+):
+    """Публикация локально собранного APK: файл -> /downloads + site_settings."""
+    if app not in build_service.APPS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Неизвестное приложение: {app}",
+        )
+    data = await file.read()
+    try:
+        result = build_service.publish_local_apk(
+            app=app,
+            apk_bytes=data,
+            filename=file.filename or "",
+            version=version,
+            notes=(notes or "").strip() or None,
+        )
+    except RuntimeError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+    return result
 
 
 @router.post("/build/start")
