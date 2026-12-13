@@ -460,11 +460,12 @@ export const apiRequestUnauth = async (endpoint, options = {}) => {
 
 
 export const apiRequestFormData = async (endpoint, formData, options = {}, retryCount = 0) => {
-    const method = options.method || 'POST';
+    const { timeoutMs, ...requestOptions } = options;
+    const method = requestOptions.method || 'POST';
     assertOnlineForMutation(method);
 
     const url = `${API_BASE}${endpoint}`;
-    const timed = withRequestTimeout(options);
+    const timed = withRequestTimeout(requestOptions, timeoutMs ?? API_REQUEST_TIMEOUT_MS);
 
     const defaultOptions = {
         method: 'POST',

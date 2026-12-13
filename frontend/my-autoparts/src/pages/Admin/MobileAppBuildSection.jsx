@@ -148,7 +148,9 @@ export default function MobileAppBuildSection() {
       fd.append('file', file);
       fd.append('app', app);
       if (notes.trim()) fd.append('notes', notes.trim());
-      const data = await apiRequestFormData('/admin/mobile-app/apk/upload', fd);
+      const data = await apiRequestFormData('/admin/mobile-app/apk/upload', fd, {
+        timeoutMs: 15 * 60 * 1000,
+      });
       setNotice(`APK опубликован: ${data.name} — приложение получит обновление автоматически.`);
       await loadStatus({ silent: true });
     } catch (err) {

@@ -84,7 +84,9 @@ if ($gradle -notmatch "signingConfig signingConfigs\.release") {
     $gradle = $gradle -replace "release \{\s*// Caution! In production[^\r\n]*\r?\n\s*// see https://reactnative\.dev/docs/signed-apk-android\.\r?\n\s*signingConfig signingConfigs\.debug", "release {`n            signingConfig signingConfigs.release"
     [System.IO.File]::WriteAllText($gradleFile, $gradle, (New-Object System.Text.UTF8Encoding($false)))
     $gradle = Get-Content $gradleFile -Raw
-    if ($gradle -notmatch "signingConfigs\.release[\s\S]*?signingConfig signingConfigs\.release") {
+    $hasReleaseConfig = $gradle -match "signingConfigs\s*\{[\s\S]*?release\s*\{"
+    $hasReleaseUsage = $gradle -match "signingConfig\s+signingConfigs\.release"
+    if (-not ($hasReleaseConfig -and $hasReleaseUsage)) {
         throw "Не удалось пропатчить build.gradle: добавьте signingConfigs.release вручную"
     }
 }
