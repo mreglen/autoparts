@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
     evakApi,
     evakLogout,
@@ -161,9 +161,13 @@ export default function EvakLayout() {
                             <h1 className="text-xl font-bold text-ink">{title}</h1>
                             <p className="mt-0.5 text-xs text-ink-muted">{subtitle}</p>
                         </div>
-                        <div className="hidden rounded-[10px] border border-line bg-white px-4 py-2 text-[13px] font-medium text-ink-soft sm:block">
+                        <Link
+                            to="/autoservice"
+                            title="Вернуться в кабинет автосервиса"
+                            className="hidden rounded-[10px] border border-line bg-white px-4 py-2 text-[13px] font-medium text-ink-soft transition hover:border-brand-300 hover:text-brand-600 sm:block"
+                        >
                             {user.company_name || 'Моя компания'}
-                        </div>
+                        </Link>
                     </header>
                     <main className="px-4 py-5 md:px-8">
                         <Outlet />
