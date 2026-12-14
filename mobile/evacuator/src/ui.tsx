@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { colors } from './theme';
 
@@ -141,14 +141,18 @@ export function DateFilterBar({
 }) {
   const [picker, setPicker] = useState<'from' | 'to' | null>(null);
 
-  const onPickDate = (_event: any, date?: Date) => {
-    setPicker(null);
-    if (!date) return;
+  const applyDate = (date: Date) => {
     if (picker === 'from') {
       onDatesChange(date, date > dateTo ? date : dateTo);
     } else if (picker === 'to') {
       onDatesChange(date < dateFrom ? date : dateFrom, date);
     }
+  };
+
+  const onPickDate = (_event: any, date?: Date) => {
+    if (Platform.OS === 'android') setPicker(null);
+    if (!date) return;
+    applyDate(date);
   };
 
   return (
@@ -176,13 +180,33 @@ export function DateFilterBar({
           </TouchableOpacity>
         </View>
       ) : null}
-      {picker ? (
+      {picker && Platform.OS === 'android' ? (
         <DateTimePicker
           value={picker === 'from' ? dateFrom : dateTo}
           mode="date"
           display="default"
           onChange={onPickDate}
         />
+      ) : null}
+      {picker && Platform.OS === 'ios' ? (
+        <Modal transparent visible animationType="fade" onRequestClose={() => setPicker(null)}>
+          <TouchableOpacity style={filterStyles.iosBackdrop} activeOpacity={1} onPress={() => setPicker(null)}>
+            <TouchableOpacity activeOpacity={1} style={filterStyles.iosSheet} onPress={() => {}}>
+              <Text style={filterStyles.iosTitle}>{picker === 'from' ? 'Дата начала' : 'Дата конца'}</Text>
+              <DateTimePicker
+                value={picker === 'from' ? dateFrom : dateTo}
+                mode="date"
+                display="inline"
+                onChange={onPickDate}
+                style={filterStyles.iosPicker}
+                locale="ru-RU"
+              />
+              <TouchableOpacity style={filterStyles.iosDone} onPress={() => setPicker(null)}>
+                <Text style={filterStyles.iosDoneText}>Готово</Text>
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
       ) : null}
     </View>
   );
@@ -203,6 +227,15 @@ const filterStyles = StyleSheet.create({
     backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line,
   },
   rangeLabel: { fontSize: 12, color: colors.faint },
+  iosBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', padding: 24 },
+  iosSheet: { backgroundColor: colors.white, borderRadius: 16, padding: 16, alignItems: 'center' },
+  iosTitle: { fontSize: 15, fontWeight: '700', color: colors.ink, marginBottom: 8 },
+  iosPicker: { alignSelf: 'center' },
+  iosDone: {
+    marginTop: 12, alignSelf: 'stretch', backgroundColor: colors.brand, borderRadius: 12,
+    paddingVertical: 12, alignItems: 'center',
+  },
+  iosDoneText: { color: colors.white, fontSize: 15, fontWeight: '700' },
   rangeValue: { fontSize: 13, fontWeight: '700', color: colors.ink },
 });
 

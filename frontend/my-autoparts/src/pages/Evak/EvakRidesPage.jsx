@@ -300,6 +300,7 @@ export default function EvakRidesPage() {
             </div>
 
             <div className={`${evakCardClass} p-5`}>
+                <p className="mb-3 text-[11px] text-ink-faint">Нажмите на рейс — откроется редактирование</p>
                 {loading && rides.length === 0 ? (
                     <EvakEmpty text="Загрузка…" />
                 ) : rides.length === 0 ? (
