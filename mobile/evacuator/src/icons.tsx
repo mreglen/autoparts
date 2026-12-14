@@ -9,6 +9,7 @@ import {
     Plus,
     Receipt,
     Truck,
+    Users,
     Wallet,
     Wrench,
     type LucideIcon,
@@ -34,4 +35,4 @@ export function CategoryIcon({ category, size = 20, color }: { category: string;
     return <Icon size={size} color={color} />;
 }
 
-export { Plus, Truck };
+export { Plus, Truck, Users };

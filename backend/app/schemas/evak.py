@@ -91,6 +91,17 @@ class EvakRideFinishRequest(BaseModel):
     price: Optional[Decimal] = None
 
 
+class EvakRideUpdate(BaseModel):
+    """Правка рейса. Поля обновляются только если явно переданы (null = очистить)."""
+    price: Optional[Decimal] = Field(default=None, ge=0)
+    client_name: Optional[str] = None
+    client_phone: Optional[str] = None
+    client_car: Optional[str] = None
+    comment: Optional[str] = None
+    distance_km: Optional[Decimal] = Field(default=None, ge=0)
+    driver_id: Optional[int] = None
+
+
 class EvakRideResponse(BaseModel):
     id: int
     status: str
@@ -116,6 +127,7 @@ class EvakExpenseCreate(BaseModel):
     comment: Optional[str] = None
     expense_date: Optional[datetime] = None
     truck_id: Optional[int] = None
+    driver_id: Optional[int] = None  # только админ: записать расход на водителя
 
 
 class EvakExpenseResponse(BaseModel):

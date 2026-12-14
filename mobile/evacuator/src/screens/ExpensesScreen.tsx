@@ -4,23 +4,25 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 
 import { api } from '../api/client';
-import { categoryMeta, colors, Expense, formatDateTime, formatMoney } from '../theme';
-import { Alert } from 'react-native';
-import { Card, Empty, ScreenHeader, styles as ui } from '../ui';
+import { categoryMeta, colors, Expense, formatDateLong, formatMoney } from '../theme';
+import { Card, DATE_FILTER_TITLES, DateFilterBar, dateFilterQuery, Empty, ScreenHeader, styles as ui } from '../ui';
 import { CategoryIcon } from '../icons';
 
 export default function ExpensesScreen({ navigation }: any) {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [filter, setFilter] = useState('month');
+  const [dateFrom, setDateFrom] = useState(() => new Date(Date.now() - 7 * 86400000));
+  const [dateTo, setDateTo] = useState(() => new Date());
 
   const load = useCallback(async () => {
     try {
-      const data = await api<Expense[]>('/expenses?period=month&limit=100');
+      const data = await api<Expense[]>(`/expenses?limit=300${dateFilterQuery(filter, dateFrom, dateTo)}`);
       setExpenses(data || []);
     } catch {
       // не стираем данные при ошибке сети
     }
-  }, []);
+  }, [filter, dateFrom, dateTo]);
 
   useFocusEffect(
     useCallback(() => {
@@ -41,23 +43,9 @@ export default function ExpensesScreen({ navigation }: any) {
   }, {});
   const maxCat = Math.max(...Object.values(byCategory), 1);
 
-  const remove = (expense: Expense) => {
-    Alert.alert('Удалить расход?', `${categoryMeta[expense.category]?.label || 'Прочее'} · ${formatMoney(expense.amount)}`, [
-      { text: 'Отмена', style: 'cancel' },
-      {
-        text: 'Удалить',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await api(`/expenses/${expense.id}`, { method: 'DELETE' });
-            load();
-          } catch {
-            // ignore
-          }
-        },
-      },
-    ]);
-  };
+  const currentYear = new Date().getFullYear();
+  const years = new Set(expenses.map((e) => new Date(e.expense_date).getFullYear()));
+  const multiYear = years.size > 1;
 
   return (
     <SafeAreaView style={ui.screen} edges={['top']}>
@@ -65,11 +53,22 @@ export default function ExpensesScreen({ navigation }: any) {
         contentContainerStyle={ui.screenContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} />}
       >
-        <ScreenHeader title="Расходы" subtitle="за текущий месяц" />
+        <ScreenHeader title="Расходы" subtitle={DATE_FILTER_TITLES[filter]} />
+
+        <DateFilterBar
+          filter={filter}
+          onFilterChange={setFilter}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          onDatesChange={(from, to) => {
+            setDateFrom(from);
+            setDateTo(to);
+          }}
+        />
 
         <Card style={{ alignItems: 'center', paddingVertical: 20 }}>
           <Text style={styles.totalValue}>{formatMoney(total)}</Text>
-          <Text style={styles.totalLabel}>всего расходов за месяц</Text>
+          <Text style={styles.totalLabel}>всего расходов {DATE_FILTER_TITLES[filter]}</Text>
         </Card>
 
         {Object.keys(byCategory).length > 0 ? (
@@ -107,19 +106,21 @@ export default function ExpensesScreen({ navigation }: any) {
         </View>
 
         {expenses.length === 0 ? (
-          <Empty text="Расходов за месяц нет" />
+          <Empty text="Расходов за период нет" />
         ) : (
           expenses.map((expense) => {
             const meta = categoryMeta[expense.category] || categoryMeta.other;
+            const expenseYear = new Date(expense.expense_date).getFullYear();
+            const showYear = multiYear || expenseYear !== currentYear;
             return (
-              <TouchableOpacity key={expense.id} onLongPress={() => remove(expense)}>
+              <TouchableOpacity key={expense.id} activeOpacity={0.8} onPress={() => navigation.navigate('ExpenseDetail', { expense })}>
                 <Card style={{ marginBottom: 8, paddingVertical: 12 }}>
                   <View style={styles.expRow}>
                     <View style={styles.catIcon}><CategoryIcon category={expense.category} size={20} color={colors.muted} /></View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.expTitle}>{meta.label}</Text>
                       <Text style={styles.expSub} numberOfLines={1}>
-                        {expense.comment || formatDateTime(expense.expense_date)}
+                        {formatDateLong(expense.expense_date, showYear)}{expense.comment ? ` · ${expense.comment}` : ''}
                       </Text>
                     </View>
                     <Text style={styles.expAmount}>-{formatMoney(expense.amount)}</Text>
@@ -129,7 +130,6 @@ export default function ExpensesScreen({ navigation }: any) {
             );
           })
         )}
-        <Text style={styles.hint}>Удерживайте операцию, чтобы удалить</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -152,5 +152,4 @@ const styles = StyleSheet.create({
   expTitle: { fontSize: 13, fontWeight: '600', color: colors.ink },
   expSub: { fontSize: 11, color: colors.faint, marginTop: 1 },
   expAmount: { fontSize: 14, fontWeight: '700', color: colors.warning },
-  hint: { marginTop: 8, fontSize: 11, color: colors.faint, textAlign: 'center' },
 });

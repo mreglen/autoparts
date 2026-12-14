@@ -20,6 +20,7 @@ from app.schemas.evak import (
     EvakRideCreate,
     EvakRideFinishRequest,
     EvakRideResponse,
+    EvakRideUpdate,
     EvakTruckCreate,
     EvakTruckResponse,
     EvakTruckUpdate,
@@ -78,7 +79,7 @@ def expense_response(expense: EvakExpense) -> EvakExpenseResponse:
 
 def period_bounds(period: str) -> datetime:
     now = datetime.utcnow()
-    days = {"week": 7, "month": 31, "all": 3650}.get(period, 31)
+    days = {"week": 7, "month": 31, "quarter": 92, "all": 3650}.get(period, 31)
     return now - timedelta(days=days)
 
 
@@ -178,6 +179,27 @@ def update_driver(driver_id: int, payload: EvakDriverUpdate, user: EvakUser = De
         first_name=driver.first_name, last_name=driver.last_name, phone=driver.phone,
         role=driver.role, is_active=driver.is_active,
     )
+
+
+@router.delete("/drivers/{driver_id}")
+def delete_driver(driver_id: int, user: EvakUser = Depends(require_evak_admin), db: Session = Depends(get_db)):
+    driver = db.query(EvakUser).filter(
+        EvakUser.id == driver_id,
+        EvakUser.company_id == user.company_id,
+        EvakUser.role == "driver",
+    ).first()
+    if not driver:
+        raise HTTPException(status_code=404, detail="Водитель не найден")
+    has_history = (
+        db.query(EvakRide).filter(EvakRide.driver_id == driver_id).first()
+        or db.query(EvakExpense).filter(EvakExpense.driver_id == driver_id).first()
+    )
+    if has_history:
+        raise HTTPException(status_code=409, detail="У водителя есть рейсы или расходы — вместо удаления отключите его")
+    db.query(EvakTruck).filter(EvakTruck.driver_user_id == driver_id).update({"driver_user_id": None})
+    db.delete(driver)
+    db.commit()
+    return {"ok": True}
 
 
 # === эвакуаторы ===
@@ -303,6 +325,8 @@ def list_rides(
     status_filter: Optional[str] = Query(default=None, alias="status"),
     driver_id: Optional[int] = None,
     period: str = "month",
+    date_from: Optional[datetime] = None,
+    date_to: Optional[datetime] = None,
     limit: int = Query(default=100, le=500),
     user: EvakUser = Depends(get_evak_user),
     db: Session = Depends(get_db),
@@ -314,8 +338,8 @@ def list_rides(
         q = q.filter(EvakRide.driver_id == driver_id)
     if status_filter in ("active", "completed", "cancelled"):
         q = q.filter(EvakRide.status == status_filter)
-    if period != "all":
-        q = q.filter(EvakRide.started_at >= period_bounds(period))
+    for cond in _range_filter(EvakRide.started_at, date_from, date_to, period):
+        q = q.filter(cond)
     rows = q.order_by(EvakRide.started_at.desc()).limit(limit).all()
     return [ride_response(r) for r in rows]
 
@@ -341,11 +365,41 @@ def finish_ride(ride_id: int, payload: EvakRideFinishRequest, user: EvakUser = D
     if payload.status not in ("completed", "cancelled"):
         raise HTTPException(status_code=400, detail="Недопустимый статус")
     ride.status = payload.status
-    if payload.price is not None and payload.status == "completed":
+    if payload.status == "completed" and "price" in payload.model_fields_set:
         ride.price = payload.price
     if payload.status == "cancelled":
         ride.price = None
     ride.finished_at = datetime.utcnow()
+    db.commit()
+    db.refresh(ride)
+    return ride_response(ride)
+
+
+@router.patch("/rides/{ride_id}", response_model=EvakRideResponse)
+def update_ride(ride_id: int, payload: EvakRideUpdate, user: EvakUser = Depends(get_evak_user), db: Session = Depends(get_db)):
+    """Правка рейса (сейчас — цены) на любом этапе: водитель правит свои, админ — любые в компании."""
+    ride = db.query(EvakRide).filter(EvakRide.id == ride_id, EvakRide.company_id == user.company_id).first()
+    if not ride:
+        raise HTTPException(status_code=404, detail="Рейс не найден")
+    if user.role != "admin" and ride.driver_id != user.id:
+        raise HTTPException(status_code=403, detail="Можно править только свои рейсы")
+    if ride.status == "cancelled":
+        raise HTTPException(status_code=400, detail="Отменённый рейс нельзя править")
+    if "price" in payload.model_fields_set:
+        ride.price = payload.price
+    for field in ("client_name", "client_phone", "client_car", "comment", "distance_km"):
+        if field in payload.model_fields_set:
+            value = getattr(payload, field)
+            if isinstance(value, str):
+                value = value.strip() or None
+            setattr(ride, field, value)
+    if "driver_id" in payload.model_fields_set and payload.driver_id is not None:
+        if user.role != "admin":
+            raise HTTPException(status_code=403, detail="Переназначать рейс может только админ")
+        driver = db.query(EvakUser).filter(EvakUser.id == payload.driver_id, EvakUser.company_id == user.company_id).first()
+        if not driver:
+            raise HTTPException(status_code=400, detail="Водитель не найден")
+        ride.driver_id = driver.id
     db.commit()
     db.refresh(ride)
     return ride_response(ride)
@@ -357,13 +411,20 @@ def finish_ride(ride_id: int, payload: EvakRideFinishRequest, user: EvakUser = D
 def create_expense(payload: EvakExpenseCreate, user: EvakUser = Depends(get_evak_user), db: Session = Depends(get_db)):
     if payload.category not in EXPENSE_CATEGORIES:
         raise HTTPException(status_code=400, detail="Неизвестная категория расхода")
+    owner = user
+    if payload.driver_id is not None and payload.driver_id != user.id:
+        if user.role != "admin":
+            raise HTTPException(status_code=403, detail="Записывать расход на другого водителя может только админ")
+        owner = db.query(EvakUser).filter(EvakUser.id == payload.driver_id, EvakUser.company_id == user.company_id).first()
+        if not owner:
+            raise HTTPException(status_code=400, detail="Водитель не найден")
     truck_id = payload.truck_id
     if truck_id is None:
-        truck = db.query(EvakTruck).filter(EvakTruck.driver_user_id == user.id, EvakTruck.is_active == True).first()
+        truck = db.query(EvakTruck).filter(EvakTruck.driver_user_id == owner.id, EvakTruck.is_active == True).first()
         truck_id = truck.id if truck else None
     expense = EvakExpense(
         company_id=user.company_id,
-        driver_id=user.id,
+        driver_id=owner.id,
         truck_id=truck_id,
         category=payload.category,
         amount=payload.amount,
@@ -380,6 +441,8 @@ def create_expense(payload: EvakExpenseCreate, user: EvakUser = Depends(get_evak
 def list_expenses(
     driver_id: Optional[int] = None,
     period: str = "month",
+    date_from: Optional[datetime] = None,
+    date_to: Optional[datetime] = None,
     limit: int = Query(default=100, le=500),
     user: EvakUser = Depends(get_evak_user),
     db: Session = Depends(get_db),
@@ -389,7 +452,12 @@ def list_expenses(
         q = q.filter(EvakExpense.driver_id == user.id)
     elif driver_id:
         q = q.filter(EvakExpense.driver_id == driver_id)
-    if period != "all":
+    if date_from or date_to:
+        if date_from:
+            q = q.filter(EvakExpense.expense_date >= date_from)
+        if date_to:
+            q = q.filter(EvakExpense.expense_date <= date_to)
+    elif period != "all":
         q = q.filter(EvakExpense.expense_date >= period_bounds(period))
     rows = q.order_by(EvakExpense.expense_date.desc()).limit(limit).all()
     return [expense_response(e) for e in rows]
@@ -409,11 +477,29 @@ def delete_expense(expense_id: int, user: EvakUser = Depends(get_evak_user), db:
 
 # === дашборд ===
 
+def _range_filter(column, date_from, date_to, period):
+    """Фильтр по датам: явный диапазон приоритетнее пресета period."""
+    conditions = []
+    if date_from or date_to:
+        if date_from:
+            conditions.append(column >= date_from)
+        if date_to:
+            conditions.append(column <= date_to)
+    elif period != "all":
+        conditions.append(column >= period_bounds(period))
+    return conditions
+
+
 @router.get("/dashboard")
-def dashboard(period: str = "month", user: EvakUser = Depends(get_evak_user), db: Session = Depends(get_db)):
-    since = period_bounds(period)
-    company_filter_ride = [EvakRide.company_id == user.company_id, EvakRide.started_at >= since]
-    company_filter_exp = [EvakExpense.company_id == user.company_id, EvakExpense.expense_date >= since]
+def dashboard(
+    period: str = "month",
+    date_from: Optional[datetime] = None,
+    date_to: Optional[datetime] = None,
+    user: EvakUser = Depends(get_evak_user),
+    db: Session = Depends(get_db),
+):
+    company_filter_ride = [EvakRide.company_id == user.company_id] + _range_filter(EvakRide.started_at, date_from, date_to, period)
+    company_filter_exp = [EvakExpense.company_id == user.company_id] + _range_filter(EvakExpense.expense_date, date_from, date_to, period)
     if user.role != "admin":
         company_filter_ride.append(EvakRide.driver_id == user.id)
         company_filter_exp.append(EvakExpense.driver_id == user.id)
@@ -487,18 +573,86 @@ def dashboard(period: str = "month", user: EvakUser = Depends(get_evak_user), db
     }
 
 
+# === клиенты (агрегация по рейсам) ===
+
+def _client_key(ride: EvakRide) -> Optional[str]:
+    phone = (ride.client_phone or "").strip()
+    if phone:
+        return f"phone:{phone}"
+    name = (ride.client_name or "").strip().lower()
+    if name:
+        return f"name:{name}"
+    return None
+
+
+@router.get("/clients")
+def list_clients(user: EvakUser = Depends(get_evak_user), db: Session = Depends(get_db)):
+    """Клиенты компании, вычисленные из рейсов: группировка по телефону (или имени, если телефона нет)."""
+    q = db.query(EvakRide).filter(EvakRide.company_id == user.company_id)
+    if user.role != "admin":
+        q = q.filter(EvakRide.driver_id == user.id)
+
+    clients: dict = {}
+    for ride in q.all():
+        key = _client_key(ride)
+        if not key:
+            continue
+        client = clients.setdefault(key, {
+            "key": key,
+            "name": None,
+            "phone": None,
+            "car": None,
+            "rides_count": 0,
+            "completed_count": 0,
+            "total": Decimal("0"),
+            "last_ride_at": None,
+        })
+        client["rides_count"] += 1
+        if ride.status == "completed":
+            client["completed_count"] += 1
+            if ride.price is not None:
+                client["total"] += Decimal(ride.price)
+        ride_dt = ride.finished_at or ride.started_at
+        if client["last_ride_at"] is None or (ride_dt and ride_dt > client["last_ride_at"]):
+            client["last_ride_at"] = ride_dt
+            # берём самые свежие данные о клиенте
+            client["name"] = ride.client_name or client["name"]
+            client["phone"] = ride.client_phone or client["phone"]
+            client["car"] = ride.client_car or client["car"]
+        else:
+            client["name"] = client["name"] or ride.client_name
+            client["phone"] = client["phone"] or ride.client_phone
+            client["car"] = client["car"] or ride.client_car
+
+    result = []
+    for client in clients.values():
+        result.append({
+            "key": client["key"],
+            "name": client["name"],
+            "phone": client["phone"],
+            "car": client["car"],
+            "rides_count": client["rides_count"],
+            "completed_count": client["completed_count"],
+            "total": client["total"],
+            "last_ride_at": client["last_ride_at"].isoformat() if client["last_ride_at"] else None,
+        })
+    result.sort(key=lambda c: (c["last_ride_at"] or ""), reverse=True)
+    return result
+
+
 # === история-лента ===
 
 @router.get("/history")
 def history(
     period: str = "month",
+    date_from: Optional[datetime] = None,
+    date_to: Optional[datetime] = None,
     limit: int = Query(default=100, le=500),
     user: EvakUser = Depends(get_evak_user),
     db: Session = Depends(get_db),
 ):
-    since = period_bounds(period)
-    ride_q = db.query(EvakRide).filter(EvakRide.company_id == user.company_id, EvakRide.started_at >= since)
-    exp_q = db.query(EvakExpense).filter(EvakExpense.company_id == user.company_id, EvakExpense.expense_date >= since)
+    ride_q = db.query(EvakRide).filter(EvakRide.company_id == user.company_id, *_range_filter(EvakRide.started_at, date_from, date_to, period))
+    exp_q = db.query(EvakExpense).filter(EvakExpense.company_id == user.company_id, *_range_filter(EvakExpense.expense_date, date_from, date_to, period))
     if user.role != "admin":
         ride_q = ride_q.filter(EvakRide.driver_id == user.id)
         exp_q = exp_q.filter(EvakExpense.driver_id == user.id)

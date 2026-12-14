@@ -38,3 +38,69 @@ export const evakCategoryLabel = (category) => EVAK_CATEGORY_LABELS[category] ||
 export function EvakEmpty({ text }) {
     return <div className="py-10 text-center text-sm text-ink-faint">{text}</div>;
 }
+
+// === единый фильтр по датам для всех страниц админки ===
+
+export const EVAK_DATE_FILTERS = [
+    ['today', 'Сегодня'],
+    ['week', 'Неделя'],
+    ['month', 'Месяц'],
+    ['all', 'Всё время'],
+    ['custom', 'Период'],
+];
+
+const isoDay = (d) => {
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/** Query-фрагмент для /rides, /expenses, /history, /dashboard по выбранному фильтру. */
+export const evakDateQuery = (filter, dateFrom, dateTo) => {
+    if (filter === 'custom') {
+        if (!dateFrom && !dateTo) return '&period=month';
+        let q = '';
+        if (dateFrom) q += `&date_from=${encodeURIComponent(dateFrom + 'T00:00:00')}`;
+        if (dateTo) q += `&date_to=${encodeURIComponent(dateTo + 'T23:59:59')}`;
+        return q;
+    }
+    if (filter === 'today') {
+        return `&date_from=${encodeURIComponent(isoDay(new Date()) + 'T00:00:00')}`;
+    }
+    return `&period=${filter}`;
+};
+
+export function EvakDateFilter({ filter, onFilterChange, dateFrom, dateTo, onDatesChange }) {
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            <div className="flex overflow-hidden rounded-full border border-line bg-white">
+                {EVAK_DATE_FILTERS.map(([key, label]) => (
+                    <button
+                        key={key}
+                        type="button"
+                        onClick={() => onFilterChange(key)}
+                        className={`px-3.5 py-2 text-xs font-semibold transition ${filter === key ? 'bg-brand-600 text-white' : 'text-ink-soft hover:bg-surface-muted'}`}
+                    >
+                        {label}
+                    </button>
+                ))}
+            </div>
+            {filter === 'custom' && (
+                <div className="flex items-center gap-1.5">
+                    <input
+                        type="date"
+                        value={dateFrom}
+                        onChange={(e) => onDatesChange(e.target.value, dateTo)}
+                        className={`${evakInputClass} w-auto px-2.5 py-1.5 text-xs`}
+                    />
+                    <span className="text-xs text-ink-faint">—</span>
+                    <input
+                        type="date"
+                        value={dateTo}
+                        onChange={(e) => onDatesChange(dateFrom, e.target.value)}
+                        className={`${evakInputClass} w-auto px-2.5 py-1.5 text-xs`}
+                    />
+                </div>
+            )}
+        </div>
+    );
+}

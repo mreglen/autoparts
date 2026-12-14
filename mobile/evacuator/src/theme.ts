@@ -48,6 +48,21 @@ export const formatDateTime = (value?: string | null): string => {
   return date.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
+const MONTHS_GENITIVE = [
+  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+];
+
+export const formatDateLong = (value?: string | null, showYear = false): string => {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  const year = showYear ? ` ${date.getFullYear()}` : '';
+  return `${date.getDate()} ${MONTHS_GENITIVE[date.getMonth()]}${year} ${hh}:${mm}`;
+};
+
 export const formatTime = (value?: string | null): string => {
   if (!value) return '';
   const date = new Date(value);
@@ -70,6 +85,8 @@ export type Ride = {
   client_name?: string | null;
   client_phone?: string | null;
   client_car?: string | null;
+  truck_id?: number | null;
+  truck_label?: string | null;
   points: RidePoint[];
   distance_km?: string | number | null;
   duration_min?: number | null;
@@ -77,6 +94,26 @@ export type Ride = {
   comment?: string | null;
   started_at: string;
   finished_at?: string | null;
+};
+
+export type EvakClient = {
+  key: string;
+  name?: string | null;
+  phone?: string | null;
+  car?: string | null;
+  rides_count: number;
+  completed_count: number;
+  total: string | number;
+  last_ride_at?: string | null;
+};
+
+/** Ключ группировки клиента — тот же, что на backend: телефон, иначе имя. */
+export const clientKeyOf = (ride: Ride): string | null => {
+  const phone = (ride.client_phone || '').trim();
+  if (phone) return `phone:${phone}`;
+  const name = (ride.client_name || '').trim().toLowerCase();
+  if (name) return `name:${name}`;
+  return null;
 };
 
 export type Expense = {
@@ -87,10 +124,19 @@ export type Expense = {
   expense_date: string;
   driver_id: number;
   driver_name?: string | null;
+  truck_id?: number | null;
+  truck_label?: string | null;
 };
 
-export const shortAddress = (address?: string | null): string =>
+export const stripPostcodes = (address?: string | null): string =>
   String(address || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p && !/^\d{6}$/.test(p))
+    .join(', ');
+
+export const shortAddress = (address?: string | null): string =>
+  stripPostcodes(address)
     .split(',')
     .slice(0, 2)
     .join(',')

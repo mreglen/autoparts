@@ -5,7 +5,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { colors, formatDateTime, formatMoney, rideStatusMeta, routeSummary, Ride } from '../theme';
+import { colors, EvakClient, formatDateTime, formatMoney, rideStatusMeta, routeSummary, Ride } from '../theme';
 import { Button, Card, Chip, Empty, styles as ui } from '../ui';
 
 type Dash = {
@@ -22,16 +22,19 @@ export default function HomeScreen() {
   const { user, signOut } = useAuth();
   const [dash, setDash] = useState<Dash | null>(null);
   const [recent, setRecent] = useState<Ride[]>([]);
+  const [clients, setClients] = useState<EvakClient[]>([]);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [dashData, ridesData] = await Promise.all([
+      const [dashData, ridesData, clientsData] = await Promise.all([
         api<Dash>('/dashboard?period=month'),
         api<Ride[]>('/rides?period=week&limit=3'),
+        api<EvakClient[]>('/clients'),
       ]);
       setDash(dashData);
       setRecent((ridesData || []).filter((r) => r.status !== 'active').slice(0, 2));
+      setClients(clientsData || []);
     } catch {
       // данные не стираем — офлайн не страшен
     }
@@ -133,19 +136,54 @@ export default function HomeScreen() {
           <>
             <Text style={[styles.sectionTitle, { marginTop: 24 }]}>Последние рейсы</Text>
             {recent.map((ride) => (
-              <Card key={ride.id} style={{ marginBottom: 10, paddingVertical: 12 }}>
-                <View style={styles.recentRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.recentRoute} numberOfLines={1}>{routeSummary(ride.points)}</Text>
-                    <Text style={styles.recentDate}>{formatDateTime(ride.started_at)}</Text>
+              <TouchableOpacity key={ride.id} activeOpacity={0.8} onPress={() => navigation.navigate('RideDetail', { ride })}>
+                <Card style={{ marginBottom: 10, paddingVertical: 12 }}>
+                  <View style={styles.recentRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.recentRoute} numberOfLines={1}>{routeSummary(ride.points)}</Text>
+                      <Text style={styles.recentDate}>{formatDateTime(ride.started_at)}</Text>
+                    </View>
+                    <Text style={styles.recentPrice}>{formatMoney(ride.price)}</Text>
                   </View>
-                  <Text style={styles.recentPrice}>{formatMoney(ride.price)}</Text>
-                </View>
-              </Card>
+                </Card>
+              </TouchableOpacity>
             ))}
           </>
         ) : (
           !activeRide && <Empty text="Рейсов пока не было — начните первый маршрут" />
+        )}
+
+        <View style={styles.clientsHeader}>
+          <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>Клиенты</Text>
+          <TouchableOpacity onPress={() => navigation.navigate('Clients')}>
+            <Text style={styles.clientsAll}>Все →</Text>
+          </TouchableOpacity>
+        </View>
+        {clients.length === 0 ? (
+          <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate('Clients')}>
+            <Card style={{ paddingVertical: 14 }}>
+              <Text style={styles.clientsEmpty}>Клиенты появятся автоматически из ваших рейсов</Text>
+            </Card>
+          </TouchableOpacity>
+        ) : (
+          clients.slice(0, 3).map((client) => (
+            <TouchableOpacity key={client.key} activeOpacity={0.8} onPress={() => navigation.navigate('ClientDetail', { client })}>
+              <Card style={{ marginBottom: 8, paddingVertical: 12 }}>
+                <View style={styles.clientRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.clientName} numberOfLines={1}>{client.name || client.phone || 'Без имени'}</Text>
+                    <Text style={styles.clientSub} numberOfLines={1}>
+                      {[client.phone, client.car].filter(Boolean).join(' · ') || '—'}
+                    </Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.clientTotal}>{formatMoney(client.total)}</Text>
+                    <Text style={styles.clientCount}>{client.rides_count} рейс.</Text>
+                  </View>
+                </View>
+              </Card>
+            </TouchableOpacity>
+          ))
         )}
       </ScrollView>
     </SafeAreaView>
@@ -153,6 +191,14 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  clientsHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 24, marginBottom: 10 },
+  clientsAll: { fontSize: 13, fontWeight: '700', color: colors.brand },
+  clientsEmpty: { fontSize: 12, color: colors.faint, textAlign: 'center' },
+  clientRow: { flexDirection: 'row', alignItems: 'center' },
+  clientName: { fontSize: 13, fontWeight: '700', color: colors.ink },
+  clientSub: { fontSize: 11, color: colors.muted, marginTop: 1 },
+  clientTotal: { fontSize: 13, fontWeight: '800', color: colors.success, marginLeft: 8 },
+  clientCount: { fontSize: 10, color: colors.faint, marginTop: 1 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
   avatar: {
     width: 48, height: 48, borderRadius: 24, backgroundColor: colors.brandLight,

@@ -154,17 +154,6 @@ export function LoginScreen() {
             >
               Вход в аккаунт
             </Text>
-            <Text
-              className="mt-0.5"
-              style={{
-                color: colors.inkMuted,
-                fontSize: 12,
-                lineHeight: 17,
-              }}
-            >
-              Для сотрудников и клиентов сервиса
-            </Text>
-
             {notice ? (
               <View
                 className="mt-4 px-4 py-3"
@@ -195,7 +184,7 @@ export function LoginScreen() {
                   setLogin(text);
                   if (notice) clearNotice();
                 }}
-                placeholder="apple@svoygarage.ru"
+                placeholder="example@mail.ru"
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"
@@ -205,7 +194,7 @@ export function LoginScreen() {
                 label="Пароль"
                 value={password}
                 onChangeText={setPassword}
-                placeholder="••••••••••"
+                placeholder="Введите пароль"
                 secureTextEntry
                 editable={!busy}
                 onSubmitEditing={submit}

@@ -5,7 +5,7 @@ import {
     formatEvakMoney,
     evakRouteSummary,
 } from '../../utils/evakApiClient';
-import { evakCardClass, EvakEmpty, EvakStatusChip, evakTableClass, evakTbodyClass, evakTdClass, evakThClass, evakTheadClass, evakTrClass } from './evakUi';
+import { evakCardClass, EvakDateFilter, evakDateQuery, EvakEmpty, EvakStatusChip, evakTableClass, evakTbodyClass, evakTdClass, evakThClass, evakTheadClass, evakTrClass } from './evakUi';
 import { EvakChartIcon, EvakTruckIcon, EvakTrendUpIcon, EvakWalletIcon } from './evakIcons';
 
 const KPI_TONES = [
@@ -19,12 +19,16 @@ export default function EvakDashboardPage() {
     const [dash, setDash] = useState(null);
     const [rides, setRides] = useState([]);
     const [error, setError] = useState('');
+    const [dateFilter, setDateFilter] = useState('month');
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
 
     useEffect(() => {
         let cancelled = false;
+        const dq = evakDateQuery(dateFilter, dateFrom, dateTo);
         Promise.all([
-            evakApi('/dashboard?period=month'),
-            evakApi('/rides?period=month&limit=7'),
+            evakApi(`/dashboard?x=1${dq}`),
+            evakApi(`/rides?limit=7${dq}`),
         ])
             .then(([dashData, ridesData]) => {
                 if (cancelled) return;
@@ -37,7 +41,7 @@ export default function EvakDashboardPage() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [dateFilter, dateFrom, dateTo]);
 
     if (error) {
         return <div className="rounded-xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-700">{error}</div>;
@@ -57,6 +61,16 @@ export default function EvakDashboardPage() {
 
     return (
         <div className="space-y-5">
+            <EvakDateFilter
+                filter={dateFilter}
+                onFilterChange={setDateFilter}
+                dateFrom={dateFrom}
+                dateTo={dateTo}
+                onDatesChange={(from, to) => {
+                    setDateFrom(from);
+                    setDateTo(to);
+                }}
+            />
             {/* KPI */}
             <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
                 {kpis.map(([label, value], i) => (
@@ -136,7 +150,28 @@ export default function EvakDashboardPage() {
                 {rides.length === 0 ? (
                     <EvakEmpty text="Рейсов пока не было" />
                 ) : (
-                    <div className="mt-3 overflow-x-auto">
+                    <>
+                    {/* Мобильные карточки */}
+                    <div className="mt-3 space-y-2 md:hidden">
+                        {rides.map((ride) => (
+                            <div key={ride.id} className="rounded-xl bg-surface-subtle p-3">
+                                <div className="flex items-center justify-between gap-2">
+                                    <EvakStatusChip status={ride.status} />
+                                    <span className="text-[11px] text-ink-faint">{formatEvakDateTime(ride.started_at)}</span>
+                                </div>
+                                <div className="mt-1.5 text-xs font-bold text-ink">{evakRouteSummary(ride.points)}</div>
+                                <div className="mt-0.5 truncate text-[11px] text-ink-muted">
+                                    {[ride.driver_name, ride.client_name, ride.client_car].filter(Boolean).join(' · ') || 'Клиент не указан'}
+                                </div>
+                                <div className="mt-1.5 flex items-center justify-between">
+                                    <span className="text-sm font-extrabold text-ink">{formatEvakMoney(ride.price)}</span>
+                                    <span className="text-[11px] text-ink-faint">{ride.distance_km != null ? ride.distance_km + ' км' : ''}</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                    {/* Десктопная таблица */}
+                    <div className="mt-3 hidden overflow-x-auto md:block">
                         <table className={evakTableClass}>
                             <thead>
                                 <tr className={evakTheadClass}>
@@ -164,6 +199,7 @@ export default function EvakDashboardPage() {
                             </tbody>
                         </table>
                     </div>
+                    </>
                 )}
             </div>
         </div>

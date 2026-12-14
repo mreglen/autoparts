@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { colors } from './theme';
 
 export function Card({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
@@ -91,6 +92,119 @@ export function Empty({ text }: { text: string }) {
     </View>
   );
 }
+
+// === фильтр по датам (Расходы / История) ===
+
+export const DATE_FILTERS: { key: string; label: string }[] = [
+  { key: 'today', label: 'Сегодня' },
+  { key: 'week', label: 'Неделя' },
+  { key: 'month', label: 'Месяц' },
+  { key: 'all', label: 'Все' },
+  { key: 'custom', label: 'Период' },
+];
+
+export const DATE_FILTER_TITLES: Record<string, string> = {
+  today: 'за сегодня',
+  week: 'за неделю',
+  month: 'за текущий месяц',
+  all: 'за всё время',
+  custom: 'за выбранный период',
+};
+
+const dayStartIso = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString();
+const dayEndIso = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59).toISOString();
+const fmtDay = (d: Date) => d.toLocaleDateString('ru-RU');
+
+/** Query-фрагмент для /expenses, /history, /dashboard по выбранному фильтру. */
+export function dateFilterQuery(filter: string, dateFrom: Date, dateTo: Date): string {
+  if (filter === 'custom') {
+    return `&date_from=${encodeURIComponent(dayStartIso(dateFrom))}&date_to=${encodeURIComponent(dayEndIso(dateTo))}`;
+  }
+  if (filter === 'today') {
+    return `&date_from=${encodeURIComponent(dayStartIso(new Date()))}`;
+  }
+  return `&period=${filter}`;
+}
+
+export function DateFilterBar({
+  filter,
+  onFilterChange,
+  dateFrom,
+  dateTo,
+  onDatesChange,
+}: {
+  filter: string;
+  onFilterChange: (key: string) => void;
+  dateFrom: Date;
+  dateTo: Date;
+  onDatesChange: (from: Date, to: Date) => void;
+}) {
+  const [picker, setPicker] = useState<'from' | 'to' | null>(null);
+
+  const onPickDate = (_event: any, date?: Date) => {
+    setPicker(null);
+    if (!date) return;
+    if (picker === 'from') {
+      onDatesChange(date, date > dateTo ? date : dateTo);
+    } else if (picker === 'to') {
+      onDatesChange(date < dateFrom ? date : dateFrom, date);
+    }
+  };
+
+  return (
+    <View>
+      <View style={filterStyles.row}>
+        {DATE_FILTERS.map((item) => (
+          <TouchableOpacity
+            key={item.key}
+            onPress={() => onFilterChange(item.key)}
+            style={[filterStyles.btn, filter === item.key && filterStyles.btnActive]}
+          >
+            <Text style={[filterStyles.text, filter === item.key && filterStyles.textActive]}>{item.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {filter === 'custom' ? (
+        <View style={filterStyles.row}>
+          <TouchableOpacity style={filterStyles.rangeBtn} onPress={() => setPicker('from')}>
+            <Text style={filterStyles.rangeLabel}>с</Text>
+            <Text style={filterStyles.rangeValue}>{fmtDay(dateFrom)}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={filterStyles.rangeBtn} onPress={() => setPicker('to')}>
+            <Text style={filterStyles.rangeLabel}>по</Text>
+            <Text style={filterStyles.rangeValue}>{fmtDay(dateTo)}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+      {picker ? (
+        <DateTimePicker
+          value={picker === 'from' ? dateFrom : dateTo}
+          mode="date"
+          display="default"
+          onChange={onPickDate}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const filterStyles = StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
+  btn: {
+    paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20,
+    backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line,
+  },
+  btnActive: { backgroundColor: colors.brand, borderColor: colors.brand },
+  text: { fontSize: 12, fontWeight: '600', color: colors.soft },
+  textActive: { color: colors.white },
+  rangeBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: 10, borderRadius: 12,
+    backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line,
+  },
+  rangeLabel: { fontSize: 12, color: colors.faint },
+  rangeValue: { fontSize: 13, fontWeight: '700', color: colors.ink },
+});
 
 export const styles = StyleSheet.create({
   card: {

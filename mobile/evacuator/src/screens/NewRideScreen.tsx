@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 
 import { api } from '../api/client';
-import { colors, formatMoney } from '../theme';
+import { colors, EvakClient, formatMoney } from '../theme';
 import { Button, Card, Field, styles as ui } from '../ui';
 
 type Point = {
@@ -34,17 +35,59 @@ export default function NewRideScreen() {
   const [comment, setComment] = useState('');
   const [tariff, setTariff] = useState<number | null>(null);
   const [route, setRoute] = useState<{ distance_km: number; duration_min: number } | null>(null);
+  const [priceText, setPriceText] = useState('');
+  const [priceEdited, setPriceEdited] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [suggestions, setSuggestions] = useState<{ idx: number; items: Suggestion[] } | null>(null);
+  const [clients, setClients] = useState<EvakClient[]>([]);
+  const [clientSugField, setClientSugField] = useState<'name' | 'phone' | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     api<{ tariff_per_km?: number | string }>('/company')
       .then((c) => setTariff(c.tariff_per_km ? Number(c.tariff_per_km) : null))
       .catch(() => {});
+    api<EvakClient[]>('/clients')
+      .then((rows) => setClients(rows || []))
+      .catch(() => {});
   }, []);
+
+  const clientMatches = (query: string, byPhone: boolean): EvakClient[] => {
+    const q = query.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return clients
+      .filter((c) => {
+        const hay = byPhone ? [c.phone] : [c.name, c.phone];
+        return hay.some((v) => (v || '').toLowerCase().includes(q));
+      })
+      .slice(0, 4);
+  };
+
+  const pickClient = (client: EvakClient) => {
+    if (client.name) setClientName(client.name);
+    if (client.phone) setClientPhone(client.phone);
+    if (client.car) setClientCar(client.car);
+    setClientSugField(null);
+  };
+
+  const clientSugBox = (field: 'name' | 'phone') => {
+    if (clientSugField !== field) return null;
+    const items = clientMatches(field === 'phone' ? clientPhone : clientName, field === 'phone');
+    if (!items.length) return null;
+    return (
+      <View style={styles.suggestBox}>
+        {items.map((client) => (
+          <TouchableOpacity key={client.key} onPress={() => pickClient(client)} style={styles.suggestItem}>
+            <Text numberOfLines={1} style={styles.suggestText}>
+              {[client.name, client.phone, client.car].filter(Boolean).join(' · ')}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    );
+  };
 
   const updatePoint = (idx: number, address: string) => {
     setPoints((prev) => prev.map((p, i) => (i === idx ? { ...p, address, lat: undefined, lon: undefined } : p)));
@@ -108,10 +151,21 @@ export default function NewRideScreen() {
     calcRoute();
   }, [calcRoute]);
 
-  const price = route && tariff ? Math.round(route.distance_km * tariff * 100) / 100 : null;
+  const calcPrice = route && tariff ? Math.round(route.distance_km * tariff * 100) / 100 : null;
+
+  // Расчётная цена подставляется в поле, пока водитель не изменил её вручную.
+  useEffect(() => {
+    if (!priceEdited) {
+      setPriceText(calcPrice != null ? String(calcPrice) : '');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calcPrice, priceEdited]);
+
+  const parsedPrice = priceText.trim() ? Number(priceText.replace(',', '.')) : null;
+  const priceValid = parsedPrice == null || (Number.isFinite(parsedPrice) && parsedPrice >= 0);
 
   const canSave =
-    points[0].address.trim().length > 2 && points[points.length - 1].address.trim().length > 2 && !saving;
+    points[0].address.trim().length > 2 && points[points.length - 1].address.trim().length > 2 && !saving && priceValid;
 
   const save = async () => {
     if (!canSave) return;
@@ -128,7 +182,7 @@ export default function NewRideScreen() {
           comment: comment.trim() || null,
           distance_km: route ? route.distance_km : null,
           duration_min: route ? route.duration_min : null,
-          price,
+          price: parsedPrice,
         },
       });
       navigation.goBack();
@@ -145,8 +199,8 @@ export default function NewRideScreen() {
   };
 
   return (
-    <SafeAreaView style={ui.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={ui.screenContent} keyboardShouldPersistTaps="handled">
+    <SafeAreaView style={ui.screen} edges={['top', 'bottom']}>
+      <KeyboardAwareScrollView contentContainerStyle={[ui.screenContent, { paddingBottom: 24 }]} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={16}>
         <Text style={styles.title}>Новый маршрут</Text>
 
         <Card>
@@ -184,8 +238,27 @@ export default function NewRideScreen() {
 
         <Text style={styles.sectionTitle}>Клиент</Text>
         <Card>
-          <Field label="Имя" value={clientName} onChangeText={setClientName} placeholder="Иван" />
-          <Field label="Телефон" value={clientPhone} onChangeText={setClientPhone} placeholder="+7 900 000-00-00" keyboardType="phone-pad" />
+          <Field
+            label="Имя"
+            value={clientName}
+            onChangeText={(v) => {
+              setClientName(v);
+              setClientSugField('name');
+            }}
+            placeholder="Иван"
+          />
+          {clientSugBox('name')}
+          <Field
+            label="Телефон"
+            value={clientPhone}
+            onChangeText={(v) => {
+              setClientPhone(v);
+              setClientSugField('phone');
+            }}
+            placeholder="+7 900 000-00-00"
+            keyboardType="phone-pad"
+          />
+          {clientSugBox('phone')}
           <Field label="Авто клиента" value={clientCar} onChangeText={setClientCar} placeholder="Kia Rio, А001АА77" />
         </Card>
 
@@ -202,8 +275,8 @@ export default function NewRideScreen() {
                 <Text style={styles.calcLabel}>в пути</Text>
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.calcValue, { color: colors.success }]}>{price != null ? formatMoney(price) : '—'}</Text>
-                <Text style={styles.calcLabel}>{tariff ? `по тарифу ${formatMoney(tariff)}/км` : 'тариф не задан'}</Text>
+                <Text style={[styles.calcValue, { color: colors.success }]}>{calcPrice != null ? formatMoney(calcPrice) : '—'}</Text>
+                <Text style={styles.calcLabel}>{tariff ? `расчёт по тарифу ${formatMoney(tariff)}/км` : 'тариф не задан'}</Text>
               </View>
             </View>
           ) : (
@@ -211,6 +284,19 @@ export default function NewRideScreen() {
               {routeLoading ? 'Считаем маршрут…' : 'Выберите адреса из подсказок — посчитаем расстояние, время и стоимость'}
             </Text>
           )}
+          <View style={{ marginTop: 12 }}>
+            <Field
+              label="Цена рейса, ₽"
+              value={priceText}
+              onChangeText={(text) => {
+                setPriceEdited(true);
+                setPriceText(text);
+              }}
+              placeholder="Итоговая сумма"
+              keyboardType="decimal-pad"
+            />
+            {!priceValid ? <Text style={styles.error}>Введите корректную сумму</Text> : null}
+          </View>
         </Card>
 
         <Text style={styles.sectionTitle}>Комментарий</Text>
@@ -218,16 +304,21 @@ export default function NewRideScreen() {
           <Field value={comment} onChangeText={setComment} placeholder="Например: машина заблокирована во дворе" />
         </Card>
 
+      </KeyboardAwareScrollView>
+      <View style={styles.footer}>
         {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <Button title={saving ? 'Начинаем…' : 'Начать рейс'} onPress={save} disabled={!canSave} style={{ marginTop: 12 }} />
+        <Button title={saving ? 'Начинаем…' : 'Начать рейс'} onPress={save} disabled={!canSave} />
         <Button title="Отмена" color={colors.line} textColor={colors.soft} onPress={() => navigation.goBack()} style={{ marginTop: 8 }} />
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  footer: {
+    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8,
+    backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line,
+  },
   title: { fontSize: 22, fontWeight: '800', color: colors.ink, marginBottom: 14 },
   sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.soft, marginTop: 16, marginBottom: 8 },
   pointHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, marginTop: 4 },

@@ -99,9 +99,16 @@ export const formatEvakDateTime = (value) => {
     return date.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
+export const stripEvakPostcodes = (addr) =>
+    String(addr || '')
+        .split(',')
+        .map((part) => part.trim())
+        .filter((part) => part && !/^\d{6}$/.test(part))
+        .join(', ');
+
 export const evakRouteSummary = (points) => {
     if (!Array.isArray(points) || points.length === 0) return '—';
-    const short = (addr) => String(addr || '').split(',').slice(0, 2).join(',').trim();
+    const short = (addr) => stripEvakPostcodes(addr).split(',').slice(0, 2).join(',').trim();
     const first = points[0];
     const last = points[points.length - 1];
     const middle = points.length > 2 ? ` (+${points.length - 2})` : '';

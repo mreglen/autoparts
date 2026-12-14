@@ -16,6 +16,10 @@ import RidesScreen from './src/screens/RidesScreen';
 import ExpensesScreen from './src/screens/ExpensesScreen';
 import HistoryScreen from './src/screens/HistoryScreen';
 import NewRideScreen from './src/screens/NewRideScreen';
+import RideDetailScreen from './src/screens/RideDetailScreen';
+import ExpenseDetailScreen from './src/screens/ExpenseDetailScreen';
+import ClientsScreen from './src/screens/ClientsScreen';
+import ClientDetailScreen from './src/screens/ClientDetailScreen';
 import NewExpenseScreen from './src/screens/NewExpenseScreen';
 import AppUpdatePrompt from './src/update/AppUpdatePrompt';
 
@@ -110,6 +114,10 @@ export default function App() {
               <>
                 <Stack.Screen name="Main" component={MainTabs} />
                 <Stack.Screen name="NewRide" component={NewRideScreen} />
+                <Stack.Screen name="RideDetail" component={RideDetailScreen} />
+                <Stack.Screen name="ExpenseDetail" component={ExpenseDetailScreen} />
+                <Stack.Screen name="Clients" component={ClientsScreen} />
+                <Stack.Screen name="ClientDetail" component={ClientDetailScreen} />
                 <Stack.Screen name="NewExpense" component={NewExpenseScreen} />
               </>
             ) : (

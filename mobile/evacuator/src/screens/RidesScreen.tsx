@@ -5,7 +5,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 import { api } from '../api/client';
 import { colors, formatDateTime, formatMoney, rideStatusMeta, routeSummary, Ride } from '../theme';
-import { Card, Chip, Empty, ScreenHeader, styles as ui } from '../ui';
+import { Card, Chip, DATE_FILTER_TITLES, DateFilterBar, dateFilterQuery, Empty, ScreenHeader, styles as ui } from '../ui';
 import { Plus } from '../icons';
 
 const FILTERS: { key: string; label: string }[] = [
@@ -19,16 +19,19 @@ export default function RidesScreen() {
   const [filter, setFilter] = useState('all');
   const [rides, setRides] = useState<Ride[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [dateFilter, setDateFilter] = useState('month');
+  const [dateFrom, setDateFrom] = useState(() => new Date(Date.now() - 7 * 86400000));
+  const [dateTo, setDateTo] = useState(() => new Date());
 
   const load = useCallback(async () => {
     try {
       const status = filter === 'all' ? '' : `&status=${filter}`;
-      const data = await api<Ride[]>(`/rides?period=month${status}&limit=100`);
+      const data = await api<Ride[]>(`/rides?limit=200${status}${dateFilterQuery(dateFilter, dateFrom, dateTo)}`);
       setRides(data || []);
     } catch {
       // не стираем данные при ошибке сети
     }
-  }, [filter]);
+  }, [filter, dateFilter, dateFrom, dateTo]);
 
   useFocusEffect(
     useCallback(() => {
@@ -48,7 +51,18 @@ export default function RidesScreen() {
         contentContainerStyle={ui.screenContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} />}
       >
-        <ScreenHeader title="Мои маршруты" />
+        <ScreenHeader title="Мои маршруты" subtitle={DATE_FILTER_TITLES[dateFilter]} />
+
+        <DateFilterBar
+          filter={dateFilter}
+          onFilterChange={setDateFilter}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          onDatesChange={(from, to) => {
+            setDateFrom(from);
+            setDateTo(to);
+          }}
+        />
 
         <View style={styles.filters}>
           {FILTERS.map((item) => (
@@ -63,25 +77,27 @@ export default function RidesScreen() {
         </View>
 
         {rides.length === 0 ? (
-          <Empty text="За этот месяц рейсов нет" />
+          <Empty text={`Рейсов ${DATE_FILTER_TITLES[dateFilter]} нет`} />
         ) : (
           rides.map((ride) => {
             const meta = rideStatusMeta[ride.status] || rideStatusMeta.completed;
             return (
-              <Card key={ride.id} style={{ marginBottom: 10 }}>
-                <View style={styles.cardTop}>
-                  <Chip label={meta.label} color={meta.color} bg={meta.bg} />
-                  <Text style={styles.date}>{formatDateTime(ride.started_at)}</Text>
-                </View>
-                <Text style={styles.route}>{routeSummary(ride.points)}</Text>
-                <Text style={styles.client}>
-                  {[ride.client_name, ride.client_phone, ride.client_car].filter(Boolean).join(' · ') || 'Клиент не указан'}
-                </Text>
-                <View style={styles.footer}>
-                  <Text style={styles.price}>{formatMoney(ride.price)}</Text>
-                  {ride.distance_km ? <Text style={styles.km}>{ride.distance_km} км</Text> : null}
-                </View>
-              </Card>
+              <TouchableOpacity key={ride.id} activeOpacity={0.8} onPress={() => navigation.navigate('RideDetail', { ride })}>
+                <Card style={{ marginBottom: 10 }}>
+                  <View style={styles.cardTop}>
+                    <Chip label={meta.label} color={meta.color} bg={meta.bg} />
+                    <Text style={styles.date}>{formatDateTime(ride.started_at)}</Text>
+                  </View>
+                  <Text style={styles.route}>{routeSummary(ride.points)}</Text>
+                  <Text style={styles.client}>
+                    {[ride.client_name, ride.client_phone, ride.client_car].filter(Boolean).join(' · ') || 'Клиент не указан'}
+                  </Text>
+                  <View style={styles.footer}>
+                    <Text style={styles.price}>{formatMoney(ride.price)}</Text>
+                    {ride.distance_km ? <Text style={styles.km}>{ride.distance_km} км</Text> : null}
+                  </View>
+                </Card>
+              </TouchableOpacity>
             );
           })
         )}

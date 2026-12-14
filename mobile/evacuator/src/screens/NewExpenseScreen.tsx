@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 
@@ -43,7 +44,7 @@ export default function NewExpenseScreen() {
 
   return (
     <SafeAreaView style={ui.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={ui.screenContent} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView contentContainerStyle={ui.screenContent} keyboardShouldPersistTaps="handled" enableOnAndroid extraScrollHeight={16}>
         <Text style={styles.title}>Новый расход</Text>
 
         <Text style={styles.sectionTitle}>Категория</Text>
@@ -78,7 +79,7 @@ export default function NewExpenseScreen() {
 
         <Button title={saving ? 'Сохраняем…' : 'Сохранить расход'} onPress={save} disabled={!canSave} style={{ marginTop: 12 }} />
         <Button title="Отмена" color={colors.line} textColor={colors.soft} onPress={() => navigation.goBack()} style={{ marginTop: 8 }} />
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

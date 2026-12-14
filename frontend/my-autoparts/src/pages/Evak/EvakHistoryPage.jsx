@@ -4,14 +4,8 @@ import {
     formatEvakMoney,
     evakRouteSummary,
 } from '../../utils/evakApiClient';
-import { evakCardClass, evakCategoryLabel, EvakEmpty } from './evakUi';
+import { evakCardClass, evakCategoryLabel, EvakDateFilter, evakDateQuery, EvakEmpty } from './evakUi';
 import { EvakCategoryIcon, EvakTruckIcon } from './evakIcons';
-
-const PERIOD_OPTIONS = [
-    ['week', 'Неделя'],
-    ['month', 'Месяц'],
-    ['all', 'Всё время'],
-];
 
 const ItemIcon = ({ item }) => (
     item.kind === 'expense'
@@ -55,16 +49,19 @@ const groupKey = (dateStr) => {
 export default function EvakHistoryPage() {
     const [items, setItems] = useState([]);
     const [dash, setDash] = useState(null);
-    const [period, setPeriod] = useState('month');
+    const [dateFilter, setDateFilter] = useState('month');
+    const [dateFrom, setDateFrom] = useState('');
+    const [dateTo, setDateTo] = useState('');
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
+        const dq = evakDateQuery(dateFilter, dateFrom, dateTo);
         Promise.all([
-            evakApi(`/history?period=${period}&limit=150`),
-            evakApi(`/dashboard?period=${period}`),
+            evakApi(`/history?limit=150${dq}`),
+            evakApi(`/dashboard?x=1${dq}`),
         ])
             .then(([historyData, dashData]) => {
                 if (cancelled) return;
@@ -80,7 +77,7 @@ export default function EvakHistoryPage() {
         return () => {
             cancelled = true;
         };
-    }, [period]);
+    }, [dateFilter, dateFrom, dateTo]);
 
     const groups = [];
     items.forEach((item) => {
@@ -98,18 +95,16 @@ export default function EvakHistoryPage() {
             {error && <div className="rounded-xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-700">{error}</div>}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex overflow-hidden rounded-full border border-line bg-white">
-                    {PERIOD_OPTIONS.map(([key, label]) => (
-                        <button
-                            key={key}
-                            type="button"
-                            onClick={() => setPeriod(key)}
-                            className={`px-4 py-2 text-xs font-semibold transition ${period === key ? 'bg-brand-600 text-white' : 'text-ink-soft hover:bg-surface-muted'}`}
-                        >
-                            {label}
-                        </button>
-                    ))}
-                </div>
+                <EvakDateFilter
+                    filter={dateFilter}
+                    onFilterChange={setDateFilter}
+                    dateFrom={dateFrom}
+                    dateTo={dateTo}
+                    onDatesChange={(from, to) => {
+                        setDateFrom(from);
+                        setDateTo(to);
+                    }}
+                />
                 {dash && (
                     <div className={`${evakCardClass} flex items-center gap-6 px-5 py-2.5 text-xs`}>
                         <span>Выручка <b className="text-success-600">{formatEvakMoney(dash.revenue)}</b></span>
