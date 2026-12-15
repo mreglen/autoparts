@@ -1,0 +1,259 @@
+"""Отправка счетов на оплату через Telegram/MAX/SMS + публичная выдача PDF."""
+from __future__ import annotations
+
+import logging
+import re
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
+from app.core.auth import get_current_user
+from app.db.database import get_db
+from app.models.autoservice_invoice_share import AutoserviceInvoiceShare
+from app.models.repair_order import RepairOrder
+from app.models.user import User
+from app.services.autoservice_audit import log_autoservice
+from app.services.invoice_share_service import (
+    CHANNEL_MAX,
+    CHANNEL_SMS,
+    CHANNEL_TELEGRAM,
+    build_max_deep_link,
+    build_public_share_url,
+    build_sms_text,
+    build_telegram_deep_link,
+    default_expires_at,
+    generate_share_token,
+    resolve_share_path,
+    save_share_pdf,
+    validate_pdf_bytes,
+)
+from app.services.sms_gateway import send_sms
+from app.utils.autoservice_access import (
+    AUTOSERVICE_PERMISSION_ORDERS,
+    require_autoservice_permission,
+)
+from app.utils.site_settings_db import get_or_create_site_settings
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["Autoservice invoice shares"])
+
+BOT_USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,64}$")
+
+
+def _load_order(db: Session, order_id: int, org_id: str) -> RepairOrder:
+    order = (
+        db.query(RepairOrder)
+        .filter(RepairOrder.id == order_id, RepairOrder.organization_id == org_id)
+        .first()
+    )
+    if not order:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Заказ-наряд не найден")
+    return order
+
+
+def _seller_name(order: RepairOrder) -> str:
+    if order.organization:
+        return order.organization.legal_name or order.organization.name or ""
+    return ""
+
+
+def _create_share(
+    db: Session,
+    *,
+    org_id: str,
+    order: RepairOrder,
+    channel: str,
+    pdf_bytes: bytes,
+    invoice_number: str,
+    user_id: int,
+    recipient_phone: str | None = None,
+) -> AutoserviceInvoiceShare:
+    validate_pdf_bytes(pdf_bytes)
+    token = generate_share_token()
+    file_path = save_share_pdf(token, pdf_bytes)
+    share = AutoserviceInvoiceShare(
+        organization_id=org_id,
+        repair_order_id=order.id,
+        token=token,
+        channel=channel,
+        file_path=file_path,
+        invoice_number=(invoice_number or "").strip()[:64] or None,
+        recipient_phone=(recipient_phone or "").strip()[:40] or None,
+        status="pending",
+        expires_at=default_expires_at(),
+        created_by_user_id=user_id,
+    )
+    db.add(share)
+    db.flush()
+    return share
+
+
+@router.post("/autoservice/repair-orders/{order_id}/invoice/share-link")
+async def create_invoice_share_link(
+    order_id: int,
+    channel: str = Form(...),
+    invoice_number: str = Form(""),
+    pdf: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Создать диплинк бота (Telegram/MAX) для выдачи PDF счёта клиенту."""
+    org_id = require_autoservice_permission(db, current_user, AUTOSERVICE_PERMISSION_ORDERS)
+    order = _load_order(db, order_id, org_id)
+
+    channel = (channel or "").strip().lower()
+    if channel not in (CHANNEL_TELEGRAM, CHANNEL_MAX):
+        raise HTTPException(status_code=422, detail="Канал должен быть telegram или max")
+
+    site_settings = get_or_create_site_settings(db)
+    if channel == CHANNEL_TELEGRAM:
+        bot_username = (getattr(site_settings, "telegram_invoice_bot_username", None) or "").strip()
+    else:
+        bot_username = (getattr(site_settings, "max_invoice_bot_username", None) or "").strip()
+    if not bot_username or not BOT_USERNAME_RE.match(bot_username):
+        raise HTTPException(
+            status_code=400,
+            detail="Бот не настроен: задайте username бота в админке (раздел SMS/мессенджеры)",
+        )
+
+    pdf_bytes = await pdf.read()
+    number = (invoice_number or "").strip() or str(order.order_number or "")
+    share = _create_share(
+        db,
+        org_id=org_id,
+        order=order,
+        channel=channel,
+        pdf_bytes=pdf_bytes,
+        invoice_number=number,
+        user_id=current_user.id,
+    )
+
+    if channel == CHANNEL_TELEGRAM:
+        deep_link = build_telegram_deep_link(bot_username, share.token)
+    else:
+        deep_link = build_max_deep_link(bot_username, share.token)
+
+    log_autoservice(
+        db,
+        event_type="autoservice_invoice_share_link_created",
+        summary=f"Ссылка на счёт №{number or order.id} ({channel}) создана",
+        user=current_user,
+        organization_id=org_id,
+        entity_type="repair_order",
+        entity_id=order.id,
+        details={"channel": channel, "token": share.token},
+    )
+    db.commit()
+
+    return {
+        "token": share.token,
+        "channel": channel,
+        "deep_link": deep_link,
+        "public_url": build_public_share_url(share.token),
+        "expires_at": share.expires_at.isoformat() if share.expires_at else None,
+    }
+
+
+@router.post("/autoservice/repair-orders/{order_id}/invoice/send-sms")
+async def send_invoice_sms(
+    order_id: int,
+    phone: str = Form(...),
+    invoice_number: str = Form(""),
+    invoice_date: str = Form(""),
+    invoice_total: str = Form(""),
+    pdf: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Отправить SMS со ссылкой на PDF счёта через настроенный SMS-шлюз."""
+    org_id = require_autoservice_permission(db, current_user, AUTOSERVICE_PERMISSION_ORDERS)
+    order = _load_order(db, order_id, org_id)
+
+    phone = (phone or "").strip()
+    if not phone:
+        raise HTTPException(status_code=422, detail="Укажите телефон получателя")
+
+    pdf_bytes = await pdf.read()
+    number = (invoice_number or "").strip() or str(order.order_number or "")
+    share = _create_share(
+        db,
+        org_id=org_id,
+        order=order,
+        channel=CHANNEL_SMS,
+        pdf_bytes=pdf_bytes,
+        invoice_number=number,
+        user_id=current_user.id,
+        recipient_phone=phone,
+    )
+
+    public_url = build_public_share_url(share.token)
+    text = build_sms_text(
+        invoice_number=number,
+        invoice_total=(invoice_total or "").strip(),
+        seller_name=_seller_name(order),
+        public_url=public_url,
+    )
+
+    message = send_sms(
+        db,
+        phone,
+        text,
+        organization_id=org_id,
+        user_id=current_user.id,
+    )
+    if message.status == "sent":
+        share.status = "delivered"
+        share.delivered_at = datetime.now(timezone.utc)
+
+    log_autoservice(
+        db,
+        event_type="autoservice_invoice_sms_sent",
+        summary=f"SMS со счётом №{number or order.id} на {phone}: {message.status}",
+        user=current_user,
+        organization_id=org_id,
+        entity_type="repair_order",
+        entity_id=order.id,
+        details={"phone": phone, "status": message.status, "cost": str(message.cost)},
+    )
+    db.commit()
+
+    return {
+        "status": message.status,
+        "cost": str(message.cost) if message.cost is not None else None,
+        "error_message": message.error_message,
+        "public_url": public_url,
+    }
+
+
+@router.get("/invoice-share/{token}")
+def get_invoice_share_pdf(token: str, db: Session = Depends(get_db)):
+    """Публичная выдача PDF счёта по токену (без авторизации)."""
+    share = (
+        db.query(AutoserviceInvoiceShare)
+        .filter(AutoserviceInvoiceShare.token == token)
+        .first()
+    )
+    if not share:
+        raise HTTPException(status_code=404, detail="Счёт не найден")
+
+    now = datetime.now(timezone.utc)
+    if share.expires_at and share.expires_at < now:
+        if share.status != "expired":
+            share.status = "expired"
+            db.commit()
+        raise HTTPException(status_code=410, detail="Ссылка на счёт истекла")
+
+    path = resolve_share_path(share.file_path)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Файл не найден")
+
+    filename = f"invoice-{share.invoice_number or share.repair_order_id}.pdf"
+    return FileResponse(
+        path=str(path),
+        media_type="application/pdf",
+        filename=filename,
+        headers={"Cache-Control": "private, no-store"},
+    )

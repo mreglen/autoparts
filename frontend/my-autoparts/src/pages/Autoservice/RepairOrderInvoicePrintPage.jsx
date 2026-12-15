@@ -201,8 +201,12 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
   const [printHint, setPrintHint] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [forwardingConfigured, setForwardingConfigured] = useState(false);
-  const [forwardingLoaded, setForwardingLoaded] = useState(false);
+  const [shareConfig, setShareConfig] = useState({
+    forwarding_configured: false,
+    telegram_configured: false,
+    max_configured: false,
+    sms_configured: false,
+  });
   const [shareToast, setShareToast] = useState('');
 
   useEffect(() => {
@@ -210,11 +214,11 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
     (async () => {
       try {
         const data = await apiRequest('/autoservice/invoice-email-config');
-        if (!cancelled) setForwardingConfigured(Boolean(data?.forwarding_configured));
+        if (!cancelled && data) {
+          setShareConfig((prev) => ({ ...prev, ...data }));
+        }
       } catch {
-        if (!cancelled) setForwardingConfigured(false);
-      } finally {
-        if (!cancelled) setForwardingLoaded(true);
+        /* конфиг недоступен — каналы покажутся как ненастроенные */
       }
     })();
     return () => {
@@ -460,12 +464,7 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
               type="button"
               variant="secondary"
               size="sm"
-              disabled={!canPrint || !forwardingLoaded || !forwardingConfigured}
-              title={
-                forwardingLoaded && !forwardingConfigured
-                  ? 'Укажите почту для переадресации в настройках автосервиса'
-                  : undefined
-              }
+              disabled={!canPrint}
               onClick={() => setShareOpen(true)}
             >
               Поделиться
@@ -488,15 +487,6 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
         {!canPrint || printHint ? (
           <p className="mx-auto mt-2 max-w-[210mm] text-xs text-red-600">
             {printHint || 'Печать недоступна: заполните обязательные поля или нажмите «Редактировать».'}
-          </p>
-        ) : null}
-        {forwardingLoaded && !forwardingConfigured ? (
-          <p className="mx-auto mt-2 max-w-[210mm] text-xs text-ink-muted">
-            Отправка счёта по email недоступна: укажите почту для переадресации в{' '}
-            <Link to="/autoservice/settings" className="text-brand-600 underline">
-              настройках автосервиса
-            </Link>{' '}
-            (раздел «Почта»).
           </p>
         ) : null}
       </div>
@@ -693,13 +683,18 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         defaultEmail={client?.email || ''}
+        defaultPhone={client?.phone && !client.phone.includes('_') ? client.phone : ''}
         invoiceNumber={String(form.invoiceNumber || order.order_number || '')}
         invoiceDate={String(form.invoiceDate || '')}
         invoiceTotal={formatUpdMoney(totals.withVat)}
         sellerName={String(form.sellerName || '')}
         orderId={orderId}
         renderPdf={() => renderPrintSheetPdfBlob({ element: sheetRef.current, orientation: 'portrait' })}
-        onSent={(recipient) => setShareToast(`Счёт отправлен на ${recipient}`)}
+        forwardingConfigured={Boolean(shareConfig.forwarding_configured)}
+        telegramConfigured={Boolean(shareConfig.telegram_configured)}
+        maxConfigured={Boolean(shareConfig.max_configured)}
+        smsConfigured={Boolean(shareConfig.sms_configured)}
+        onSent={(message) => setShareToast(message)}
       />
       <Toast message={shareToast} variant="success" onClose={() => setShareToast('')} />
       <style>{`

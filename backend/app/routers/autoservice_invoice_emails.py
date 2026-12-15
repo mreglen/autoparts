@@ -48,7 +48,24 @@ def get_invoice_email_config(
         .filter(AutoserviceSettings.organization_id == org_id)
         .first()
     )
-    return {"forwarding_configured": bool(settings_row and settings_row.forwarding_email)}
+    from app.utils.site_settings_db import get_or_create_site_settings
+
+    site_settings = get_or_create_site_settings(db)
+    return {
+        "forwarding_configured": bool(settings_row and settings_row.forwarding_email),
+        "telegram_configured": bool(
+            (getattr(site_settings, "telegram_invoice_bot_token", None) or "").strip()
+            and (getattr(site_settings, "telegram_invoice_bot_username", None) or "").strip()
+        ),
+        "max_configured": bool(
+            (getattr(site_settings, "max_invoice_bot_token", None) or "").strip()
+            and (getattr(site_settings, "max_invoice_bot_username", None) or "").strip()
+        ),
+        "sms_configured": bool(
+            (getattr(site_settings, "smsgold_user", None) or "").strip()
+            or (getattr(site_settings, "smsc_login", None) or "").strip()
+        ),
+    }
 
 
 @router.post("/autoservice/repair-orders/{order_id}/invoice/send-email")

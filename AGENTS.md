@@ -209,6 +209,16 @@ sudo update
 - Лёгкий `GET /autoservice/invoice-email-config` (пермишен orders, не settings) — для блокировки кнопки «Поделиться» у сотрудников без доступа к настройкам.
 - Тесты: `python -m unittest tests.test_invoice_reply_forwarder`.
 
+### 5.9 Отправка счетов через Telegram/MAX/SMS
+
+- **Каналы:** модалка `InvoiceShareModal` разбита на табы Email/Telegram/MAX/SMS. Email — как раньше; TG/MAX — создание диплинка бота (+QR через `qrcode.react`); SMS — ссылка на PDF через `sms_gateway` (платно, ~3-6 руб).
+- **Платформенное ограничение:** боты TG/MAX не могут написать клиенту первым — только deep link `/start inv_<token>`. Сотрудник копирует ссылку из модалки и шлёт клиенту любым способом. Ответы клиентов НЕ переадресуются (MVP) — бот отвечает заглушкой.
+- **Хранение:** PDF в `backend/var/invoice_shares/<token>.pdf` (НЕ в `uploads/` — тот отдаётся nginx напрямую и обходил бы проверку срока). Таблица `autoservice_invoice_shares` (token unique, channel, expires_at +30 дн, status pending/delivered/expired). Публичная выдача `GET /api/invoice-share/<token>` (без JWT, 410 по истечении).
+- **Боты:** один платформенный бот на мессенджер, токены/username в `site_settings` (`telegram_invoice_bot_*`, `max_invoice_bot_*`), настройка в админке `/admin/sms` таб «Мессенджеры» (`AdminSmsPage` → `admin_messengers.py`: GET/PUT `/admin/messengers/settings`, POST `.../telegram/register-webhook` / `.../max/register-webhook` — регистрация webhook через setWebhook/subscriptions, username подтягивается из getMe). Вебхуки `POST /webhooks/telegram/invoice-bot` (проверка `X-Telegram-Bot-Api-Secret-Token` — производный sha256 от токена) и `POST /webhooks/max/invoice-bot` (secret в query, подписывается при регистрации). MAX API: `platform-api2.max.ru`, файл в два шага (`POST /uploads` → url → токен → `POST /messages` с attachment type=file); для прода нужен сертификат Минцифры на сервере и пройденная модерация бота.
+- **Периодика:** очистка просроченных PDF — APScheduler-джоб `invoice_share_cleanup_tick` (04:30 UTC) в `main.py` (НЕ celery beat — он не поднят на проде; логика в `cleanup_expired_invoice_shares` из `app/tasks/autoservice_invoice_share_tasks.py`).
+- **Ссылки:** `PUBLIC_BASE_URL` на проде = `https://svoygarage.ru/server` — публичный URL строится как `{base}/api/invoice-share/<token>` (nginx `/server/api/` → backend `/api/`); webhook — `{base}/webhooks/...` (nginx `/server/` → backend `/`).
+- Тесты: `python -m unittest tests.test_invoice_shares`.
+
 ## 6. Соглашения по коду
 
 ### 6.1 Общие

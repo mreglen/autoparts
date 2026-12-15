@@ -413,8 +413,193 @@ function HistoryTab() {
   );
 }
 
+function MessengersTab() {
+  const [tgUsername, setTgUsername] = useState('');
+  const [tgToken, setTgToken] = useState('');
+  const [tgConfigured, setTgConfigured] = useState(false);
+  const [maxUsername, setMaxUsername] = useState('');
+  const [maxToken, setMaxToken] = useState('');
+  const [maxConfigured, setMaxConfigured] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [webhookBusy, setWebhookBusy] = useState('');
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    apiRequest('/admin/messengers/settings')
+      .then((data) => {
+        setTgUsername(data?.telegram_bot_username || '');
+        setTgConfigured(Boolean(data?.telegram_configured));
+        setMaxUsername(data?.max_bot_username || '');
+        setMaxConfigured(Boolean(data?.max_configured));
+      })
+      .catch(() => setToast({ variant: 'error', message: 'Не удалось загрузить настройки' }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const data = await apiRequest('/admin/messengers/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          telegram_bot_username: tgUsername,
+          telegram_bot_token: tgToken || undefined,
+          max_bot_username: maxUsername,
+          max_bot_token: maxToken || undefined,
+        }),
+      });
+      setTgUsername(data?.telegram_bot_username || '');
+      setTgConfigured(Boolean(data?.telegram_configured));
+      setMaxUsername(data?.max_bot_username || '');
+      setMaxConfigured(Boolean(data?.max_configured));
+      setTgToken('');
+      setMaxToken('');
+      setToast({ variant: 'success', message: 'Настройки сохранены' });
+    } catch (err) {
+      setToast({ variant: 'error', message: err?.message || 'Не удалось сохранить' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const registerWebhook = async (channel) => {
+    setWebhookBusy(channel);
+    try {
+      const data = await apiRequest(`/admin/messengers/${channel}/register-webhook`, {
+        method: 'POST',
+      });
+      setToast({
+        variant: 'success',
+        message: `Webhook зарегистрирован${data?.bot_username ? ` (@${data.bot_username})` : ''}`,
+      });
+      if (data?.bot_username) {
+        if (channel === 'telegram') setTgUsername(data.bot_username);
+        if (channel === 'max') setMaxUsername(data.bot_username);
+      }
+    } catch (err) {
+      setToast({ variant: 'error', message: err?.message || 'Не удалось зарегистрировать webhook' });
+    } finally {
+      setWebhookBusy('');
+    }
+  };
+
+  if (loading) {
+    return <p className="py-10 text-center text-sm text-ink-muted">Загрузка…</p>;
+  }
+
+  return (
+    <form onSubmit={save} className="mx-auto max-w-md space-y-4">
+      <p className="text-xs text-ink-faint">
+        Боты выдают клиентам счета на оплату в мессенджерах: сотрудник копирует ссылку из карточки
+        счёта, клиент переходит по ней, жмёт Start — и получает PDF. Создайте бота в @BotFather
+        (Telegram) или в кабинете dev.max.ru (MAX), вставьте токен и username, сохраните и нажмите
+        «Зарегистрировать webhook».
+      </p>
+
+      <div className="rounded-sg-sm border border-line bg-surface p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-sm font-semibold text-ink">Telegram</span>
+          {tgConfigured ? (
+            <span className="rounded-full bg-success-100 px-2 py-0.5 text-xs font-medium text-success-700">
+              Настроен
+            </span>
+          ) : null}
+        </div>
+        <div className="space-y-3">
+          <ProviderField label="Username бота">
+            <input
+              className={inputClass}
+              value={tgUsername}
+              onChange={(e) => setTgUsername(e.target.value)}
+              placeholder="svoygarage_invoices_bot"
+              maxLength={64}
+            />
+          </ProviderField>
+          <ProviderField label="Токен бота">
+            <input
+              type="password"
+              className={inputClass}
+              value={tgToken}
+              onChange={(e) => setTgToken(e.target.value)}
+              placeholder={tgConfigured ? '•••••••• (оставить без изменений)' : 'Токен от @BotFather'}
+              autoComplete="new-password"
+              maxLength={200}
+            />
+          </ProviderField>
+          <button
+            type="button"
+            disabled={!tgConfigured || webhookBusy === 'telegram'}
+            onClick={() => registerWebhook('telegram')}
+            className="min-h-10 w-full rounded-sg-sm border border-brand-600 px-3 py-1.5 text-sm font-medium text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+          >
+            {webhookBusy === 'telegram' ? 'Регистрация…' : 'Зарегистрировать webhook'}
+          </button>
+        </div>
+      </div>
+
+      <div className="rounded-sg-sm border border-line bg-surface p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-sm font-semibold text-ink">MAX</span>
+          {maxConfigured ? (
+            <span className="rounded-full bg-success-100 px-2 py-0.5 text-xs font-medium text-success-700">
+              Настроен
+            </span>
+          ) : null}
+        </div>
+        <div className="space-y-3">
+          <ProviderField label="Username бота">
+            <input
+              className={inputClass}
+              value={maxUsername}
+              onChange={(e) => setMaxUsername(e.target.value)}
+              placeholder="svoygarage_invoices"
+              maxLength={64}
+            />
+          </ProviderField>
+          <ProviderField label="Токен бота">
+            <input
+              type="password"
+              className={inputClass}
+              value={maxToken}
+              onChange={(e) => setMaxToken(e.target.value)}
+              placeholder={maxConfigured ? '•••••••• (оставить без изменений)' : 'Токен из кабинета dev.max.ru'}
+              autoComplete="new-password"
+              maxLength={200}
+            />
+          </ProviderField>
+          <button
+            type="button"
+            disabled={!maxConfigured || webhookBusy === 'max'}
+            onClick={() => registerWebhook('max')}
+            className="min-h-10 w-full rounded-sg-sm border border-brand-600 px-3 py-1.5 text-sm font-medium text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
+          >
+            {webhookBusy === 'max' ? 'Регистрация…' : 'Зарегистрировать webhook'}
+          </button>
+          <p className="text-xs text-ink-faint">
+            Бот MAX начнёт работать после прохождения модерации на платформе.
+          </p>
+        </div>
+      </div>
+
+      <button
+        type="submit"
+        disabled={saving}
+        className="min-h-11 w-full rounded-sg-sm bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
+      >
+        {saving ? 'Сохранение…' : 'Сохранить'}
+      </button>
+      {toast ? (
+        <Toast message={toast.message} variant={toast.variant} onClose={() => setToast(null)} />
+      ) : null}
+    </form>
+  );
+}
+
 const TABS = [
   { id: 'settings', label: 'Настройки' },
+  { id: 'messengers', label: 'Мессенджеры' },
   { id: 'history', label: 'История' },
 ];
 
@@ -422,7 +607,8 @@ export default function AdminSmsPage() {
   const navigate = useNavigate();
   const { isReady, user } = useAuthReady();
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'history' ? 'history' : 'settings';
+  const tabParam = searchParams.get('tab');
+  const activeTab = TABS.some((tab) => tab.id === tabParam) ? tabParam : 'settings';
 
   useEffect(() => {
     if (!isReady) return;
@@ -440,7 +626,7 @@ export default function AdminSmsPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-6 sm:py-6">
-      <h1 className="mb-4 text-xl font-bold text-ink">SMS</h1>
+      <h1 className="mb-4 text-xl font-bold text-ink">SMS и мессенджеры</h1>
       <div className="mb-4 flex gap-1 rounded-sg-sm border border-line bg-surface p-1">
         {TABS.map((tab) => (
           <button
@@ -457,7 +643,9 @@ export default function AdminSmsPage() {
           </button>
         ))}
       </div>
-      {activeTab === 'settings' ? <SettingsTab /> : <HistoryTab />}
+      {activeTab === 'settings' ? <SettingsTab /> : null}
+      {activeTab === 'messengers' ? <MessengersTab /> : null}
+      {activeTab === 'history' ? <HistoryTab /> : null}
     </div>
   );
 }

@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 import Modal from '../UI/Modal';
 import { Button } from '../UI';
+import Toast from '../UI/Toast';
 import { apiRequestFormData } from '../../utils/apiClient';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+const CHANNELS = [
+  { key: 'email', label: 'Email' },
+  { key: 'telegram', label: 'Telegram' },
+  { key: 'max', label: 'MAX' },
+  { key: 'sms', label: 'SMS' },
+];
 
 export function buildInvoiceEmailDefaults({ invoiceNumber, invoiceDate, invoiceTotal, sellerName }) {
   const numberPart = invoiceNumber ? ` №${invoiceNumber}` : '';
@@ -20,10 +29,195 @@ export function buildInvoiceEmailDefaults({ invoiceNumber, invoiceDate, invoiceT
   return { subject, body };
 }
 
+function MessengerTab({
+  channel,
+  channelLabel,
+  configured,
+  invoiceNumber,
+  orderId,
+  renderPdf,
+  onToast,
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  const handleCreate = async () => {
+    setBusy(true);
+    setError('');
+    setResult(null);
+    try {
+      const blob = await renderPdf();
+      const formData = new FormData();
+      formData.append('channel', channel);
+      formData.append('invoice_number', invoiceNumber || '');
+      formData.append('pdf', blob, `invoice-${orderId}.pdf`);
+      const data = await apiRequestFormData(
+        `/autoservice/repair-orders/${orderId}/invoice/share-link`,
+        formData,
+        { method: 'POST' },
+      );
+      setResult(data);
+    } catch (err) {
+      setError(err?.message || 'Не удалось создать ссылку');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!result?.deep_link) return;
+    try {
+      await navigator.clipboard.writeText(result.deep_link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      onToast?.('Не удалось скопировать ссылку', 'error');
+    }
+  };
+
+  if (!configured) {
+    return (
+      <p className="text-sm text-ink-muted">
+        Канал {channelLabel} не настроен. Администратор платформы должен задать токен и username
+        бота в админке (раздел SMS/мессенджеры).
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-ink-muted">
+        Бот не может написать клиенту первым, поэтому счёт выдаётся по ссылке: клиент переходит
+        по ней, нажимает Start — и бот сразу присылает PDF. Передайте ссылку клиенту любым
+        способом или покажите QR-код с экрана.
+      </p>
+      {!result ? (
+        <Button type="button" size="sm" loading={busy} onClick={handleCreate}>
+          Создать ссылку
+        </Button>
+      ) : (
+        <div className="space-y-3 rounded-lg border border-line bg-surface-alt p-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="rounded-lg bg-white p-2">
+              <QRCodeSVG value={result.deep_link} size={140} level="M" includeMargin={false} />
+            </div>
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="break-all text-xs text-ink">{result.deep_link}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" size="sm" onClick={handleCopy}>
+                  {copied ? 'Скопировано' : 'Скопировать ссылку'}
+                </Button>
+                <Button type="button" variant="secondary" size="sm" loading={busy} onClick={handleCreate}>
+                  Новая ссылка
+                </Button>
+              </div>
+              <p className="text-xs text-ink-muted">Ссылка действует 30 дней.</p>
+            </div>
+          </div>
+        </div>
+      )}
+      {error ? <p className="text-sm text-danger-600">{error}</p> : null}
+    </div>
+  );
+}
+
+function SmsTab({
+  configured,
+  defaultPhone,
+  invoiceNumber,
+  invoiceDate,
+  invoiceTotal,
+  orderId,
+  renderPdf,
+  onSent,
+}) {
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setPhone(defaultPhone || '');
+  }, [defaultPhone]);
+
+  const handleSend = async () => {
+    const trimmed = phone.trim();
+    if (!trimmed) {
+      setError('Укажите телефон получателя');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const blob = await renderPdf();
+      const formData = new FormData();
+      formData.append('phone', trimmed);
+      formData.append('invoice_number', invoiceNumber || '');
+      formData.append('invoice_date', invoiceDate || '');
+      formData.append('invoice_total', invoiceTotal || '');
+      formData.append('pdf', blob, `invoice-${orderId}.pdf`);
+      const data = await apiRequestFormData(
+        `/autoservice/repair-orders/${orderId}/invoice/send-sms`,
+        formData,
+        { method: 'POST' },
+      );
+      if (data?.status === 'sent') {
+        const costPart = data.cost ? ` (стоимость: ${data.cost} руб.)` : '';
+        onSent?.(`SMS отправлено на ${trimmed}${costPart}`);
+      } else {
+        setError(data?.error_message || 'SMS не отправлено');
+      }
+    } catch (err) {
+      setError(err?.message || 'Не удалось отправить SMS');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!configured) {
+    return (
+      <p className="text-sm text-ink-muted">
+        SMS-шлюз не настроен. Администратор платформы должен задать доступы SMS Gold или SMSC
+        в админке.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <label htmlFor="invoice-share-phone" className="mb-1 block text-xs font-medium text-ink-muted">
+          Телефон получателя
+        </label>
+        <input
+          id="invoice-share-phone"
+          type="tel"
+          className="sg-pill-input mt-1 w-full"
+          placeholder="+7 (999) 123-45-67"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          maxLength={32}
+          disabled={busy}
+        />
+      </div>
+      <p className="text-xs text-ink-muted">
+        Клиент получит SMS со ссылкой на PDF счёта. Ссылка действует 30 дней. SMS платная
+        (по тарифу шлюза, обычно 3–6 руб.).
+      </p>
+      <Button type="button" size="sm" loading={busy} onClick={handleSend}>
+        Отправить SMS
+      </Button>
+      {error ? <p className="text-sm text-danger-600">{error}</p> : null}
+    </div>
+  );
+}
+
 export default function InvoiceShareModal({
   open,
   onClose,
   defaultEmail = '',
+  defaultPhone = '',
   invoiceNumber = '',
   invoiceDate = '',
   invoiceTotal = '',
@@ -31,12 +225,18 @@ export default function InvoiceShareModal({
   renderPdf,
   orderId,
   onSent,
+  forwardingConfigured = true,
+  telegramConfigured = false,
+  maxConfigured = false,
+  smsConfigured = false,
 }) {
+  const [channel, setChannel] = useState('email');
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [toast, setToast] = useState(null);
 
   const defaults = useMemo(
     () => buildInvoiceEmailDefaults({ invoiceNumber, invoiceDate, invoiceTotal, sellerName }),
@@ -45,12 +245,16 @@ export default function InvoiceShareModal({
 
   useEffect(() => {
     if (!open) return;
+    setChannel('email');
     setEmail(defaultEmail || '');
     setSubject(defaults.subject);
     setBody(defaults.body);
     setSending(false);
     setError('');
+    setToast(null);
   }, [open, defaultEmail, defaults]);
+
+  const showToast = (message, variant = 'error') => setToast({ message, variant });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -78,7 +282,7 @@ export default function InvoiceShareModal({
       await apiRequestFormData(`/autoservice/repair-orders/${orderId}/invoice/send-email`, formData, {
         method: 'POST',
       });
-      onSent?.(trimmedEmail);
+      onSent?.(`Счёт отправлен на ${trimmedEmail}`);
       onClose();
     } catch (err) {
       setError(err?.message || 'Не удалось отправить письмо');
@@ -86,6 +290,64 @@ export default function InvoiceShareModal({
       setSending(false);
     }
   };
+
+  const emailTab = (
+    <form id="invoice-share-form" onSubmit={handleSubmit} className="space-y-4">
+      {!forwardingConfigured ? (
+        <p className="text-xs text-ink-muted">
+          Отправка по email недоступна: укажите почту для переадресации в настройках автосервиса
+          (раздел «Почта»).
+        </p>
+      ) : null}
+      <div>
+        <label htmlFor="invoice-share-email" className="mb-1 block text-xs font-medium text-ink-muted">
+          Email получателя
+        </label>
+        <input
+          id="invoice-share-email"
+          type="email"
+          className="sg-pill-input mt-1 w-full"
+          placeholder="client@example.ru"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          maxLength={255}
+          disabled={sending || !forwardingConfigured}
+        />
+      </div>
+      <div>
+        <label htmlFor="invoice-share-subject" className="mb-1 block text-xs font-medium text-ink-muted">
+          Тема письма
+        </label>
+        <input
+          id="invoice-share-subject"
+          className="sg-pill-input mt-1 w-full"
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+          maxLength={500}
+          disabled={sending || !forwardingConfigured}
+        />
+      </div>
+      <div>
+        <label htmlFor="invoice-share-body" className="mb-1 block text-xs font-medium text-ink-muted">
+          Текст письма
+        </label>
+        <textarea
+          id="invoice-share-body"
+          rows={6}
+          className="sg-pill-textarea mt-1 w-full"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          maxLength={5000}
+          disabled={sending || !forwardingConfigured}
+        />
+      </div>
+      <p className="text-xs text-ink-muted">
+        Счёт будет приложен к письму в формате PDF. Письмо уйдёт с ящика support@svoygarage.ru,
+        а ответ клиента будет переадресован на почту автосервиса из настроек.
+      </p>
+      {error ? <p className="text-sm text-danger-600">{error}</p> : null}
+    </form>
+  );
 
   return (
     <Modal
@@ -95,66 +357,92 @@ export default function InvoiceShareModal({
       size="md"
       wrapperClassName="z-[150]"
       footer={
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={sending}>
-            Отмена
-          </Button>
-          <Button type="submit" form="invoice-share-form" size="sm" loading={sending}>
-            Отправить
-          </Button>
-        </div>
+        channel === 'email' ? (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={sending}>
+              Отмена
+            </Button>
+            <Button
+              type="submit"
+              form="invoice-share-form"
+              size="sm"
+              loading={sending}
+              disabled={!forwardingConfigured}
+            >
+              Отправить
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={onClose}>
+              Закрыть
+            </Button>
+          </div>
+        )
       }
     >
-      <form id="invoice-share-form" onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label htmlFor="invoice-share-email" className="mb-1 block text-xs font-medium text-ink-muted">
-            Email получателя
-          </label>
-          <input
-            id="invoice-share-email"
-            type="email"
-            autoFocus
-            className="sg-pill-input mt-1 w-full"
-            placeholder="client@example.ru"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            maxLength={255}
-            disabled={sending}
-          />
+      <div className="space-y-4">
+        <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-surface-alt p-1">
+          {CHANNELS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setChannel(item.key)}
+              className={`flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                channel === item.key
+                  ? 'bg-white text-ink shadow-sm'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
         </div>
-        <div>
-          <label htmlFor="invoice-share-subject" className="mb-1 block text-xs font-medium text-ink-muted">
-            Тема письма
-          </label>
-          <input
-            id="invoice-share-subject"
-            className="sg-pill-input mt-1 w-full"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            maxLength={500}
-            disabled={sending}
+
+        {channel === 'email' ? emailTab : null}
+        {channel === 'telegram' ? (
+          <MessengerTab
+            channel="telegram"
+            channelLabel="Telegram"
+            configured={telegramConfigured}
+            invoiceNumber={invoiceNumber}
+            orderId={orderId}
+            renderPdf={renderPdf}
+            onToast={showToast}
           />
-        </div>
-        <div>
-          <label htmlFor="invoice-share-body" className="mb-1 block text-xs font-medium text-ink-muted">
-            Текст письма
-          </label>
-          <textarea
-            id="invoice-share-body"
-            rows={6}
-            className="sg-pill-textarea mt-1 w-full"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            maxLength={5000}
-            disabled={sending}
+        ) : null}
+        {channel === 'max' ? (
+          <MessengerTab
+            channel="max"
+            channelLabel="MAX"
+            configured={maxConfigured}
+            invoiceNumber={invoiceNumber}
+            orderId={orderId}
+            renderPdf={renderPdf}
+            onToast={showToast}
           />
-        </div>
-        <p className="text-xs text-ink-muted">
-          Счёт будет приложен к письму в формате PDF. Письмо уйдёт с ящика support@svoygarage.ru,
-          а ответ клиента будет переадресован на почту автосервиса из настроек.
-        </p>
-        {error ? <p className="text-sm text-danger-600">{error}</p> : null}
-      </form>
+        ) : null}
+        {channel === 'sms' ? (
+          <SmsTab
+            configured={smsConfigured}
+            defaultPhone={defaultPhone}
+            invoiceNumber={invoiceNumber}
+            invoiceDate={invoiceDate}
+            invoiceTotal={invoiceTotal}
+            orderId={orderId}
+            renderPdf={renderPdf}
+            onSent={(msg) => {
+              onSent?.(msg);
+              onClose();
+            }}
+          />
+        ) : null}
+      </div>
+      <Toast
+        message={toast?.message || ''}
+        variant={toast?.variant || 'error'}
+        onClose={() => setToast(null)}
+      />
     </Modal>
   );
 }

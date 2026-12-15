@@ -171,6 +171,8 @@ from app.db.schema_patches import (
     ensure_autoservice_expenses_article_column,
     ensure_autoservice_settings_forwarding_email_column,
     ensure_autoservice_invoice_emails_table,
+    ensure_autoservice_invoice_shares_table,
+    ensure_site_settings_messenger_bot_columns,
 )
 from fastapi.middleware.cors import CORSMiddleware
 from app.middleware.rate_limit_middleware import RateLimitMiddleware
@@ -181,6 +183,8 @@ from app.routers import chats as chats_router
 from app.routers import websocket as websocket_router
 from app.routers import notifications as notifications_router
 from app.routers import avito_messenger_webhook as avito_messenger_webhook_router
+from app.routers import telegram_invoice_webhook as telegram_invoice_webhook_router
+from app.routers import max_invoice_webhook as max_invoice_webhook_router
 from app.tasks.yandex_feed_tasks import run_yandex_feed_sync
 from app.utils.celery_enqueue import enqueue_celery_task
 from app.utils.scheduler_leader import (
@@ -236,6 +240,7 @@ import app.models.autoservice_warehouse  # noqa: F401 — autoservice warehouse
 import app.models.autoservice_upd_document  # noqa: F401 — УПД registry
 import app.models.autoservice_client_party  # noqa: F401
 import app.models.autoservice_invoice_email  # noqa: F401 — журнал отправленных счетов — юрлица/ИП клиентов
+import app.models.autoservice_invoice_share  # noqa: F401 — отправка счетов через мессенджеры/SMS
 import app.models.organization_employee  # noqa: F401 — unified org employee cards
 import app.models.payment_method  # noqa: F401 — org payment methods
 from fastapi.requests import Request
@@ -468,6 +473,8 @@ try:
     ensure_autoservice_expenses_article_column()
     ensure_autoservice_settings_forwarding_email_column()
     ensure_autoservice_invoice_emails_table()
+    ensure_autoservice_invoice_shares_table()
+    ensure_site_settings_messenger_bot_columns()
 except Exception as e:
     logger.error(f"Error applying schema patches: {e}")
     raise
@@ -684,6 +691,13 @@ async def startup_event():
         trigger=IntervalTrigger(minutes=3),
         id="invoice_reply_forward_tick",
         name="Forward client replies on invoices to autoservice mailbox",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        func=run_invoice_share_cleanup_tick,
+        trigger=CronTrigger(hour=4, minute=30),
+        id="invoice_share_cleanup_tick",
+        name="Cleanup expired invoice share PDFs (messenger/SMS)",
         replace_existing=True,
     )
     scheduler.add_job(
@@ -950,6 +964,25 @@ async def run_invoice_reply_forward_tick():
         logger.error("Ошибка переадресации ответов на счета: %s", e)
 
 
+async def run_invoice_share_cleanup_tick():
+    try:
+        from app.db.database import SessionLocal
+        from app.tasks.autoservice_invoice_share_tasks import cleanup_expired_invoice_shares
+
+        def _run() -> dict:
+            db = SessionLocal()
+            try:
+                return cleanup_expired_invoice_shares(db)
+            finally:
+                db.close()
+
+        result = await asyncio.to_thread(_run)
+        if result.get("errors"):
+            logger.error("Invoice share cleanup finished with errors: %s", result)
+    except Exception as e:
+        logger.error("Ошибка очистки просроченных счетов мессенджеров: %s", e)
+
+
 async def run_drom_reconcile_price_lists():
     try:
         from app.db.database import SessionLocal
@@ -1043,6 +1076,8 @@ app.include_router(chats_router.router)
 app.include_router(websocket_router.router)
 app.include_router(notifications_router.router)
 app.include_router(avito_messenger_webhook_router.router)
+app.include_router(telegram_invoice_webhook_router.router)
+app.include_router(max_invoice_webhook_router.router)
 
 from app.routers import part_types as part_types_router
 app.include_router(part_types_router.router, prefix="/api")

@@ -25,6 +25,7 @@ celery_app = Celery(
         'app.tasks.autoservice_notification_tasks',
         'app.tasks.autoservice_caldav_tasks',
         'app.tasks.autoservice_invoice_email_tasks',
+        'app.tasks.autoservice_invoice_share_tasks',
         'app.tasks.drom_tasks',
         'app.tasks.geocode_tasks',
         'app.tasks.marzvpn_tasks',

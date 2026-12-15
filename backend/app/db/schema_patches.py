@@ -8160,3 +8160,83 @@ def ensure_autoservice_invoice_emails_table() -> None:
         for stmt in indexes:
             conn.execute(text(stmt))
     logger.info("Applied autoservice_invoice_emails table patch")
+
+
+def ensure_autoservice_invoice_shares_table() -> None:
+    """Create autoservice_invoice_shares table (Telegram/MAX/SMS invoice delivery)."""
+    inspector = inspect(engine)
+    if "autoservice_invoice_shares" in inspector.get_table_names():
+        return
+
+    if engine.dialect.name == "postgresql":
+        ddl = """
+        CREATE TABLE autoservice_invoice_shares (
+            id SERIAL PRIMARY KEY,
+            organization_id VARCHAR(10) NOT NULL REFERENCES organizations(id),
+            repair_order_id INTEGER NOT NULL REFERENCES repair_orders(id),
+            token VARCHAR(64) NOT NULL,
+            channel VARCHAR(16) NOT NULL,
+            file_path VARCHAR(500) NOT NULL,
+            invoice_number VARCHAR(64),
+            recipient_phone VARCHAR(40),
+            status VARCHAR(16) NOT NULL DEFAULT 'pending',
+            delivered_at TIMESTAMPTZ,
+            expires_at TIMESTAMPTZ NOT NULL,
+            created_by_user_id INTEGER REFERENCES users(id),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        """
+    else:
+        ddl = """
+        CREATE TABLE autoservice_invoice_shares (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            organization_id VARCHAR(10) NOT NULL REFERENCES organizations(id),
+            repair_order_id INTEGER NOT NULL REFERENCES repair_orders(id),
+            token VARCHAR(64) NOT NULL,
+            channel VARCHAR(16) NOT NULL,
+            file_path VARCHAR(500) NOT NULL,
+            invoice_number VARCHAR(64),
+            recipient_phone VARCHAR(40),
+            status VARCHAR(16) NOT NULL DEFAULT 'pending',
+            delivered_at DATETIME,
+            expires_at DATETIME NOT NULL,
+            created_by_user_id INTEGER REFERENCES users(id),
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    indexes = [
+        "CREATE UNIQUE INDEX uq_autoservice_invoice_shares_token ON autoservice_invoice_shares (token)",
+        "CREATE INDEX ix_autoservice_invoice_shares_org ON autoservice_invoice_shares (organization_id)",
+        "CREATE INDEX ix_autoservice_invoice_shares_order ON autoservice_invoice_shares (repair_order_id)",
+    ]
+
+    with engine.begin() as conn:
+        conn.execute(text(ddl))
+        for stmt in indexes:
+            conn.execute(text(stmt))
+    logger.info("Applied autoservice_invoice_shares table patch")
+
+
+def ensure_site_settings_messenger_bot_columns() -> None:
+    """Telegram/MAX invoice bot credentials in site_settings."""
+    inspector = inspect(engine)
+    if "site_settings" not in inspector.get_table_names():
+        return
+    columns = {col["name"] for col in inspector.get_columns("site_settings")}
+    statements = []
+    if "telegram_invoice_bot_token" not in columns:
+        statements.append("ALTER TABLE site_settings ADD COLUMN telegram_invoice_bot_token VARCHAR(200)")
+    if "telegram_invoice_bot_username" not in columns:
+        statements.append("ALTER TABLE site_settings ADD COLUMN telegram_invoice_bot_username VARCHAR(64)")
+    if "max_invoice_bot_token" not in columns:
+        statements.append("ALTER TABLE site_settings ADD COLUMN max_invoice_bot_token VARCHAR(200)")
+    if "max_invoice_bot_username" not in columns:
+        statements.append("ALTER TABLE site_settings ADD COLUMN max_invoice_bot_username VARCHAR(64)")
+    if not statements:
+        return
+
+    with engine.begin() as conn:
+        for stmt in statements:
+            conn.execute(text(stmt))
+
+    logger.info("Applied site_settings messenger bot columns patch: %s", statements)
