@@ -10,12 +10,10 @@ from sqlalchemy.orm import Session
 
 from app.db.database import get_db
 from app.models.autoservice_invoice_share import AutoserviceInvoiceShare
-from app.services.invoice_share_service import extract_inv_token_from_start, resolve_share_path
+from app.services.invoice_bot_chats import process_telegram_update
+from app.services.invoice_share_service import resolve_share_path
 from app.services.invoice_telegram_bot import (
-    FALLBACK_TEXT,
-    GREETING_TEXT,
     TOKEN_NOT_FOUND_TEXT,
-    parse_update_message,
     tg_send_document,
     tg_send_message,
 )
@@ -85,15 +83,5 @@ async def telegram_invoice_webhook(request: Request, db: Session = Depends(get_d
     if not isinstance(body, dict):
         return {"ok": True, "ignored": True}
 
-    chat_id, text = parse_update_message(body)
-    if chat_id is None:
-        return {"ok": True, "ignored": True}
-
-    inv_token = extract_inv_token_from_start(text)
-    if inv_token:
-        deliver_share_pdf_telegram(db, bot_token, chat_id, inv_token)
-    elif text.startswith("/start"):
-        tg_send_message(bot_token, chat_id, GREETING_TEXT)
-    elif text:
-        tg_send_message(bot_token, chat_id, FALLBACK_TEXT)
+    process_telegram_update(db, bot_token, body)
     return {"ok": True}

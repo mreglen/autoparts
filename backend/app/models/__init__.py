@@ -59,6 +59,7 @@ from app.models.autoservice_counter import AutoserviceCounter
 from app.models.autoservice_warehouse import AutoserviceWarehouseItem
 from app.models.autoservice_invoice_email import AutoserviceInvoiceEmail  # noqa: F401
 from app.models.autoservice_invoice_share import AutoserviceInvoiceShare  # noqa: F401
+from app.models.autoservice_invoice_bot_chat import AutoserviceInvoiceBotChat  # noqa: F401
 from app.models.autoservice_payroll_accrual import AutoservicePayrollAccrual
 from app.models.autoservice_expense import AutoserviceExpense, AutoserviceExpenseArticle
 from app.models.organization_employee import OrganizationEmployee

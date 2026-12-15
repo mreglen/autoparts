@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.db.database import get_db
+from app.models.autoservice_invoice_bot_chat import AutoserviceInvoiceBotChat
 from app.models.autoservice_invoice_share import AutoserviceInvoiceShare
 from app.models.repair_order import RepairOrder
 from app.models.user import User
@@ -155,6 +156,107 @@ async def create_invoice_share_link(
         "public_url": build_public_share_url(share.token),
         "expires_at": share.expires_at.isoformat() if share.expires_at else None,
     }
+
+
+@router.get("/autoservice/invoice-bot-chats")
+def list_invoice_bot_chats(
+    channel: str = "telegram",
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Известные чаты клиентов с ботом — для прямой отправки счёта без диплинка."""
+    require_autoservice_permission(db, current_user, AUTOSERVICE_PERMISSION_ORDERS)
+    channel = (channel or "").strip().lower()
+    if channel not in (CHANNEL_TELEGRAM, CHANNEL_MAX):
+        raise HTTPException(status_code=422, detail="Канал должен быть telegram или max")
+    rows = (
+        db.query(AutoserviceInvoiceBotChat)
+        .filter(AutoserviceInvoiceBotChat.channel == channel)
+        .order_by(AutoserviceInvoiceBotChat.last_seen_at.desc())
+        .limit(500)
+        .all()
+    )
+    return {
+        "chats": [
+            {
+                "chat_id": row.chat_id,
+                "username": row.username or "",
+                "first_name": row.first_name or "",
+                "last_name": row.last_name or "",
+                "last_seen_at": row.last_seen_at.isoformat() if row.last_seen_at else None,
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.post("/autoservice/repair-orders/{order_id}/invoice/send-bot")
+async def send_invoice_to_bot_chat(
+    order_id: int,
+    channel: str = Form(...),
+    chat_id: int = Form(...),
+    invoice_number: str = Form(""),
+    pdf: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Отправить PDF счёта напрямую в чат клиента с ботом (Telegram).
+
+    Работает только для чатов, которые уже писали боту (клиент однажды
+    нажал Start) — иначе Telegram запрещает боту писать первым.
+    """
+    org_id = require_autoservice_permission(db, current_user, AUTOSERVICE_PERMISSION_ORDERS)
+    order = _load_order(db, order_id, org_id)
+
+    channel = (channel or "").strip().lower()
+    if channel != CHANNEL_TELEGRAM:
+        raise HTTPException(status_code=422, detail="Прямая отправка пока поддерживается только в Telegram")
+
+    site_settings = get_or_create_site_settings(db)
+    bot_token = (getattr(site_settings, "telegram_invoice_bot_token", None) or "").strip()
+    if not bot_token:
+        raise HTTPException(status_code=400, detail="Telegram-бот не настроен")
+
+    known_chat = (
+        db.query(AutoserviceInvoiceBotChat)
+        .filter(
+            AutoserviceInvoiceBotChat.channel == channel,
+            AutoserviceInvoiceBotChat.chat_id == chat_id,
+        )
+        .first()
+    )
+    if not known_chat:
+        raise HTTPException(
+            status_code=400,
+            detail="Этот чат неизвестен боту: клиент должен сначала написать боту",
+        )
+
+    pdf_bytes = await pdf.read()
+    validate_pdf_bytes(pdf_bytes)
+    number = (invoice_number or "").strip() or str(order.order_number or "")
+
+    from app.services.invoice_telegram_bot import tg_send_document
+
+    filename = f"Счёт на оплату №{number or order.id}.pdf"
+    sent = tg_send_document(bot_token, chat_id, pdf_bytes, filename)
+    if not sent:
+        raise HTTPException(
+            status_code=502,
+            detail="Telegram не принял отправку: возможно, клиент заблокировал бота",
+        )
+
+    log_autoservice(
+        db,
+        event_type="autoservice_invoice_bot_sent",
+        summary=f"Счёт №{number or order.id} отправлен в telegram-чат {chat_id}",
+        user=current_user,
+        organization_id=org_id,
+        entity_type="repair_order",
+        entity_id=order.id,
+        details={"channel": channel, "chat_id": chat_id},
+    )
+    db.commit()
+    return {"status": "sent", "chat_id": chat_id}
 
 
 @router.post("/autoservice/repair-orders/{order_id}/invoice/send-sms")

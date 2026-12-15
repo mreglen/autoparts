@@ -29,6 +29,94 @@ export function buildInvoiceEmailDefaults({ invoiceNumber, invoiceDate, invoiceT
   return { subject, body };
 }
 
+function chatDisplayName(chat) {
+  const name = [chat.first_name, chat.last_name].filter(Boolean).join(' ').trim();
+  const username = chat.username ? `@${chat.username}` : '';
+  if (name && username) return `${name} (${username})`;
+  if (name) return name;
+  if (username) return username;
+  return `chat ${chat.chat_id}`;
+}
+
+function DirectSendBlock({ orderId, invoiceNumber, renderPdf, onToast, onSent }) {
+  const [chats, setChats] = useState(null);
+  const [selected, setSelected] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await apiRequest('/autoservice/invoice-bot-chats?channel=telegram');
+        if (cancelled) return;
+        const list = data?.chats || [];
+        setChats(list);
+        if (list.length > 0) setSelected(String(list[0].chat_id));
+      } catch {
+        if (!cancelled) setChats([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSend = async () => {
+    if (!selected) {
+      setError('Выберите получателя');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const blob = await renderPdf();
+      const formData = new FormData();
+      formData.append('channel', 'telegram');
+      formData.append('chat_id', selected);
+      formData.append('invoice_number', invoiceNumber || '');
+      formData.append('pdf', blob, `invoice-${orderId}.pdf`);
+      await apiRequestFormData(
+        `/autoservice/repair-orders/${orderId}/invoice/send-bot`,
+        formData,
+        { method: 'POST' },
+      );
+      const chat = (chats || []).find((item) => String(item.chat_id) === selected);
+      onSent?.(`Счёт отправлен в Telegram: ${chat ? chatDisplayName(chat) : selected}`);
+    } catch (err) {
+      setError(err?.message || 'Не удалось отправить счёт');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!chats || chats.length === 0) return null;
+
+  return (
+    <div className="space-y-2 rounded-lg border border-line bg-surface-alt p-3">
+      <p className="text-xs font-medium text-ink">Клиент уже писал боту — отправить сразу:</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          className="sg-pill-input min-w-0 flex-1"
+          value={selected}
+          onChange={(e) => setSelected(e.target.value)}
+          disabled={busy}
+        >
+          {chats.map((chat) => (
+            <option key={chat.chat_id} value={String(chat.chat_id)}>
+              {chatDisplayName(chat)}
+            </option>
+          ))}
+        </select>
+        <Button type="button" size="sm" loading={busy} onClick={handleSend}>
+          Отправить счёт
+        </Button>
+      </div>
+      {error ? <p className="text-xs text-danger-600">{error}</p> : null}
+    </div>
+  );
+}
+
 function MessengerTab({
   channel,
   channelLabel,
@@ -37,6 +125,7 @@ function MessengerTab({
   orderId,
   renderPdf,
   onToast,
+  onSent,
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -88,10 +177,19 @@ function MessengerTab({
 
   return (
     <div className="space-y-3">
+      {channel === 'telegram' ? (
+        <DirectSendBlock
+          orderId={orderId}
+          invoiceNumber={invoiceNumber}
+          renderPdf={renderPdf}
+          onToast={onToast}
+          onSent={onSent}
+        />
+      ) : null}
       <p className="text-xs text-ink-muted">
-        Бот не может написать клиенту первым, поэтому счёт выдаётся по ссылке: клиент переходит
-        по ней, нажимает Start — и бот сразу присылает PDF. Передайте ссылку клиенту любым
-        способом или покажите QR-код с экрана.
+        Новый клиент — по ссылке: бот не может написать первым, поэтому клиент переходит
+        по ней, нажимает Start — и бот сразу присылает PDF. После этого клиент появится
+        в списке прямой отправки выше. Передайте ссылку любым способом или покажите QR-код.
       </p>
       {!result ? (
         <Button type="button" size="sm" loading={busy} onClick={handleCreate}>
@@ -456,6 +554,10 @@ export default function InvoiceShareModal({
             orderId={orderId}
             renderPdf={renderPdf}
             onToast={showToast}
+            onSent={(msg) => {
+              onSent?.(msg);
+              onClose();
+            }}
           />
         ) : null}
         {channel === 'max' ? (

@@ -171,6 +171,7 @@ from app.db.schema_patches import (
     ensure_autoservice_expenses_article_column,
     ensure_autoservice_settings_forwarding_email_column,
     ensure_autoservice_invoice_emails_table,
+    ensure_autoservice_invoice_bot_chats_table,
     ensure_autoservice_invoice_shares_table,
     ensure_site_settings_messenger_bot_columns,
 )
@@ -473,6 +474,7 @@ try:
     ensure_autoservice_expenses_article_column()
     ensure_autoservice_settings_forwarding_email_column()
     ensure_autoservice_invoice_emails_table()
+    ensure_autoservice_invoice_bot_chats_table()
     ensure_autoservice_invoice_shares_table()
     ensure_site_settings_messenger_bot_columns()
 except Exception as e:
@@ -710,6 +712,10 @@ async def startup_event():
 
     scheduler.start()
     set_apscheduler(scheduler)
+
+    from app.services.invoice_telegram_polling import start_telegram_invoice_polling
+
+    start_telegram_invoice_polling()
     logger.info(
         "Scheduler started. SEO sync every %s min, precheck every %s min.",
         seo_sync_interval,

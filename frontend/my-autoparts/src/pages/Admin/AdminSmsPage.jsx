@@ -492,10 +492,12 @@ function MessengersTab() {
   return (
     <form onSubmit={save} className="mx-auto max-w-md space-y-4">
       <p className="text-xs text-ink-faint">
-        Боты выдают клиентам счета на оплату в мессенджерах: сотрудник копирует ссылку из карточки
-        счёта, клиент переходит по ней, жмёт Start — и получает PDF. Создайте бота в @BotFather
-        (Telegram) или в кабинете dev.max.ru (MAX), вставьте токен и username, сохраните и нажмите
-        «Зарегистрировать webhook».
+        Боты выдают клиентам счета на оплату в мессенджерах: клиент пишет боту (или переходит
+        по ссылке из карточки счёта) — и получает PDF; клиенты, уже писавшие боту, доступны
+        для прямой отправки из модалки счёта. Создайте бота в @BotFather (Telegram) или
+        в кабинете dev.max.ru (MAX), вставьте токен и username и сохраните. Для MAX дополнительно
+        нажмите «Зарегистрировать webhook»; Telegram работает через long polling и регистрации
+        не требует.
       </p>
 
       <div className="rounded-sg-sm border border-line bg-surface p-4">
@@ -528,14 +530,11 @@ function MessengersTab() {
               maxLength={200}
             />
           </ProviderField>
-          <button
-            type="button"
-            disabled={!tgConfigured || webhookBusy === 'telegram'}
-            onClick={() => registerWebhook('telegram')}
-            className="min-h-10 w-full rounded-sg-sm border border-brand-600 px-3 py-1.5 text-sm font-medium text-brand-700 transition hover:bg-brand-50 disabled:opacity-50"
-          >
-            {webhookBusy === 'telegram' ? 'Регистрация…' : 'Зарегистрировать webhook'}
-          </button>
+          <p className="text-xs text-ink-faint">
+            Webhook регистрировать не нужно: сервер сам опрашивает Telegram (long polling) —
+            это надёжнее, входящая доступность сервера не требуется. После сохранения токена
+            бот начнёт принимать сообщения в течение минуты.
+          </p>
         </div>
       </div>
 

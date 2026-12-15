@@ -8217,6 +8217,49 @@ def ensure_autoservice_invoice_shares_table() -> None:
     logger.info("Applied autoservice_invoice_shares table patch")
 
 
+def ensure_autoservice_invoice_bot_chats_table() -> None:
+    """Create autoservice_invoice_bot_chats table (known client chats of invoice bots)."""
+    inspector = inspect(engine)
+    if "autoservice_invoice_bot_chats" in inspector.get_table_names():
+        return
+
+    if engine.dialect.name == "postgresql":
+        ddl = """
+        CREATE TABLE autoservice_invoice_bot_chats (
+            id SERIAL PRIMARY KEY,
+            channel VARCHAR(16) NOT NULL,
+            chat_id BIGINT NOT NULL,
+            username VARCHAR(128),
+            first_name VARCHAR(128),
+            last_name VARCHAR(128),
+            last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        """
+    else:
+        ddl = """
+        CREATE TABLE autoservice_invoice_bot_chats (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            channel VARCHAR(16) NOT NULL,
+            chat_id INTEGER NOT NULL,
+            username VARCHAR(128),
+            first_name VARCHAR(128),
+            last_name VARCHAR(128),
+            last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+    indexes = [
+        "CREATE UNIQUE INDEX uq_invoice_bot_chats_channel_chat ON autoservice_invoice_bot_chats (channel, chat_id)",
+    ]
+
+    with engine.begin() as conn:
+        conn.execute(text(ddl))
+        for stmt in indexes:
+            conn.execute(text(stmt))
+    logger.info("Applied autoservice_invoice_bot_chats table patch")
+
+
 def ensure_site_settings_messenger_bot_columns() -> None:
     """Telegram/MAX invoice bot credentials in site_settings."""
     inspector = inspect(engine)

@@ -69,6 +69,29 @@ def tg_delete_webhook(token: str) -> bool:
         return False
 
 
+def tg_get_updates(token: str, offset: int | None, timeout: int = 25) -> tuple[list, bool]:
+    """Long polling getUpdates. Возвращает (updates, webhook_conflict)."""
+    payload: dict[str, Any] = {"timeout": timeout, "allowed_updates": ["message"]}
+    if offset is not None:
+        payload["offset"] = offset
+    try:
+        resp = requests.post(
+            api_url(token, "getUpdates"), json=payload, timeout=timeout + 15
+        )
+        data = resp.json()
+        if data.get("ok"):
+            return list(data.get("result") or []), False
+        if resp.status_code == 409:
+            return [], True
+        logger.warning("Telegram getUpdates failed: %s", data.get("description"))
+    except requests.exceptions.ReadTimeout:
+        # сервер не успел ответить за timeout+15 — просто следующий цикл
+        pass
+    except Exception:
+        logger.exception("Telegram getUpdates error")
+    return [], False
+
+
 def tg_send_message(token: str, chat_id: int, text: str) -> bool:
     try:
         resp = requests.post(
@@ -107,16 +130,27 @@ def tg_send_document(
 
 def parse_update_message(body: dict[str, Any]) -> tuple[Optional[int], str]:
     """Из webhook-update достать (chat_id, text) первого текстового сообщения."""
+    chat_id, text, _username, _first, _last = parse_update_message_full(body)
+    return chat_id, text
+
+
+def parse_update_message_full(
+    body: dict[str, Any],
+) -> tuple[Optional[int], str, str, str, str]:
+    """Из update достать (chat_id, text, username, first_name, last_name)."""
     message = body.get("message") or body.get("edited_message")
     if not isinstance(message, dict):
-        return None, ""
+        return None, "", "", "", ""
     chat = message.get("chat") or {}
     chat_id = chat.get("id")
     if chat_id is None:
-        return None, ""
-    text = message.get("text") or ""
+        return None, "", "", "", ""
+    text = (message.get("text") or "").strip()
     try:
         chat_id = int(chat_id)
     except (TypeError, ValueError):
-        return None, ""
-    return chat_id, text.strip()
+        return None, "", "", "", ""
+    username = str(chat.get("username") or "")[:128]
+    first_name = str(chat.get("first_name") or "")[:128]
+    last_name = str(chat.get("last_name") or "")[:128]
+    return chat_id, text, username, first_name, last_name

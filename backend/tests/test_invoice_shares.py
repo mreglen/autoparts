@@ -171,3 +171,110 @@ class ResolveSharePathTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ParseUpdateFullTests(unittest.TestCase):
+    def test_full_parse_with_user_fields(self):
+        from app.services.invoice_telegram_bot import parse_update_message_full
+
+        body = {
+            "update_id": 100,
+            "message": {
+                "chat": {
+                    "id": 123456,
+                    "username": "ivan",
+                    "first_name": "Иван",
+                    "last_name": "Петров",
+                },
+                "text": "/start inv_abc",
+            },
+        }
+        chat_id, text, username, first, last = parse_update_message_full(body)
+        self.assertEqual(chat_id, 123456)
+        self.assertEqual(text, "/start inv_abc")
+        self.assertEqual(username, "ivan")
+        self.assertEqual(first, "Иван")
+        self.assertEqual(last, "Петров")
+
+    def test_full_parse_no_message(self):
+        from app.services.invoice_telegram_bot import parse_update_message_full
+
+        chat_id, text, _u, _f, _l = parse_update_message_full({"update_id": 1})
+        self.assertIsNone(chat_id)
+        self.assertEqual(text, "")
+
+    def test_backward_compatible_parse(self):
+        body = {"message": {"chat": {"id": 5}, "text": "привет"}}
+        chat_id, text = parse_update_message(body)
+        self.assertEqual(chat_id, 5)
+        self.assertEqual(text, "привет")
+
+
+class PollingOffsetTests(unittest.TestCase):
+    def test_offset_roundtrip(self):
+        import os
+        import tempfile
+
+        from app.services import invoice_telegram_polling as polling
+
+        with tempfile.TemporaryDirectory() as tmp:
+            original = polling._OFFSET_FILE
+            polling._OFFSET_FILE = os.path.join(tmp, "offset.json")
+            try:
+                self.assertIsNone(polling._read_offset())
+                polling._write_offset(777)
+                self.assertEqual(polling._read_offset(), 777)
+            finally:
+                polling._OFFSET_FILE = original
+
+
+class UpsertBotChatTests(unittest.TestCase):
+    def _make_db(self):
+        import os
+        import tempfile
+
+        os.environ.setdefault("DATABASE_URL", "sqlite:///:memory:")
+        fd, path = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        os.unlink(path)  # sqlite создаст сам при connect
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+
+        from app.db.database import Base
+        from app.models.autoservice_invoice_bot_chat import AutoserviceInvoiceBotChat  # noqa
+
+        engine = create_engine(f"sqlite:///{path}")
+        Base.metadata.create_all(engine, tables=[AutoserviceInvoiceBotChat.__table__])
+        session = sessionmaker(bind=engine)()
+        self.addCleanup(lambda: (session.close(), engine.dispose(), os.path.exists(path) and os.unlink(path)))
+        return session
+
+    def test_insert_and_update(self):
+        from app.models.autoservice_invoice_bot_chat import AutoserviceInvoiceBotChat
+        from app.services.invoice_bot_chats import upsert_bot_chat
+
+        db = self._make_db()
+        upsert_bot_chat(db, "telegram", 42, username="ivan", first_name="Иван")
+        db.commit()
+        row = db.query(AutoserviceInvoiceBotChat).filter_by(channel="telegram", chat_id=42).one()
+        self.assertEqual(row.username, "ivan")
+        first_seen = row.created_at
+
+        upsert_bot_chat(db, "telegram", 42, username="", first_name="Иван")
+        db.commit()
+        rows = db.query(AutoserviceInvoiceBotChat).filter_by(channel="telegram", chat_id=42).all()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].username, "ivan")  # пустой апдейт не затирает
+        self.assertIsNotNone(rows[0].last_seen_at)
+        self.assertIsNotNone(first_seen)
+
+    def test_channels_isolated(self):
+        from app.models.autoservice_invoice_bot_chat import AutoserviceInvoiceBotChat
+        from app.services.invoice_bot_chats import upsert_bot_chat
+
+        db = self._make_db()
+        upsert_bot_chat(db, "telegram", 42)
+        upsert_bot_chat(db, "max", 42)
+        db.commit()
+        count = db.query(AutoserviceInvoiceBotChat).filter_by(chat_id=42).count()
+        self.assertEqual(count, 2)
