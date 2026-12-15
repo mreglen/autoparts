@@ -368,12 +368,15 @@ export default function AutoserviceSettingsPage() {
   const [expenseArticles, setExpenseArticles] = useState([]);
   const [articlesLoading, setArticlesLoading] = useState(false);
   const [articleModal, setArticleModal] = useState(null);
+  const [forwardingEmail, setForwardingEmail] = useState('');
+  const [mailSaving, setMailSaving] = useState(false);
 
   const loadSettings = useCallback(async () => {
     const data = await apiRequest('/autoservice/settings');
     setPublicName(data?.public_name || '');
     setPublicDescription(data?.public_description || '');
     setVatRate(data?.vat_rate != null ? String(data.vat_rate) : '22');
+    setForwardingEmail(data?.forwarding_email || '');
   }, []);
 
   const loadWorkZones = useCallback(async () => {
@@ -464,6 +467,30 @@ export default function AutoserviceSettingsPage() {
     }
   };
 
+  const handleSaveMail = async (e) => {
+    e.preventDefault();
+    const trimmed = forwardingEmail.trim().toLowerCase();
+    if (trimmed && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmed)) {
+      setError('Укажите корректный email');
+      return;
+    }
+    setMailSaving(true);
+    setError('');
+    setSavedMessage('');
+    try {
+      const data = await apiRequest('/autoservice/settings', {
+        method: 'PUT',
+        body: JSON.stringify({ forwarding_email: trimmed || null }),
+      });
+      setForwardingEmail(data?.forwarding_email || '');
+      setSavedMessage('Сохранено');
+    } catch (err) {
+      setError(err?.message || 'Не удалось сохранить');
+    } finally {
+      setMailSaving(false);
+    }
+  };
+
   const removeWorkZone = async (zoneId) => {
     setZoneDeleteConfirm(zoneId);
   };
@@ -523,6 +550,7 @@ export default function AutoserviceSettingsPage() {
           { id: 'zones', label: 'Зоны' },
           { id: 'works', label: 'Работы' },
           { id: 'articles', label: 'Статьи расходов' },
+          { id: 'mail', label: 'Почта' },
           { id: 'iphone', label: 'iPhone' },
         ]}
         value={tab}
@@ -787,6 +815,33 @@ export default function AutoserviceSettingsPage() {
                 )}
               </div>
             </section>
+          ) : null}
+
+          {tab === 'mail' ? (
+            <form onSubmit={handleSaveMail} className="max-w-2xl space-y-5">
+              <div>
+                <label htmlFor="forwarding_email" className="block text-sm font-medium text-ink-soft">
+                  Почта для переадресации ответов
+                </label>
+                <input
+                  id="forwarding_email"
+                  type="email"
+                  value={forwardingEmail}
+                  onChange={(ev) => setForwardingEmail(ev.target.value)}
+                  maxLength={255}
+                  placeholder="service@example.ru"
+                  className={inputClass}
+                />
+                <p className="mt-1 text-xs text-ink-muted">
+                  Счета на оплату отправляются клиентам с ящика support@svoygarage.ru.
+                  Ответы клиентов будут автоматически пересылаться на указанный ящик.
+                  Без этого адреса отправка счетов по email недоступна.
+                </p>
+              </div>
+              <button type="submit" disabled={mailSaving} className={btnPrimary}>
+                {mailSaving ? 'Сохранение…' : 'Сохранить'}
+              </button>
+            </form>
           ) : null}
 
           {tab === 'iphone' ? <CalendarSyncSection basePath="/autoservice/calendar-sync" /> : null}

@@ -24,6 +24,7 @@ celery_app = Celery(
         'app.tasks.search_subscription_tasks',
         'app.tasks.autoservice_notification_tasks',
         'app.tasks.autoservice_caldav_tasks',
+        'app.tasks.autoservice_invoice_email_tasks',
         'app.tasks.drom_tasks',
         'app.tasks.geocode_tasks',
         'app.tasks.marzvpn_tasks',
@@ -71,6 +72,11 @@ celery_app.conf.update(
         "autoservice-caldav-sync-all": {
             "task": "autoservice.sync_caldav_all",
             "schedule": crontab(minute="*/5"),
+        },
+        # Переадресация ответов клиентов на счета — каждые 3 минуты
+        "autoservice-forward-invoice-replies": {
+            "task": "autoservice.forward_invoice_replies",
+            "schedule": crontab(minute="*/3"),
         },
         # Прайс-листы Drom сверяются APScheduler'ом в gunicorn-лидере
         # (main.py, job drom_reconcile_price_lists) — в beat не дублируем.

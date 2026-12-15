@@ -8085,3 +8085,78 @@ def ensure_evak_users_username_email_length() -> None:
     with engine.begin() as conn:
         conn.execute(text("ALTER TABLE evak_users ALTER COLUMN username TYPE VARCHAR(255)"))
     logger.info("Applied evak_users username length patch")
+
+
+def ensure_autoservice_settings_forwarding_email_column() -> None:
+    """Add forwarding_email to autoservice_settings (reply forwarding target)."""
+    inspector = inspect(engine)
+    if "autoservice_settings" not in inspector.get_table_names():
+        return
+    columns = {col["name"] for col in inspector.get_columns("autoservice_settings")}
+    if "forwarding_email" in columns:
+        return
+    with engine.begin() as conn:
+        conn.execute(
+            text("ALTER TABLE autoservice_settings ADD COLUMN forwarding_email VARCHAR(255)")
+        )
+    logger.info("Applied autoservice_settings.forwarding_email column patch")
+
+
+def ensure_autoservice_invoice_emails_table() -> None:
+    """Create autoservice_invoice_emails journal for invoice email forwarding."""
+    inspector = inspect(engine)
+    if "autoservice_invoice_emails" in inspector.get_table_names():
+        return
+
+    if engine.dialect.name == "postgresql":
+        ddl = """
+        CREATE TABLE autoservice_invoice_emails (
+            id SERIAL PRIMARY KEY,
+            organization_id VARCHAR(10) NOT NULL REFERENCES organizations(id),
+            repair_order_id INTEGER NOT NULL REFERENCES repair_orders(id),
+            recipient_email VARCHAR(255) NOT NULL,
+            subject VARCHAR(500) NOT NULL,
+            message_id VARCHAR(255) NOT NULL,
+            reference_token VARCHAR(32) NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'sent',
+            error TEXT,
+            replied_at TIMESTAMPTZ,
+            sent_by_user_id INTEGER REFERENCES users(id),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+        """
+        indexes = [
+            "CREATE UNIQUE INDEX uq_autoservice_invoice_emails_message_id ON autoservice_invoice_emails (message_id)",
+            "CREATE UNIQUE INDEX uq_autoservice_invoice_emails_reference_token ON autoservice_invoice_emails (reference_token)",
+            "CREATE INDEX ix_autoservice_invoice_emails_org ON autoservice_invoice_emails (organization_id)",
+            "CREATE INDEX ix_autoservice_invoice_emails_order ON autoservice_invoice_emails (repair_order_id)",
+        ]
+    else:
+        ddl = """
+        CREATE TABLE autoservice_invoice_emails (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            organization_id VARCHAR(10) NOT NULL REFERENCES organizations(id),
+            repair_order_id INTEGER NOT NULL REFERENCES repair_orders(id),
+            recipient_email VARCHAR(255) NOT NULL,
+            subject VARCHAR(500) NOT NULL,
+            message_id VARCHAR(255) NOT NULL,
+            reference_token VARCHAR(32) NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'sent',
+            error TEXT,
+            replied_at DATETIME,
+            sent_by_user_id INTEGER REFERENCES users(id),
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+        """
+        indexes = [
+            "CREATE UNIQUE INDEX uq_autoservice_invoice_emails_message_id ON autoservice_invoice_emails (message_id)",
+            "CREATE UNIQUE INDEX uq_autoservice_invoice_emails_reference_token ON autoservice_invoice_emails (reference_token)",
+            "CREATE INDEX ix_autoservice_invoice_emails_org ON autoservice_invoice_emails (organization_id)",
+            "CREATE INDEX ix_autoservice_invoice_emails_order ON autoservice_invoice_emails (repair_order_id)",
+        ]
+
+    with engine.begin() as conn:
+        conn.execute(text(ddl))
+        for stmt in indexes:
+            conn.execute(text(stmt))
+    logger.info("Applied autoservice_invoice_emails table patch")

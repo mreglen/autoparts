@@ -21,6 +21,7 @@ class AutoserviceSettings(Base):
     vat_rate = Column(Numeric(5, 2), nullable=False, default=Decimal("22"))
     public_name = Column(String(160), nullable=True)
     public_description = Column(Text, nullable=True)
+    forwarding_email = Column(String(255), nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     updated_at = Column(
         DateTime,
