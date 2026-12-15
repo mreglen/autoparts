@@ -680,6 +680,13 @@ async def startup_event():
         replace_existing=True,
     )
     scheduler.add_job(
+        func=run_invoice_reply_forward_tick,
+        trigger=IntervalTrigger(minutes=3),
+        id="invoice_reply_forward_tick",
+        name="Forward client replies on invoices to autoservice mailbox",
+        replace_existing=True,
+    )
+    scheduler.add_job(
         func=run_drom_reconcile_price_lists,
         trigger=IntervalTrigger(minutes=settings.DROM_RECONCILE_INTERVAL_MINUTES),
         id="drom_reconcile_price_lists",
@@ -922,6 +929,25 @@ async def run_caldav_sync_tick():
             logger.error("CalDAV reconcile finished with errors: %s", result)
     except Exception as e:
         logger.error("Ошибка CalDAV reconcile: %s", e)
+
+
+async def run_invoice_reply_forward_tick():
+    try:
+        from app.db.database import SessionLocal
+        from app.services.invoice_reply_forwarder import process_inbox
+
+        def _run() -> dict:
+            db = SessionLocal()
+            try:
+                return process_inbox(db)
+            finally:
+                db.close()
+
+        result = await asyncio.to_thread(_run)
+        if result.get("errors"):
+            logger.error("Invoice reply forwarding finished with errors: %s", result)
+    except Exception as e:
+        logger.error("Ошибка переадресации ответов на счета: %s", e)
 
 
 async def run_drom_reconcile_price_lists():
