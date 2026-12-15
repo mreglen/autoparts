@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import Modal from '../UI/Modal';
 import { Button } from '../UI';
 import Toast from '../UI/Toast';
-import { apiRequestFormData } from '../../utils/apiClient';
+import { apiRequest, apiRequestFormData } from '../../utils/apiClient';
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
@@ -237,6 +237,10 @@ export default function InvoiceShareModal({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState(null);
+  const [forwardingOk, setForwardingOk] = useState(forwardingConfigured);
+  const [forwardingInput, setForwardingInput] = useState('');
+  const [forwardingBusy, setForwardingBusy] = useState(false);
+  const [forwardingError, setForwardingError] = useState('');
 
   const defaults = useMemo(
     () => buildInvoiceEmailDefaults({ invoiceNumber, invoiceDate, invoiceTotal, sellerName }),
@@ -252,9 +256,35 @@ export default function InvoiceShareModal({
     setSending(false);
     setError('');
     setToast(null);
-  }, [open, defaultEmail, defaults]);
+    setForwardingOk(forwardingConfigured);
+    setForwardingInput('');
+    setForwardingBusy(false);
+    setForwardingError('');
+  }, [open, defaultEmail, defaults, forwardingConfigured]);
 
   const showToast = (message, variant = 'error') => setToast({ message, variant });
+
+  const handleSaveForwarding = async () => {
+    const trimmed = forwardingInput.trim().toLowerCase();
+    if (!EMAIL_RE.test(trimmed)) {
+      setForwardingError('Укажите корректный email');
+      return;
+    }
+    setForwardingBusy(true);
+    setForwardingError('');
+    try {
+      await apiRequest('/autoservice/invoice-email-config', {
+        method: 'PUT',
+        body: JSON.stringify({ forwarding_email: trimmed }),
+      });
+      setForwardingOk(true);
+      showToast(`Почта переадресации сохранена: ${trimmed}`, 'success');
+    } catch (err) {
+      setForwardingError(err?.message || 'Не удалось сохранить почту');
+    } finally {
+      setForwardingBusy(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -293,11 +323,28 @@ export default function InvoiceShareModal({
 
   const emailTab = (
     <form id="invoice-share-form" onSubmit={handleSubmit} className="space-y-4">
-      {!forwardingConfigured ? (
-        <p className="text-xs text-ink-muted">
-          Отправка по email недоступна: укажите почту для переадресации в настройках автосервиса
-          (раздел «Почта»).
-        </p>
+      {!forwardingOk ? (
+        <div className="space-y-2 rounded-lg border border-line bg-surface-alt p-3">
+          <p className="text-xs text-ink-muted">
+            Сначала укажите почту автосервиса — на неё будут приходить ответы клиентов.
+            Она сохранится в настройках автосервиса и больше не понадобится.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="email"
+              className="sg-pill-input min-w-0 flex-1"
+              placeholder="service@example.ru"
+              value={forwardingInput}
+              onChange={(e) => setForwardingInput(e.target.value)}
+              maxLength={255}
+              disabled={forwardingBusy}
+            />
+            <Button type="button" size="sm" loading={forwardingBusy} onClick={handleSaveForwarding}>
+              Сохранить
+            </Button>
+          </div>
+          {forwardingError ? <p className="text-xs text-danger-600">{forwardingError}</p> : null}
+        </div>
       ) : null}
       <div>
         <label htmlFor="invoice-share-email" className="mb-1 block text-xs font-medium text-ink-muted">
@@ -311,7 +358,7 @@ export default function InvoiceShareModal({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           maxLength={255}
-          disabled={sending || !forwardingConfigured}
+          disabled={sending || !forwardingOk}
         />
       </div>
       <div>
@@ -324,7 +371,7 @@ export default function InvoiceShareModal({
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
           maxLength={500}
-          disabled={sending || !forwardingConfigured}
+          disabled={sending || !forwardingOk}
         />
       </div>
       <div>
@@ -338,7 +385,7 @@ export default function InvoiceShareModal({
           value={body}
           onChange={(e) => setBody(e.target.value)}
           maxLength={5000}
-          disabled={sending || !forwardingConfigured}
+          disabled={sending || !forwardingOk}
         />
       </div>
       <p className="text-xs text-ink-muted">
@@ -367,7 +414,7 @@ export default function InvoiceShareModal({
               form="invoice-share-form"
               size="sm"
               loading={sending}
-              disabled={!forwardingConfigured}
+              disabled={!forwardingOk}
             >
               Отправить
             </Button>

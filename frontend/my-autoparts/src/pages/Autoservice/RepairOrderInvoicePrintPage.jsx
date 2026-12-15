@@ -471,7 +471,6 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
               type="button"
               variant="secondary"
               size="sm"
-              disabled={!canPrint}
               onClick={() => setShareOpen(true)}
             >
               Поделиться

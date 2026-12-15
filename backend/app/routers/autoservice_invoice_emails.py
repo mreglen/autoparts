@@ -4,6 +4,7 @@ import logging
 import re
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -66,6 +67,49 @@ def get_invoice_email_config(
             or (getattr(site_settings, "smsc_login", None) or "").strip()
         ),
     }
+
+
+class InvoiceEmailConfigUpdate(BaseModel):
+    forwarding_email: str = Field(max_length=255)
+
+
+@router.put("/autoservice/invoice-email-config")
+def put_invoice_email_config(
+    payload: InvoiceEmailConfigUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Сохранение почты переадресации прямо из модалки отправки счёта.
+
+    Права как у отправки счетов (orders), а не как у общих настроек
+    автосервиса: сотрудник, выставляющий счета, должен иметь возможность
+    указать почту, не запрашивая доступ к /autoservice/settings.
+    """
+    org_id = require_autoservice_permission(db, current_user, AUTOSERVICE_PERMISSION_ORDERS)
+    email = (payload.forwarding_email or "").strip().lower()
+    if not email or not EMAIL_RE.match(email) or len(email) > 255:
+        raise HTTPException(status_code=422, detail="Некорректный email для переадресации")
+    row = (
+        db.query(AutoserviceSettings)
+        .filter(AutoserviceSettings.organization_id == org_id)
+        .first()
+    )
+    if not row:
+        row = AutoserviceSettings(organization_id=org_id)
+        db.add(row)
+    row.forwarding_email = email
+    db.commit()
+    log_autoservice(
+        db,
+        event_type="autoservice_invoice_forwarding_email_set",
+        summary=f"Почта переадресации счетов: {email}",
+        user=current_user,
+        organization_id=org_id,
+        entity_type="autoservice_settings",
+        entity_id=row.id,
+        details={"forwarding_email": email},
+    )
+    return {"forwarding_configured": True, "forwarding_email": email}
 
 
 @router.post("/autoservice/repair-orders/{order_id}/invoice/send-email")
