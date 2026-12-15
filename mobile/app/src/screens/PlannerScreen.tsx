@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { CalendarOff, ChevronLeft, ChevronRight, CloudOff } from "lucide-react-native";
@@ -136,6 +136,7 @@ export function PlannerScreen() {
   const zonesForDay = useMemo(() => {
     if (!weekData) return [];
     const result: { name: string; items: PlannerItem[] }[] = [];
+    let hasUnassigned = false;
     for (const zone of weekData.zones) {
       const items: PlannerItem[] = [];
       for (const day of zone.days) {
@@ -144,9 +145,11 @@ export function PlannerScreen() {
         }
       }
       const filtered = items.filter((i) => itemMatches(i, q));
-      if (filtered.length > 0) {
-        result.push({ name: zone.name, items: filtered });
-      }
+      if (zone.name === "Без рабочей зоны") hasUnassigned = true;
+      result.push({ name: zone.name, items: filtered });
+    }
+    if (!hasUnassigned) {
+      result.push({ name: "Без рабочей зоны", items: [] });
     }
     return result;
   }, [weekData, selectedDateIso, q]);
@@ -168,10 +171,7 @@ export function PlannerScreen() {
   };
 
   return (
-    <Screen
-      onRefresh={() => void load(weekStart, true)}
-      refreshing={refreshing}
-    >
+    <Screen scroll={false}>
       <ScreenHeader
         title="Планировщик"
         subtitle={`Неделя с ${weekDays[0].getDate()}.${String(weekDays[0].getMonth() + 1).padStart(2, "0")} по ${weekDays[6].getDate()}.${String(weekDays[6].getMonth() + 1).padStart(2, "0")} · рабочие зоны`}
@@ -235,11 +235,22 @@ export function PlannerScreen() {
       ) : zonesForDay.length === 0 ? (
         <EmptyState
           icon={<CalendarOff size={36} color={colors.inkFaint} />}
-          title={q ? "Ничего не найдено" : "Нет записей на этот день"}
-          subtitle={q ? "Попробуйте изменить запрос" : undefined}
+          title="Нет рабочих зон"
+          subtitle="Добавьте рабочие зоны в настройках"
         />
       ) : (
-        <View className="mt-4 gap-2">
+        <ScrollView
+          className="mt-4 flex-1"
+          contentContainerStyle={{ paddingBottom: 8, gap: 8 }}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void load(weekStart, true)}
+              tintColor={colors.brand}
+            />
+          }
+        >
           {zonesForDay.map((zone) => (
             <View
               key={zone.name}
@@ -261,37 +272,50 @@ export function PlannerScreen() {
               >
                 {zone.name}
               </Text>
-              <View className="mt-2 flex-row flex-wrap gap-1.5">
-                {zone.items.map((item) => (
-                  <PressableScale
-                    key={`${item.kind}-${item.id}`}
-                    onPress={() => openItem(item)}
-                    className="px-2 py-1"
-                    style={{
-                      backgroundColor: blockTone(colors, item),
-                      borderRadius: 8,
-                    }}
-                  >
-                    <Text
+              {zone.items.length === 0 ? (
+                <Text
+                  className="mt-2"
+                  style={{
+                    color: colors.inkFaint,
+                    fontSize: 11.5,
+                    lineHeight: 14,
+                  }}
+                >
+                  Не назначено
+                </Text>
+              ) : (
+                <View className="mt-2 flex-row flex-wrap gap-1.5">
+                  {zone.items.map((item) => (
+                    <PressableScale
+                      key={`${item.kind}-${item.id}`}
+                      onPress={() => openItem(item)}
+                      className="px-2 py-1"
                       style={{
-                        color: "#ffffff",
-                        fontSize: 9,
-                        lineHeight: 12,
-                        fontWeight: "800",
+                        backgroundColor: blockTone(colors, item),
+                        borderRadius: 8,
                       }}
-                      numberOfLines={1}
                     >
-                      {itemTime(item)} {itemLabel(item)}
-                    </Text>
-                  </PressableScale>
-                ))}
-              </View>
+                      <Text
+                        style={{
+                          color: "#ffffff",
+                          fontSize: 9,
+                          lineHeight: 12,
+                          fontWeight: "800",
+                        }}
+                        numberOfLines={1}
+                      >
+                        {itemTime(item)} {itemLabel(item)}
+                      </Text>
+                    </PressableScale>
+                  ))}
+                </View>
+              )}
             </View>
           ))}
-        </View>
+        </ScrollView>
       )}
 
-      <View className="pt-3">
+      <View className="pb-2 pt-2">
         <Button
           title="Добавить запись / заказ"
           onPress={() => navigation.navigate("BookingNew")}

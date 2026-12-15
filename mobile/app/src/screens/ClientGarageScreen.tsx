@@ -144,7 +144,6 @@ export function ClientGarageScreen() {
     <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
       <ScreenHeader
         title="Мой гараж"
-        subtitle="Автомобили из всех ваших сервисов"
       />
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
       {rows.length > 0 ? (

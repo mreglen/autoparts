@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import {
   useNavigation,
@@ -171,6 +171,24 @@ export function ClientCartScreen() {
   const fallbackItems =
     baskets.length === 0 ? (data?.new_parts_items ?? []) : [];
 
+  // Как на сайте: показываем только основную корзину и именные корзины с позициями —
+  // пустые (в т.ч. удалённые после оформления заказа) не отображаются.
+  const rawBaskets = data?.new_parts_baskets;
+  const visibleBaskets = useMemo(
+    () =>
+      (rawBaskets ?? [])
+        .filter(
+          (b) =>
+            b.is_default || (b.item_count ?? 0) > 0 || (b.items?.length ?? 0) > 0,
+        )
+        .sort((a, b) => {
+          if (a.is_default) return -1;
+          if (b.is_default) return 1;
+          return (a.name || "").localeCompare(b.name || "", "ru");
+        }),
+    [rawBaskets],
+  );
+
   const refreshCart = () =>
     queryClient.invalidateQueries({ queryKey: ["shop-cart"] });
 
@@ -265,7 +283,7 @@ export function ClientCartScreen() {
       className="mb-3"
       contentContainerStyle={{ gap: 8, paddingRight: 8 }}
     >
-      {baskets.map((b) => {
+      {visibleBaskets.map((b) => {
         const selected = active?.id === b.id;
         return (
           <Pressable

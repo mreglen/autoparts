@@ -177,7 +177,12 @@ def get_public_organization(org_id: str, db: Session = Depends(get_db)):
             is not None
         )
 
-        return _build_public_org(org, has_catalog_items=has_items)
+        types = _org_types_by_id(db, [org.id]).get(org.id, [])
+        coords = _coords_by_org(db, [org.id]).get(org.id)
+        enriched = _enrich_public_org(
+            org, has_catalog_items=has_items, types=types, coords=coords
+        )
+        return PublicOrganizationDetail(**enriched.model_dump())
     except HTTPException:
         raise
     except Exception:

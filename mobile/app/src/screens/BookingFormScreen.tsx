@@ -72,7 +72,6 @@ export function BookingFormScreen({ navigation }: Props) {
       <DetailHeader
         title="Новая запись"
         subtitle="Запись клиента на обслуживание"
-        onBack={() => navigation.goBack()}
       />
       <View className="mt-4 gap-3.5">
         <TextField

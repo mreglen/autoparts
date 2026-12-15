@@ -54,7 +54,10 @@ export function Screen({
       {children}
     </ScrollView>
   ) : (
-    <View className="flex-1" style={{ padding: spacing.screenX }}>
+    <View
+      className="flex-1"
+      style={[{ padding: spacing.screenX }, contentContainerStyle as object]}
+    >
       {children}
     </View>
   );

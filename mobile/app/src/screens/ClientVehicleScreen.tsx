@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { CarFront, Wrench } from "lucide-react-native";
+import { Wrench } from "lucide-react-native";
 
 import { deleteGarageVehicle } from "../api/clientAccount";
 import { describeError } from "../api/errors";
@@ -9,7 +9,6 @@ import {
   Button,
   ConfirmDialog,
   DetailHeader,
-  IconBubble,
   Screen,
   useToast,
 } from "../components/ui";
@@ -43,7 +42,7 @@ function Field({ label, value }: { label: string; value?: string | null }) {
 export function ClientVehicleScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
   const { show } = useToast();
-  const { vehicle, orgName } = route.params;
+  const { vehicle } = route.params;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -67,38 +66,8 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
   };
 
   return (
-    <Screen>
-      <DetailHeader
-        title={title}
-        subtitle={orgName ?? undefined}
-        onBack={() => navigation.goBack()}
-      />
-      <View
-        className="mb-4 mt-4 flex-row items-center px-4 py-4"
-        style={{
-          backgroundColor: colors.surface,
-          borderWidth: 1,
-          borderColor: colors.line,
-          borderRadius: 20,
-        }}
-      >
-        <IconBubble size={52}>
-          <CarFront size={26} color={colors.brand} />
-        </IconBubble>
-        <View className="ml-3 min-w-0 flex-1">
-          <Text
-            className="text-base font-bold"
-            style={{ color: colors.ink }}
-          >
-            {title}
-          </Text>
-          {vehicle.plate ? (
-            <Text className="mt-0.5 text-xs" style={{ color: colors.inkMuted }}>
-              {vehicle.plate}
-            </Text>
-          ) : null}
-        </View>
-      </View>
+    <Screen contentContainerStyle={{ paddingTop: 8 }}>
+      <DetailHeader title={title} />
 
       <View
         className="px-4"

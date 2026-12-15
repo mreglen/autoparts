@@ -54,6 +54,7 @@ export interface OrderListParams {
   workZoneIds?: (number | "none")[];
   payments?: PaymentFilter[];
   q?: string;
+  clientId?: number;
   dateFrom?: string;
   dateTo?: string;
   sortBy?: OrderSortBy;
@@ -76,6 +77,7 @@ export function orderListPath(params: OrderListParams = {}): string {
   for (const p of params.payments ?? []) qs.append("payment", p);
   const q = params.q?.trim();
   if (q) qs.set("q", q);
+  if (params.clientId) qs.set("client_id", String(params.clientId));
   if (params.dateFrom) qs.set("date_from", params.dateFrom);
   if (params.dateTo) qs.set("date_to", params.dateTo);
   return `/autoservice/repair-orders?${qs.toString()}`;

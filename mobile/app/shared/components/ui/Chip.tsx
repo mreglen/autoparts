@@ -1,8 +1,7 @@
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { useTheme } from "../../theme/useTheme";
 import { AppText as Text } from "./AppText";
-import { PressableScale } from "./motion";
 
 // Filter-chip по Penpot: h=30, radius=15 (pill).
 // Active: fill #1366d6, белый текст 12/700.
@@ -48,5 +47,5 @@ export function Chip({ title, active, onPress, style }: ChipProps) {
     </View>
   );
   if (!onPress) return content;
-  return <PressableScale onPress={onPress}>{content}</PressableScale>;
+  return <Pressable onPress={onPress}>{content}</Pressable>;
 }

@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import {
   Bell,
   Briefcase,
+  ChevronRight,
   History,
   LogOut,
   MessageCircle,
   Package,
   User,
 } from "lucide-react-native";
+import { Pressable } from "react-native";
+import { AppText as Text } from "@sg/shared/components/ui";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
@@ -61,10 +64,7 @@ export function ClientMoreScreen() {
 
   return (
     <Screen>
-      <ScreenHeader
-        title="Ещё"
-        subtitle="Сервис, профиль и уведомления"
-      />
+      <ScreenHeader title="Ещё" />
 
       <SectionHeader title="Сервис" />
       <ListRow
@@ -105,17 +105,40 @@ export function ClientMoreScreen() {
         />
       ) : null}
 
+      <SectionHeader
+        title="Автосервисы"
+        action={
+          <Pressable
+            onPress={() => navigation.navigate("ClientOrgsList")}
+            hitSlop={8}
+            className="flex-row items-center"
+          >
+            <Text className="text-sm font-medium" style={{ color: colors.brand }}>
+              Все
+            </Text>
+            <ChevronRight size={15} color={colors.brand} />
+          </Pressable>
+        }
+      />
       {clientOrgs.length > 0 ? (
-        <>
-          <SectionHeader title="Автосервисы" />
-          {clientOrgs.map((org) => (
-            <ListRow
-              key={org.organization_id}
-              title={org.organization_name ?? org.organization_id}
-            />
-          ))}
-        </>
-      ) : null}
+        clientOrgs.map((org) => (
+          <ListRow
+            key={org.organization_id}
+            title={org.organization_name ?? org.organization_id}
+            onPress={() =>
+              navigation.navigate("ClientOrgDetail", {
+                orgId: org.organization_id,
+              })
+            }
+          />
+        ))
+      ) : (
+        <ListRow
+          title="Каталог автосервисов"
+          subtitle="Адреса, телефоны и карта"
+          onPress={() => navigation.navigate("ClientOrgsList")}
+        />
+      )}
 
       <SectionHeader title="Профиль" />
       <ListRow

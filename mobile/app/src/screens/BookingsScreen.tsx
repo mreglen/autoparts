@@ -309,7 +309,7 @@ export function BookingsScreen() {
                     }}
                     numberOfLines={1}
                   >
-                    {item.phone ? `${item.phone} · ` : ""}
+                    {item.phone && !item.phone.startsWith("__no_phone_") ? `${item.phone} · ` : ""}
                     {item.vehicle_make || item.vehicle_model
                       ? [item.vehicle_make, item.vehicle_model]
                           .filter(Boolean)
@@ -336,7 +336,7 @@ export function BookingsScreen() {
         )}
       </ScrollView>
 
-      <View className="pt-2">
+      <View className="pb-2 pt-2">
         <Button
           title="Новая запись"
           onPress={() => navigation.navigate("BookingNew")}

@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  ClipboardList,
   CloudOff,
   FileText,
   SlidersHorizontal,
@@ -519,20 +518,17 @@ export function OrdersScreen() {
                 <PressableScale
                   key={order.id}
                   onPress={() => openOrder(order)}
-                  className="flex-row items-center px-3 py-3"
+                  className="px-3 py-2.5"
                   style={{
                     backgroundColor: colors.surface,
                     borderWidth: 1,
                     borderColor: colors.line,
                     borderRadius: 17,
-                    minHeight: 76,
                   }}
                 >
-                  <IconBubble size={42}>
-                    <ClipboardList size={20} color={colors.brand} />
-                  </IconBubble>
-                  <View className="ml-3 min-w-0 flex-1">
+                  <View className="flex-row items-center gap-2">
                     <Text
+                      className="min-w-0 flex-1"
                       style={{
                         color: colors.ink,
                         fontSize: 14.5,
@@ -546,22 +542,32 @@ export function OrdersScreen() {
                         : `#${order.id}`}
                       {order.client?.name ? ` · ${order.client.name}` : ""}
                     </Text>
+                    <Badge
+                      title={
+                        ORDER_STATUS_LABELS[
+                          normalizeOrderStatus(order.status)
+                        ] ?? order.status ?? "—"
+                      }
+                      variant={statusBadgeVariant(order.status)}
+                    />
+                  </View>
+                  <Text
+                    className="mt-0.5"
+                    style={{
+                      color: colors.inkMuted,
+                      fontSize: 11.5,
+                      lineHeight: 14,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {vehicleLabel(order.vehicle) || "—"}
+                    {order.work_zone?.name
+                      ? ` · ${order.work_zone.name}`
+                      : ""}
+                  </Text>
+                  <View className="mt-0.5 flex-row items-center gap-2">
                     <Text
-                      className="mt-0.5"
-                      style={{
-                        color: colors.inkMuted,
-                        fontSize: 11.5,
-                        lineHeight: 14,
-                      }}
-                      numberOfLines={1}
-                    >
-                      {vehicleLabel(order.vehicle) || "—"}
-                      {order.work_zone?.name
-                        ? ` · ${order.work_zone.name}`
-                        : ""}
-                    </Text>
-                    <Text
-                      className="mt-0.5"
+                      className="min-w-0 flex-1"
                       style={{
                         color: colors.inkMuted,
                         fontSize: 11,
@@ -574,22 +580,12 @@ export function OrdersScreen() {
                         ? ` · ${PAYMENT_LABELS[payment].toLowerCase()}`
                         : " · оплачен"}
                     </Text>
-                  </View>
-                  <View className="ml-3 items-end gap-1">
-                    <Badge
-                      title={
-                        ORDER_STATUS_LABELS[
-                          normalizeOrderStatus(order.status)
-                        ] ?? order.status ?? "—"
-                      }
-                      variant={statusBadgeVariant(order.status)}
-                    />
                     <Text
                       className="tabular-nums"
                       style={{
                         color: colors.accent,
                         fontSize: 13.5,
-                        lineHeight: 18,
+                        lineHeight: 16,
                         fontWeight: "800",
                       }}
                     >
@@ -611,7 +607,7 @@ export function OrdersScreen() {
         )}
       </ScrollView>
 
-      <View className="pt-2">
+      <View className="pb-2 pt-2">
         <Button
           title="Новый заказ-наряд"
           onPress={() => navigation.navigate("OrderForm", {})}

@@ -155,7 +155,7 @@ export function BookingDetailScreen({ route, navigation }: Props) {
   if (loading) {
     return (
       <Screen scroll={false}>
-        <DetailHeader title="Запись" onBack={() => navigation.goBack()} />
+        <DetailHeader title="Запись" />
         <View className="mt-4">
           <SkeletonRows count={5} />
         </View>
@@ -166,7 +166,7 @@ export function BookingDetailScreen({ route, navigation }: Props) {
   if (!booking) {
     return (
       <Screen scroll={false}>
-        <DetailHeader title="Запись" onBack={() => navigation.goBack()} />
+        <DetailHeader title="Запись" />
         <EmptyState title={error || "Запись не найдена"} />
       </Screen>
     );
@@ -216,7 +216,6 @@ export function BookingDetailScreen({ route, navigation }: Props) {
       <DetailHeader
         title={booking.name}
         subtitle={`${dateTimeLabel} · ${vehicleLabel}`}
-        onBack={() => navigation.goBack()}
         right={
           <Badge
             title={bookingStatusLabel(booking.status)}

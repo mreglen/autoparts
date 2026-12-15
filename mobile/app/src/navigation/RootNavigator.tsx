@@ -44,6 +44,8 @@ import { ClientVinOffersScreen } from "../screens/ClientVinOffersScreen";
 import { ClientCheckoutScreen } from "../screens/ClientCheckoutScreen";
 import { ClientPaymentScreen } from "../screens/ClientPaymentScreen";
 import { ClientPurchasesScreen } from "../screens/ClientPurchasesScreen";
+import { ClientOrgsListScreen } from "../screens/ClientOrgsListScreen";
+import { ClientOrgDetailScreen } from "../screens/ClientOrgDetailScreen";
 import { ChangePasswordScreen } from "../screens/ChangePasswordScreen";
 import { LoginScreen } from "../screens/LoginScreen";
 import { MoreScreen } from "../screens/MoreScreen";
@@ -54,6 +56,7 @@ import { WarehouseScreen } from "../screens/WarehouseScreen";
 import { FinanceScreen } from "../screens/FinanceScreen";
 import { ReportsScreen } from "../screens/ReportsScreen";
 import { ClientsScreen } from "../screens/ClientsScreen";
+import { ClientDetailScreen } from "../screens/ClientDetailScreen";
 import { EmployeesScreen } from "../screens/EmployeesScreen";
 import { ContractorsScreen } from "../screens/ContractorsScreen";
 import { ExpenseArticlesScreen } from "../screens/ExpenseArticlesScreen";
@@ -270,6 +273,11 @@ export function RootNavigator() {
                 options={{ title: "Клиенты" }}
               />
               <Stack.Screen
+                name="ClientDetail"
+                component={ClientDetailScreen}
+                options={{ title: "Клиент" }}
+              />
+              <Stack.Screen
                 name="Employees"
                 component={EmployeesScreen}
                 options={{ title: "Сотрудники" }}
@@ -421,6 +429,16 @@ export function RootNavigator() {
                 name="ClientPurchases"
                 component={ClientPurchasesScreen}
                 options={{ title: "Мои заказы" }}
+              />
+              <Stack.Screen
+                name="ClientOrgsList"
+                component={ClientOrgsListScreen}
+                options={{ title: "Автосервисы" }}
+              />
+              <Stack.Screen
+                name="ClientOrgDetail"
+                component={ClientOrgDetailScreen}
+                options={{ title: "Автосервис" }}
               />
             </>
           )

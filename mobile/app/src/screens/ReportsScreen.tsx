@@ -40,7 +40,6 @@ import {
   DatePickerField,
   NativeDatePicker,
   Screen,
-  ScreenHeader,
   SkeletonRows,
   StaleDataBadge,
   useToast,
@@ -1210,15 +1209,14 @@ export function ReportsScreen() {
   }, [econDefaults, updateEconFilters]);
 
   return (
-    <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
-      <ScreenHeader
-        title="Отчёты"
-        subtitle="Выручка, экономика заказов, зарплата"
-      />
+    <Screen
+      onRefresh={() => void load(true)}
+      refreshing={refreshing}
+      contentContainerStyle={{ paddingTop: 8 }}
+    >
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        className="mt-3"
         style={{ flexGrow: 0 }}
         contentContainerStyle={{ gap: 6, paddingBottom: 8 }}
       >

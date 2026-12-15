@@ -22,7 +22,6 @@ import { describeError } from "../api/errors";
 import {
   Button,
   Chip,
-  DetailHeader,
   EmptyState,
   MoneyField,
   Screen,
@@ -239,30 +238,25 @@ export function EmployeesScreen({ navigation }: Props) {
     : rows;
 
   return (
-    <Screen scroll={false}>
-      <DetailHeader
-        title="Сотрудники"
-        subtitle="Доступы, механики, администраторы"
-        onBack={() => navigation.goBack()}
-        right={
-          <Pressable
-            onPress={() => setEditing("new")}
-            hitSlop={8}
-            className="items-center justify-center"
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.line,
-            }}
-            accessibilityLabel="Добавить сотрудника"
-          >
-            <Plus size={20} color={colors.brand} />
-          </Pressable>
-        }
-      />
+    <Screen scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+      <View className="flex-row justify-end">
+        <Pressable
+          onPress={() => setEditing("new")}
+          hitSlop={8}
+          className="items-center justify-center"
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 17,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+          }}
+          accessibilityLabel="Добавить сотрудника"
+        >
+          <Plus size={18} color={colors.brand} />
+        </Pressable>
+      </View>
 
       <View className="mt-3">
         <SearchField

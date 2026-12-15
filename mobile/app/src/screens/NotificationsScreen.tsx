@@ -12,7 +12,6 @@ import {
 import { describeError } from "../api/errors";
 import { useAppRole } from "../auth/roles";
 import {
-  DetailHeader,
   EmptyState,
   FadeSlideIn,
   Screen,
@@ -166,29 +165,25 @@ export function NotificationsScreen() {
 
   return (
     <Screen scroll={false}>
-      <DetailHeader
-        title="Уведомления"
-        subtitle={
-          unread > 0 ? `Непрочитанных: ${unread}` : "Все прочитаны"
-        }
-        onBack={() => navigation.goBack()}
-        right={
-          unread > 0 ? (
-            <Pressable onPress={() => void readAll()} disabled={busy} hitSlop={8}>
-              <Text
-                style={{
-                  color: colors.brand,
-                  fontSize: 12.5,
-                  fontWeight: "700",
-                  opacity: busy ? 0.5 : 1,
-                }}
-              >
-                Прочитать все
-              </Text>
-            </Pressable>
-          ) : undefined
-        }
-      />
+      <View className="flex-row items-center justify-between">
+        <Text style={{ color: colors.inkMuted, fontSize: 12.5 }}>
+          {unread > 0 ? `Непрочитанных: ${unread}` : "Все прочитаны"}
+        </Text>
+        {unread > 0 ? (
+          <Pressable onPress={() => void readAll()} disabled={busy} hitSlop={8}>
+            <Text
+              style={{
+                color: colors.brand,
+                fontSize: 12.5,
+                fontWeight: "700",
+                opacity: busy ? 0.5 : 1,
+              }}
+            >
+              Прочитать все
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
 
       {items.length > 0 ? (
         <View className="mt-3">

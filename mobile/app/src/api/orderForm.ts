@@ -59,6 +59,23 @@ export async function createVehicle(payload: {
   return row;
 }
 
+export async function updateVehicleStaff(
+  vehicleId: number,
+  payload: {
+    make?: string;
+    model?: string;
+    year?: number | null;
+    plate?: string;
+    vin?: string;
+  },
+): Promise<FormVehicle> {
+  return apiSend<FormVehicle>(
+    "PATCH",
+    `/autoservice/garage/vehicles/${vehicleId}/staff`,
+    { body: payload },
+  );
+}
+
 export interface CatalogWork {
   id: number;
   name: string;

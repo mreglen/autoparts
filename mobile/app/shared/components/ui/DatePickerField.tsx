@@ -46,14 +46,6 @@ export function DatePickerField({
 
   return (
     <View>
-      {label ? (
-        <Text
-          className="mb-1.5 text-xs font-medium"
-          style={{ color: colors.inkMuted }}
-        >
-          {label}
-        </Text>
-      ) : null}
       <Pressable
         onPress={() => setOpen(true)}
         className="flex-row items-center justify-between rounded-xl px-4"
@@ -64,12 +56,23 @@ export function DatePickerField({
           borderColor: colors.line,
         }}
       >
-        <Text
-          className="text-base"
-          style={{ color: selected ? colors.ink : colors.inkFaint }}
-        >
-          {selected ? formatIsoDate(value) : placeholder}
-        </Text>
+        <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+          {label ? (
+            <Text
+              className="text-xs font-medium"
+              style={{ color: colors.inkMuted }}
+            >
+              {label}
+            </Text>
+          ) : null}
+          <Text
+            className="flex-1 text-base"
+            style={{ color: selected ? colors.ink : colors.inkFaint }}
+            numberOfLines={1}
+          >
+            {selected ? formatIsoDate(value) : placeholder}
+          </Text>
+        </View>
         <CalendarDays size={18} color={colors.inkMuted} />
       </Pressable>
       <NativeDatePicker

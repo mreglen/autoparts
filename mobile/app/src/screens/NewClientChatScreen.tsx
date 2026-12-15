@@ -23,7 +23,7 @@ import {
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
-import { formatDayMonth, formatTime } from "../utils/format";
+import { formatClientPhone, formatDayMonth, formatTime } from "../utils/format";
 import { AppText as Text } from "@sg/shared/components/ui";
 
 type Topic =
@@ -150,7 +150,6 @@ export function NewClientChatScreen() {
         <DetailHeader
           title="Написать клиенту"
           subtitle="Начать диалог с клиентом сервиса"
-          onBack={() => navigation.goBack()}
         />
       ) : (
         <DetailHeader
@@ -214,7 +213,7 @@ export function NewClientChatScreen() {
                           style={{ color: colors.inkMuted, fontSize: 11.5 }}
                           numberOfLines={1}
                         >
-                          {c.phone}
+                          {formatClientPhone(c.phone)}
                         </Text>
                       </View>
                       {!hasAccount ? (

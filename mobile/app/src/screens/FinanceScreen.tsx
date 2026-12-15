@@ -48,7 +48,6 @@ import {
   DatePickerField,
   EmptyState,
   Screen,
-  ScreenHeader,
   SearchField,
   Sheet,
   SkeletonRows,
@@ -508,52 +507,46 @@ export function FinanceScreen() {
     ];
 
   return (
-    <Screen scroll={false}>
-      <ScreenHeader
-        title="Финансы"
-        subtitle="Поступления, методы оплаты и долги"
-        right={
-          tab !== "debts" ? (
-            <Pressable
-              onPress={() => void exportReport()}
-              disabled={xlsxBusy || loading}
-              hitSlop={8}
-              className="items-center justify-center"
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 20,
-                backgroundColor: colors.surface,
-                borderWidth: 1,
-                borderColor: colors.line,
-              }}
-              accessibilityLabel="Экспорт в Excel"
-            >
-              <Download
-                size={18}
-                color={xlsxBusy ? colors.inkFaint : colors.brand}
-              />
-            </Pressable>
-          ) : undefined
-        }
-      />
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        className="mt-3"
-        style={{ flexGrow: 0 }}
-        contentContainerStyle={{ gap: 6 }}
-      >
-        {TABS.map((item) => (
-          <Chip
-            key={item.id}
-            title={item.label}
-            active={tab === item.id}
-            onPress={() => updateFilters({ tab: item.id })}
-          />
-        ))}
-      </ScrollView>
+    <Screen scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+      <View className="flex-row items-center gap-2">
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0, flexShrink: 1 }}
+          contentContainerStyle={{ gap: 6 }}
+        >
+          {TABS.map((item) => (
+            <Chip
+              key={item.id}
+              title={item.label}
+              active={tab === item.id}
+              onPress={() => updateFilters({ tab: item.id })}
+            />
+          ))}
+        </ScrollView>
+        {tab !== "debts" ? (
+          <Pressable
+            onPress={() => void exportReport()}
+            disabled={xlsxBusy || loading}
+            hitSlop={8}
+            className="ml-auto items-center justify-center"
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
+            accessibilityLabel="Экспорт в Excel"
+          >
+            <Download
+              size={16}
+              color={xlsxBusy ? colors.inkFaint : colors.brand}
+            />
+          </Pressable>
+        ) : null}
+      </View>
 
       {tab !== "debts" ? (
         <>

@@ -1,6 +1,8 @@
 import type { GarageVehicle } from "../api/clientAccount";
+import type { ClientPageRow } from "../api/directory";
 import type { LaximoCategory, VinVehicle } from "../api/laximo";
 import type { ShopPart } from "../api/partsShop";
+import type { PublicOrg } from "../api/publicOrgs";
 import type { SectionRouteParams } from "../screens/SectionScreen";
 
 export type RootStackParamList = {
@@ -20,6 +22,7 @@ export type RootStackParamList = {
   Finance: undefined;
   Reports: undefined;
   Clients: undefined;
+  ClientDetail: { client: ClientPageRow };
   ClientHistory: undefined;
   ClientOrder: { orderId: number };
   ClientBookingNew: undefined;
@@ -51,6 +54,8 @@ export type RootStackParamList = {
   ClientCheckout: { basketId?: number } | undefined;
   ClientPayment: { sessionId: string };
   ClientPurchases: undefined;
+  ClientOrgsList: undefined;
+  ClientOrgDetail: { orgId: string; org?: PublicOrg };
   Employees: undefined;
   Contractors: undefined;
   ExpenseArticles: undefined;

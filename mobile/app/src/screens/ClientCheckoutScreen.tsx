@@ -266,7 +266,6 @@ export function ClientCheckoutScreen() {
           (basket && !basket.is_default ? `«${basket.name}» · ` : "") +
           `${items.length} поз.`
         }
-        onBack={() => navigation.goBack()}
       />
       <View className="mt-3" />
       <SectionHeader

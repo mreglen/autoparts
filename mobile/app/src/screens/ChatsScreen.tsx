@@ -148,11 +148,6 @@ export function ChatsScreen() {
     <Screen scroll={false}>
       <ScreenHeader
         title="Сообщения"
-        subtitle={
-          isClient
-            ? "Диалоги с автосервисами"
-            : "Клиентские диалоги с контекстом заказа и записи"
-        }
         right={
           <View className="ml-3 mt-1 flex-row items-center gap-2">
             <NotificationsBell />

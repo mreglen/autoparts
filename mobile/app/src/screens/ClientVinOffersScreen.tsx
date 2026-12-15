@@ -80,7 +80,6 @@ export function ClientVinOffersScreen() {
       <DetailHeader
         title={name || "Предложения"}
         subtitle={`OEM ${oem}`}
-        onBack={() => navigation.goBack()}
       />
       {vehicle ? (
         <View className="mb-3 mt-3 flex-row items-center gap-2">

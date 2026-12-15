@@ -15,7 +15,6 @@ import {
   Button,
   Chip,
   DateField,
-  DetailHeader,
   ListRow,
   Screen,
   useToast,
@@ -163,12 +162,8 @@ export function ClientBookingFormScreen({ navigation }: Props) {
   };
 
   return (
-    <Screen>
-      <DetailHeader
-        title="Запись на осмотр"
-        onBack={() => navigation.goBack()}
-      />
-      <View className="mt-4 gap-4">
+    <Screen contentContainerStyle={{ paddingTop: 8 }}>
+      <View className="gap-4">
         {orgs.length > 1 ? (
           <View>
             <FieldLabel>Автосервис</FieldLabel>
@@ -294,16 +289,19 @@ export function ClientBookingFormScreen({ navigation }: Props) {
           </View>
         </View>
 
-        <TextInput
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="Комментарий (необязательно)"
-          placeholderTextColor={colors.inkFaint}
-          multiline
-          numberOfLines={3}
-          className="px-3.5 text-sm"
-          style={[inputStyle, { minHeight: 80, textAlignVertical: "top" }]}
-        />
+        <View>
+          <FieldLabel>Комментарий</FieldLabel>
+          <TextInput
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="Комментарий (необязательно)"
+            placeholderTextColor={colors.inkFaint}
+            multiline
+            numberOfLines={3}
+            className="px-3.5 text-sm"
+            style={[inputStyle, { minHeight: 80, textAlignVertical: "top" }]}
+          />
+        </View>
 
         {error ? (
           <Text className="text-sm" style={{ color: colors.danger }}>

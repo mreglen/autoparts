@@ -19,7 +19,7 @@ import {
   type ShopPart,
 } from "../api/partsShop";
 import { describeError } from "../api/errors";
-import { Button, Chip, Screen, SectionHeader } from "../components/ui";
+import { Button, Chip, Screen, ScreenHeader, SectionHeader, Sheet } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import {
@@ -37,7 +37,7 @@ import {
   partTitle,
   splitOriginalAndAnalogs,
 } from "../utils/partsShop";
-import { normalizeVinForLookupOrNull } from "../utils/vehicleLookup";
+import { normalizeVinForLookupOrNull, sanitizeVinInput } from "../utils/vehicleLookup";
 import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 const QUICK_CHIPS = [
@@ -150,6 +150,8 @@ export function ClientSearchScreen() {
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [vinSheetOpen, setVinSheetOpen] = useState(false);
+  const [vinInput, setVinInput] = useState("");
 
 
 
@@ -171,6 +173,11 @@ export function ClientSearchScreen() {
   const doSearch = async (text?: string) => {
     const q = (text ?? query).trim();
     if (!q) return;
+    const vin = normalizeVinForLookupOrNull(q);
+    if (vin) {
+      navigation.navigate("ClientVin", { vin });
+      return;
+    }
     setLoading(true);
     setError(null);
     setSearched(true);
@@ -191,11 +198,20 @@ export function ClientSearchScreen() {
     navigation.navigate("ClientPartDetail", { part });
   };
 
+  const submitVin = () => {
+    const vin = normalizeVinForLookupOrNull(vinInput);
+    if (!vin) return;
+    setVinSheetOpen(false);
+    setVinInput("");
+    navigation.navigate("ClientVin", { vin });
+  };
+
   return (
     <Screen scroll={false} contentContainerStyle={{ flex: 1 }}>
       <View className="flex-1">
+        <ScreenHeader title="Поиск" />
         <View
-          className="mb-3 flex-row items-center gap-2 px-4"
+          className="mb-3 mt-3 flex-row items-center gap-2 px-4"
           style={{
             backgroundColor: colors.surface,
             borderWidth: 1,
@@ -242,6 +258,27 @@ export function ClientSearchScreen() {
 
         {!searched && !loading ? (
           <View className="flex-1">
+            <Pressable
+              onPress={() => setVinSheetOpen(true)}
+              className="mb-4 flex-row items-center gap-3 px-4 py-3"
+              style={{
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 17,
+              }}
+            >
+              <CarFront size={20} color={colors.brand} />
+              <View className="min-w-0 flex-1">
+                <Text className="text-base font-semibold" style={{ color: colors.ink }}>
+                  Подбор по VIN
+                </Text>
+                <Text className="mt-0.5 text-xs" style={{ color: colors.inkMuted }}>
+                  Каталог запчастей точно для вашего автомобиля
+                </Text>
+              </View>
+              <ChevronRight size={16} color={colors.inkFaint} />
+            </Pressable>
             <Text className="mb-3 text-sm" style={{ color: colors.inkMuted }}>
               Например:
             </Text>
@@ -343,6 +380,52 @@ export function ClientSearchScreen() {
           />
         ) : null}
       </View>
+
+      <Sheet
+        visible={vinSheetOpen}
+        title="Подбор по VIN"
+        onClose={() => setVinSheetOpen(false)}
+      >
+        <Text className="mb-2 text-sm" style={{ color: colors.inkMuted }}>
+          Введите VIN автомобиля (17 символов) — покажем каталог запчастей именно для него.
+        </Text>
+        <View
+          className="mb-3 flex-row items-center gap-2 px-4"
+          style={{
+            backgroundColor: colors.surfaceMuted,
+            borderWidth: 1,
+            borderColor: colors.line,
+            borderRadius: 14,
+            height: 48,
+          }}
+        >
+          <CarFront size={18} color={colors.inkMuted} />
+          <TextInput
+            value={vinInput}
+            onChangeText={(t: string) => setVinInput(sanitizeVinInput(t))}
+            placeholder="Например, XTA21150064293902"
+            placeholderTextColor={colors.inkFaint}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={17}
+            returnKeyType="search"
+            onSubmitEditing={submitVin}
+            className="flex-1 py-3 text-base"
+            style={{ color: colors.ink }}
+          />
+          {vinInput ? (
+            <Pressable onPress={() => setVinInput("")} hitSlop={8}>
+              <XCircle size={18} color={colors.inkFaint} />
+            </Pressable>
+          ) : null}
+        </View>
+        <Button
+          title="Подобрать запчасти"
+          onPress={submitVin}
+          disabled={!normalizeVinForLookupOrNull(vinInput)}
+          icon={<CarFront size={18} color="#fff" />}
+        />
+      </Sheet>
     </Screen>
   );
 }

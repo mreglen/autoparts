@@ -124,7 +124,6 @@ export function ClientVinCatalogScreen() {
       <DetailHeader
         title={vinVehicleTitle(vehicle)}
         subtitle={vehicle.vin ? `VIN ${vehicle.vin}` : undefined}
-        onBack={() => navigation.goBack()}
       />
       <View
         className="mb-4 mt-3 flex-row items-center gap-3 px-4 py-3"

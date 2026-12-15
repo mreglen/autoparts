@@ -144,7 +144,6 @@ export function ClientVinScreen() {
     <Screen>
       <DetailHeader
         title="Подбор по VIN"
-        onBack={() => navigation.goBack()}
       />
       <View
         className="mb-4 mt-3 flex-row items-center gap-3 px-4 py-3"

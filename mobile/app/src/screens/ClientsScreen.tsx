@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
   View,
 } from "react-native";
-import { Car, Phone, Plus } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
+
+import { createClient } from "../api/orderForm";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
@@ -15,24 +16,23 @@ import {
   type ClientPageRow,
   type PageResponse,
 } from "../api/directory";
-import { fetchClientVehicles, type FormVehicle } from "../api/orderForm";
 import { describeError } from "../api/errors";
 import {
   Badge,
   Button,
+  Sheet,
+  TextField,
   Chip,
   EmptyState,
   Screen,
-  ScreenHeader,
   SearchField,
-  Sheet,
   SkeletonRows,
   StaleDataBadge,
   StatCard,
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
-import { formatDayMonth, formatMoney } from "../utils/format";
+import { formatClientPhone } from "../utils/format";
 import { useTheme } from "../theme/useTheme";
 import { AppText as Text } from "@sg/shared/components/ui";
 
@@ -64,10 +64,14 @@ function clientBadge(
   return { label: "новый", tone: "brand" };
 }
 
-export function ClientsScreen(_: Props) {
+export function ClientsScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { show } = useToast();
   const [query, setQuery] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createName, setCreateName] = useState("");
+  const [createPhone, setCreatePhone] = useState("");
+  const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [rows, setRows] = useState<ClientPageRow[]>([]);
   const [page, setPage] = useState<PageResponse<ClientPageRow> | null>(null);
@@ -75,8 +79,6 @@ export function ClientsScreen(_: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [stale, setStale] = useState<number | null>(null);
-  const [selected, setSelected] = useState<ClientPageRow | null>(null);
-  const [vehicles, setVehicles] = useState<FormVehicle[] | null>(null);
   const offsetRef = useRef(0);
   const hasMoreRef = useRef(false);
   const [hasMore, setHasMore] = useState(false);
@@ -129,18 +131,37 @@ export function ClientsScreen(_: Props) {
     }
   };
 
-  const openClient = async (client: ClientPageRow) => {
-    setSelected(client);
-    setVehicles(null);
-    try {
-      setVehicles((await fetchClientVehicles(client.id)).data);
-    } catch {
-      setVehicles([]);
-    }
-  };
 
   const num = (v: number | string | undefined | null) =>
     v == null ? 0 : Number(v);
+
+  const submitCreate = async () => {
+    if (createName.trim().length < 2) {
+      show("Укажите имя клиента", "error");
+      return;
+    }
+    setCreating(true);
+    try {
+      const created = await createClient({
+        name: createName.trim(),
+        phone: createPhone.trim() || undefined,
+      });
+      setCreateOpen(false);
+      void load(true);
+      navigation.navigate("ClientDetail", {
+        client: {
+          id: created.id,
+          name: created.name,
+          phone: created.phone ?? null,
+          discount_percent: created.discount_percent ?? 0,
+        },
+      });
+    } catch (e) {
+      show(describeError(e), "error");
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const filtered = rows.filter((c) => {
     if (filter === "debt") return num(c.debt_amount) > 0;
@@ -152,31 +173,29 @@ export function ClientsScreen(_: Props) {
   const debtCount = rows.filter((c) => num(c.debt_amount) > 0).length;
 
   return (
-    <Screen scroll={false}>
-      <ScreenHeader
-        title="Клиенты"
-        subtitle="База клиентов и автомобилей"
-        right={
-          <Pressable
-            onPress={() =>
-              show("Новый клиент создаётся при записи или в заказ-наряде", "info")
-            }
-            hitSlop={8}
-            className="items-center justify-center"
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.line,
-            }}
-            accessibilityLabel="Добавить клиента"
-          >
-            <Plus size={20} color={colors.brand} />
-          </Pressable>
-        }
-      />
+    <Screen scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+      <View className="flex-row justify-end">
+        <Pressable
+          onPress={() => {
+            setCreateName("");
+            setCreatePhone("");
+            setCreateOpen(true);
+          }}
+          hitSlop={8}
+          className="items-center justify-center"
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 17,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+          }}
+          accessibilityLabel="Добавить клиента"
+        >
+          <Plus size={18} color={colors.brand} />
+        </Pressable>
+      </View>
 
       <View className="mt-3">
         <SearchField
@@ -240,7 +259,7 @@ export function ClientsScreen(_: Props) {
             return (
               <Pressable
                 key={c.id}
-                onPress={() => void openClient(c)}
+                onPress={() => navigation.navigate("ClientDetail", { client: c })}
                 className="flex-row items-center px-3.5"
                 style={{
                   minHeight: 72,
@@ -290,8 +309,10 @@ export function ClientsScreen(_: Props) {
                     numberOfLines={1}
                   >
                     {[
-                      c.matched_vehicle_label || c.phone,
-                      c.phone && c.matched_vehicle_label ? c.phone : null,
+                      c.matched_vehicle_label || formatClientPhone(c.phone),
+                      c.phone && !c.phone.startsWith("__no_phone_") && c.matched_vehicle_label
+                        ? c.phone
+                        : null,
                       `${num(c.orders_count)} зак.`,
                     ]
                       .filter(Boolean)
@@ -328,124 +349,32 @@ export function ClientsScreen(_: Props) {
         ) : null}
       </ScrollView>
 
+
       <Sheet
-        visible={!!selected}
-        title={selected?.name}
-        onClose={() => setSelected(null)}
+        visible={createOpen}
+        title="Новый клиент"
+        onClose={() => setCreateOpen(false)}
       >
-        {selected ? (
-          <ScrollView className="max-h-[70vh]">
-            <View className="gap-3">
-              {selected.phone ? (
-                <View style={{ alignSelf: "flex-start" }}>
-                  <Button
-                    title={selected.phone}
-                    onPress={() =>
-                      void Linking.openURL(`tel:${selected.phone}`)
-                    }
-                    style={{ minHeight: 42 }}
-                  />
-                </View>
-              ) : null}
-              <View className="flex-row flex-wrap" style={{ gap: 6 }}>
-                {[
-                  ["Заказов", String(selected.orders_count ?? 0)],
-                  ["Сумма заказов", formatMoney(num(selected.orders_total))],
-                  ["Оплачено", formatMoney(num(selected.paid_total))],
-                  ["Долг", formatMoney(num(selected.debt_amount))],
-                  ["Скидка", `${num(selected.discount_percent)}%`],
-                ].map(([label, value]) => (
-                  <View
-                    key={label}
-                    className="px-3 py-2.5"
-                    style={{
-                      minWidth: "48%",
-                      flexGrow: 1,
-                      backgroundColor: colors.surfaceSubtle,
-                      borderRadius: 14,
-                    }}
-                  >
-                    <Text style={{ color: colors.inkMuted, fontSize: 11 }}>
-                      {label}
-                    </Text>
-                    <Text
-                      className="mt-1"
-                      style={{
-                        color: colors.ink,
-                        fontSize: 14,
-                        fontWeight: "700",
-                      }}
-                    >
-                      {value}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-              <Text
-                style={{
-                  color: colors.ink,
-                  fontSize: 16.5,
-                  fontWeight: "800",
-                }}
-              >
-                Автомобили
-              </Text>
-              {vehicles === null ? (
-                <ActivityIndicator color={colors.brand} />
-              ) : vehicles.length === 0 ? (
-                <Text style={{ color: colors.inkMuted, fontSize: 13.5 }}>
-                  Нет привязанных авто
-                </Text>
-              ) : (
-                vehicles.map((v) => (
-                  <View
-                    key={v.id}
-                    className="flex-row items-center px-3"
-                    style={{
-                      minHeight: 56,
-                      backgroundColor: colors.surfaceSubtle,
-                      borderRadius: 14,
-                    }}
-                  >
-                    <View
-                      className="items-center justify-center"
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: 20,
-                        backgroundColor: colors.brandSoft,
-                      }}
-                    >
-                      <Car size={20} color={colors.brand} />
-                    </View>
-                    <Text
-                      className="ml-3 flex-1"
-                      style={{
-                        color: colors.ink,
-                        fontSize: 14,
-                        fontWeight: "700",
-                      }}
-                      numberOfLines={1}
-                    >
-                      {[v.make, v.model, v.plate].filter(Boolean).join(" ")}
-                    </Text>
-                  </View>
-                ))
-              )}
-              {selected.last_visit_at ? (
-                <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
-                  Последний визит: {formatDayMonth(selected.last_visit_at)}
-                </Text>
-              ) : null}
-              <View className="flex-row items-center gap-2 pt-1">
-                <Phone size={14} color={colors.inkMuted} />
-                <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
-                  {selected.phone || "Телефон не указан"}
-                </Text>
-              </View>
-            </View>
-          </ScrollView>
-        ) : null}
+        <View className="gap-3">
+          <TextField
+            label="Имя"
+            value={createName}
+            onChangeText={setCreateName}
+            placeholder="Иван Иванов"
+          />
+          <TextField
+            label="Телефон"
+            value={createPhone}
+            onChangeText={setCreatePhone}
+            placeholder="+7 (___) ___-__-__"
+            keyboardType="phone-pad"
+          />
+          <Button
+            title="Создать клиента"
+            onPress={() => void submitCreate()}
+            loading={creating}
+          />
+        </View>
       </Sheet>
     </Screen>
   );

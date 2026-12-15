@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
@@ -12,11 +13,11 @@ import {
   type VehicleDecodeCandidate,
   type VehicleDecodeResult,
 } from "../api/clientAccount";
+import { apiGet } from "../api/client";
 import { describeError } from "../api/errors";
 import {
   Button,
   Chip,
-  DetailHeader,
   ListRow,
   Screen,
   useToast,
@@ -50,6 +51,19 @@ const EMPTY_FIELDS: GarageVehicleFormFields = {
   plate: "",
   notes: "",
 };
+
+interface ManufacturerRow {
+  id: number;
+  description?: string | null;
+  matchcode?: string | null;
+}
+
+interface ModelRow {
+  id: number;
+  description?: string | null;
+  from_year?: string | null;
+  to_year?: string | null;
+}
 
 function fieldsFromVehicle(v: GarageVehicle): GarageVehicleFormFields {
   return {
@@ -118,6 +132,101 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
 
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const [makeOptions, setMakeOptions] = useState<ManufacturerRow[]>([]);
+  const [manufacturerId, setManufacturerId] = useState<number | null>(null);
+  const [modelOptions, setModelOptions] = useState<ModelRow[]>([]);
+  const [modelPicked, setModelPicked] = useState(false);
+  const makeSeq = useRef(0);
+
+  // Подсказки марок из TecDoc-каталога (как на сайте).
+  useEffect(() => {
+    if (manufacturerId != null) {
+      return undefined;
+    }
+    const term = fields.make.trim();
+    if (!term) {
+      const t = setTimeout(() => setMakeOptions([]), 0);
+      return () => clearTimeout(t);
+    }
+    const seq = ++makeSeq.current;
+    const timer = setTimeout(() => {
+      apiGet<ManufacturerRow[]>(
+        `/vehicle-catalog/manufacturers?q=${encodeURIComponent(term)}&limit=80`,
+      )
+        .then((rows) => {
+          if (seq === makeSeq.current) {
+            setMakeOptions(Array.isArray(rows) ? rows : []);
+          }
+        })
+        .catch(() => {
+          if (seq === makeSeq.current) setMakeOptions([]);
+        });
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [fields.make, manufacturerId]);
+
+  // Модели выбранного производителя.
+  useEffect(() => {
+    if (manufacturerId == null) {
+      return undefined;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      apiGet<ModelRow[]>(
+        `/vehicle-catalog/manufacturers/${manufacturerId}/models`,
+      )
+        .then((rows) => {
+          if (!cancelled) setModelOptions(Array.isArray(rows) ? rows : []);
+        })
+        .catch(() => {
+          if (!cancelled) setModelOptions([]);
+        });
+    }, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [manufacturerId]);
+
+  const pickManufacturer = (row: ManufacturerRow) => {
+    setFields((prev) => ({
+      ...prev,
+      make: row.description || row.matchcode || prev.make,
+    }));
+    setManufacturerId(row.id);
+    setMakeOptions([]);
+    setModelPicked(false);
+  };
+
+  const handleMakeChange = (value: string) => {
+    setFields((prev) => ({ ...prev, make: value }));
+    setManufacturerId(null);
+    setModelOptions([]);
+    setModelPicked(false);
+  };
+
+  const handleModelChange = (value: string) => {
+    setFields((prev) => ({ ...prev, model: value }));
+    setModelPicked(false);
+  };
+
+  const normQ = (v: string) => v.trim().toLowerCase();
+  const visibleMakes = makeOptions.filter(
+    (m) =>
+      !normQ(fields.make) ||
+      (m.description || "").toLowerCase().includes(normQ(fields.make)) ||
+      (m.matchcode || "").toLowerCase().includes(normQ(fields.make)),
+  );
+  const visibleModels = modelPicked
+    ? []
+    : modelOptions
+        .filter(
+          (m) =>
+            !normQ(fields.model) ||
+            (m.description || "").toLowerCase().includes(normQ(fields.model)),
+        )
+        .slice(0, 60);
 
   useEffect(() => {
     if (isEdit) return;
@@ -287,6 +396,48 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
     }
   };
 
+  const suggestList = (
+    items: { id: number; label: string }[],
+    onPick: (id: number) => void,
+  ) => (
+    <View
+      className="mt-1"
+      style={{
+        maxHeight: 176,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 12,
+        overflow: "hidden",
+      }}
+    >
+      {items.map((item, idx) => (
+        <Pressable
+          key={item.id}
+          onPress={() => onPick(item.id)}
+          className="px-3 py-2.5"
+          style={{
+            borderTopWidth: idx === 0 ? 0 : 1,
+            borderTopColor: colors.line,
+          }}
+        >
+          <Text className="text-sm" style={{ color: colors.ink }}>
+            {item.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
+  const fieldLabel = (label: string): ReactNode => (
+    <Text
+      className="mb-1.5 text-xs font-medium"
+      style={{ color: colors.inkMuted }}
+    >
+      {label}
+    </Text>
+  );
+
   const inputStyle = {
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -298,7 +449,7 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
 
   const field = (
     key: keyof GarageVehicleFormFields,
-    placeholder: string,
+    label: string,
     opts: {
       keyboardType?: "default" | "number-pad" | "numbers-and-punctuation";
       autoCapitalize?: "none" | "sentences" | "characters";
@@ -306,32 +457,30 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
       multiline?: boolean;
     } = {},
   ) => (
-    <TextInput
-      key={key}
-      value={fields[key]}
-      onChangeText={setField(key)}
-      placeholder={placeholder}
-      placeholderTextColor={colors.inkFaint}
-      keyboardType={opts.keyboardType ?? "default"}
-      autoCapitalize={opts.autoCapitalize ?? "sentences"}
-      autoCorrect={false}
-      maxLength={opts.maxLength}
-      multiline={opts.multiline}
-      className="px-3.5 text-sm"
-      style={[
-        inputStyle,
-        opts.multiline ? { minHeight: 72, textAlignVertical: "top" } : null,
-      ]}
-    />
+    <View key={key}>
+      {fieldLabel(label)}
+      <TextInput
+        value={fields[key]}
+        onChangeText={setField(key)}
+        placeholder={label}
+        placeholderTextColor={colors.inkFaint}
+        keyboardType={opts.keyboardType ?? "default"}
+        autoCapitalize={opts.autoCapitalize ?? "sentences"}
+        autoCorrect={false}
+        maxLength={opts.maxLength}
+        multiline={opts.multiline}
+        className="px-3.5 text-sm"
+        style={[
+          inputStyle,
+          opts.multiline ? { minHeight: 72, textAlignVertical: "top" } : null,
+        ]}
+      />
+    </View>
   );
 
   return (
-    <Screen>
-      <DetailHeader
-        title={editing ? "Редактировать авто" : "Новый автомобиль"}
-        onBack={() => navigation.goBack()}
-      />
-      <View className="mt-4 gap-4">
+    <Screen contentContainerStyle={{ paddingTop: 8 }}>
+      <View className="gap-4">
         {!isEdit ? (
           <>
             <View>
@@ -456,13 +605,61 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
           </>
         ) : null}
 
-        <View className="flex-row gap-3">
-          <View className="flex-[2]">
-            {field("make", "Марка *", { maxLength: 80 })}
-          </View>
-          <View className="flex-[3]">
-            {field("model", "Модель", { maxLength: 80 })}
-          </View>
+        <View>
+          {fieldLabel("Марка *")}
+          <TextInput
+            value={fields.make}
+            onChangeText={handleMakeChange}
+            placeholder="Марка"
+            placeholderTextColor={colors.inkFaint}
+            autoCorrect={false}
+            maxLength={80}
+            className="px-3.5 text-sm"
+            style={inputStyle}
+          />
+          {manufacturerId == null && visibleMakes.length > 0
+            ? suggestList(
+                visibleMakes.slice(0, 8).map((m) => ({
+                  id: m.id,
+                  label: m.description || m.matchcode || "",
+                })),
+                (id) => {
+                  const row = visibleMakes.find((m) => m.id === id);
+                  if (row) pickManufacturer(row);
+                },
+              )
+            : null}
+        </View>
+        <View>
+          {fieldLabel("Модель")}
+          <TextInput
+            value={fields.model}
+            onChangeText={handleModelChange}
+            placeholder="Модель"
+            placeholderTextColor={colors.inkFaint}
+            autoCorrect={false}
+            maxLength={80}
+            className="px-3.5 text-sm"
+            style={inputStyle}
+          />
+          {visibleModels.length > 0
+            ? suggestList(
+                visibleModels.slice(0, 8).map((m) => ({
+                  id: m.id,
+                  label: m.description || "",
+                })),
+                (id) => {
+                  const row = visibleModels.find((m) => m.id === id);
+                  if (row) {
+                    setFields((prev) => ({
+                      ...prev,
+                      model: row.description || prev.model,
+                    }));
+                    setModelPicked(true);
+                  }
+                },
+              )
+            : null}
         </View>
         <View className="flex-row gap-3">
           <View className="flex-1">

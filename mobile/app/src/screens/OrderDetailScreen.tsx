@@ -53,6 +53,7 @@ import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import { radius } from "../theme/tokens";
 import {
+  formatClientPhone,
   formatDayMonth,
   formatMoney,
   formatTime,
@@ -324,7 +325,6 @@ export function OrderDetailScreen({ route }: Props) {
       <Screen scroll={false}>
         <DetailHeader
           title="Заказ-наряд"
-          onBack={() => navigation.goBack()}
         />
         <View className="mt-4">
           <SkeletonRows count={6} />
@@ -338,7 +338,6 @@ export function OrderDetailScreen({ route }: Props) {
       <Screen scroll={false}>
         <DetailHeader
           title="Заказ-наряд"
-          onBack={() => navigation.goBack()}
         />
         <EmptyState title={error || "Заказ-наряд не найден"} />
       </Screen>
@@ -393,12 +392,36 @@ export function OrderDetailScreen({ route }: Props) {
     </Pressable>
   );
 
+  const iconBtn = (
+    label: string,
+    icon: React.ReactNode,
+    onPress: () => void,
+    disabled?: boolean,
+  ) => (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={label}
+      className="items-center justify-center"
+      style={{
+        width: 42,
+        minHeight: 42,
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: radius.pill,
+        opacity: disabled ? 0.6 : 1,
+      }}
+    >
+      {icon}
+    </Pressable>
+  );
+
   return (
-    <Screen>
+    <Screen contentContainerStyle={{ paddingTop: 8 }}>
       <DetailHeader
         title={order.order_number ? `№${order.order_number}` : `#${order.id}`}
         subtitle={order.client?.name ?? "—"}
-        onBack={() => navigation.goBack()}
         right={
           <View className="flex-row items-center gap-1.5">
             <Badge
@@ -416,16 +439,16 @@ export function OrderDetailScreen({ route }: Props) {
 
       <View className="mt-3 flex-row gap-2">
         {order.client?.phone
-          ? outlineBtn(
+          ? iconBtn(
               "Позвонить",
-              <Phone size={14} color={colors.brand} />,
+              <Phone size={18} color={colors.brand} />,
               callClient,
             )
           : null}
         {!closed
-          ? outlineBtn(
+          ? iconBtn(
               "Изменить",
-              <Pencil size={14} color={colors.brand} />,
+              <Pencil size={18} color={colors.brand} />,
               () => navigation.navigate("OrderForm", { orderId: order.id }),
             )
           : null}
@@ -477,7 +500,7 @@ export function OrderDetailScreen({ route }: Props) {
       <View className="mt-4">
         <SectionCard title="Детали">
           <InfoRow label="Клиент" value={order.client?.name} />
-          <InfoRow label="Телефон" value={order.client?.phone} />
+          <InfoRow label="Телефон" value={formatClientPhone(order.client?.phone)} />
           <InfoRow label="Автомобиль" value={vehicleLabel} />
           <InfoRow
             label="Пробег, км"

@@ -15,6 +15,13 @@ export function formatMoney(
   }
 }
 
+/** Телефон клиента для отображения: технические заглушки вида
+ * `__no_phone_<hash>` (клиент без номера) показываем как «Нет телефона». */
+export function formatClientPhone(phone: string | null | undefined): string {
+  if (!phone || phone.startsWith("__no_phone_")) return "Нет телефона";
+  return phone;
+}
+
 export function formatTime(value: string | null | undefined): string {
   if (!value) return "";
   const d = new Date(value);

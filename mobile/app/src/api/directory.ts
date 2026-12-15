@@ -39,6 +39,92 @@ export function fetchClientsPage(params: {
   );
 }
 
+export type ClientPersonType = "individual" | "legal" | "ie";
+
+export interface ClientUpdatePayload {
+  name?: string;
+  phone?: string;
+  email?: string | null;
+  person_type?: ClientPersonType;
+  legal_name?: string | null;
+  address?: string | null;
+  inn?: string | null;
+  kpp?: string | null;
+  ogrn?: string | null;
+  discount_percent?: number;
+}
+
+export async function updateClient(
+  id: number,
+  payload: ClientUpdatePayload,
+): Promise<void> {
+  await apiSend("PATCH", `/autoservice/clients/${id}`, { body: payload });
+  await invalidateEntities(["clients"]);
+}
+
+// --- Контрагенты клиента (реквизиты для документов) ---
+
+export interface ClientParty {
+  id: number;
+  client_id: number;
+  position: number;
+  person_type: ClientPersonType;
+  legal_name?: string | null;
+  address?: string | null;
+  inn?: string | null;
+  kpp?: string | null;
+  ogrn?: string | null;
+}
+
+export interface ClientPartyPayload {
+  person_type?: ClientPersonType;
+  legal_name?: string | null;
+  address?: string | null;
+  inn?: string | null;
+  kpp?: string | null;
+  ogrn?: string | null;
+}
+
+export function fetchClientParties(clientId: number) {
+  return apiGet<ClientParty[]>(`/autoservice/clients/${clientId}/parties`);
+}
+
+export function createClientParty(
+  clientId: number,
+  payload: ClientPartyPayload,
+) {
+  return apiSend<ClientParty>(
+    "POST",
+    `/autoservice/clients/${clientId}/parties`,
+    { body: payload },
+  );
+}
+
+export function updateClientParty(
+  clientId: number,
+  partyId: number,
+  payload: ClientPartyPayload,
+) {
+  return apiSend<ClientParty>(
+    "PATCH",
+    `/autoservice/clients/${clientId}/parties/${partyId}`,
+    { body: payload },
+  );
+}
+
+export function deleteClientParty(clientId: number, partyId: number) {
+  return apiSend<void>(
+    "DELETE",
+    `/autoservice/clients/${clientId}/parties/${partyId}`,
+  );
+}
+
+export const PERSON_TYPE_LABELS: Record<ClientPersonType, string> = {
+  individual: "Физлицо",
+  legal: "Юрлицо",
+  ie: "ИП",
+};
+
 // --- Сотрудники ---
 
 export type SalaryType = "fixed" | "percent_work" | "daily_rate";

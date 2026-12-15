@@ -64,7 +64,6 @@ export function ClientVinCategoryScreen() {
     <Screen>
       <DetailHeader
         title={category.name || "Категория"}
-        onBack={() => navigation.goBack()}
       />
       <View className="mt-3" />
 

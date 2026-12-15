@@ -217,7 +217,6 @@ export function ClientPaymentScreen() {
     <Screen>
       <DetailHeader
         title="Оплата заказа"
-        onBack={() => navigation.goBack()}
       />
       <Text className="mt-2 text-sm" style={{ color: colors.inkMuted }}>
         Сумма к оплате:{" "}

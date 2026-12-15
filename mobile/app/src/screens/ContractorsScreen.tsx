@@ -7,7 +7,7 @@ import {
   Switch,
   View,
 } from "react-native";
-import { ChevronRight, Plus, Wrench } from "lucide-react-native";
+import { ChevronRight, Plus } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
@@ -22,9 +22,7 @@ import { describeError } from "../api/errors";
 import {
   Button,
   Chip,
-  DetailHeader,
   EmptyState,
-  IconBubble,
   MoneyField,
   Screen,
   SearchField,
@@ -246,30 +244,25 @@ export function ContractorsScreen({ navigation }: Props) {
   };
 
   return (
-    <Screen scroll={false}>
-      <DetailHeader
-        title="Подрядчики"
-        subtitle="Поставщики и внешние исполнители"
-        onBack={() => navigation.goBack()}
-        right={
-          <Pressable
-            onPress={() => setEditing("new")}
-            hitSlop={8}
-            className="items-center justify-center"
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.line,
-            }}
-            accessibilityLabel="Добавить подрядчика"
-          >
-            <Plus size={20} color={colors.brand} />
-          </Pressable>
-        }
-      />
+    <Screen scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+      <View className="flex-row justify-end">
+        <Pressable
+          onPress={() => setEditing("new")}
+          hitSlop={8}
+          className="items-center justify-center"
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 17,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+          }}
+          accessibilityLabel="Добавить подрядчика"
+        >
+          <Plus size={18} color={colors.brand} />
+        </Pressable>
+      </View>
 
       <View className="mt-3">
         <SearchField
@@ -316,10 +309,7 @@ export function ContractorsScreen({ navigation }: Props) {
                 opacity: c.is_active ? 1 : 0.55,
               }}
             >
-              <IconBubble>
-                <Wrench size={18} color={colors.brand} />
-              </IconBubble>
-              <View className="ml-3 min-w-0 flex-1">
+              <View className="min-w-0 flex-1">
                 <Text
                   style={{
                     color: colors.ink,

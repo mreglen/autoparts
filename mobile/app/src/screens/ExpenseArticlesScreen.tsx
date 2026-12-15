@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { ChevronRight, Plus, Tag } from "lucide-react-native";
+import { ChevronRight, Plus } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
@@ -14,9 +14,7 @@ import { describeError } from "../api/errors";
 import {
   Button,
   ConfirmDialog,
-  DetailHeader,
   EmptyState,
-  IconBubble,
   Screen,
   SearchField,
   Sheet,
@@ -147,30 +145,25 @@ export function ExpenseArticlesScreen({ navigation }: Props) {
     : rows;
 
   return (
-    <Screen scroll={false}>
-      <DetailHeader
-        title="Статьи расходов"
-        subtitle={loading ? "Загрузка…" : `${rows.length} статей`}
-        onBack={() => navigation.goBack()}
-        right={
-          <Pressable
-            onPress={() => setEditing("new")}
-            hitSlop={8}
-            className="items-center justify-center"
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.line,
-            }}
-            accessibilityLabel="Добавить статью"
-          >
-            <Plus size={20} color={colors.brand} />
-          </Pressable>
-        }
-      />
+    <Screen scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+      <View className="flex-row justify-end">
+        <Pressable
+          onPress={() => setEditing("new")}
+          hitSlop={8}
+          className="items-center justify-center"
+          style={{
+            width: 34,
+            height: 34,
+            borderRadius: 17,
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.line,
+          }}
+          accessibilityLabel="Добавить статью"
+        >
+          <Plus size={18} color={colors.brand} />
+        </Pressable>
+      </View>
 
       <View className="mt-3">
         <SearchField
@@ -216,11 +209,8 @@ export function ExpenseArticlesScreen({ navigation }: Props) {
                 borderRadius: 16,
               }}
             >
-              <IconBubble>
-                <Tag size={18} color={colors.brand} />
-              </IconBubble>
               <Text
-                className="ml-3 flex-1"
+                className="flex-1"
                 style={{
                   color: colors.ink,
                   fontSize: 14,

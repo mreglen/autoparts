@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import { useRoute, type RouteProp } from "@react-navigation/native";
 import {
   CheckCircle2,
   Minus,
@@ -8,7 +8,6 @@ import {
   ShoppingCart,
   SquareArrowRight,
 } from "lucide-react-native";
-import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -26,7 +25,6 @@ import {
 } from "../api/partsShop";
 import { describeError } from "../api/errors";
 import {
-  DetailHeader,
   Screen,
   SectionHeader,
   Sheet,
@@ -74,8 +72,6 @@ export function ClientPartDetailScreen() {
   const { colors } = useTheme();
   const { show } = useToast();
   const route = useRoute<DetailRoute>();
-  const navigation =
-    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { part, basketName } = route.params;
   const queryClient = useQueryClient();
   const markup = useBuyerMarkup();
@@ -201,13 +197,9 @@ export function ClientPartDetailScreen() {
     : 0;
 
   return (
-    <Screen>
-      <DetailHeader
-        title={partTitle(part) || partArticle(part) || "Запчасть"}
-        onBack={() => navigation.goBack()}
-      />
+    <Screen contentContainerStyle={{ paddingTop: 8 }}>
       <View
-        className="mb-4 mt-3 px-4 py-4"
+        className="mb-4 px-4 py-4"
         style={{
           backgroundColor: colors.surface,
           borderWidth: 1,

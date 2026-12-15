@@ -21,7 +21,6 @@ import {
   FadeSlideIn,
   ListRow,
   Screen,
-  ScreenHeader,
   SearchField,
   SkeletonRows,
   StaleDataBadge,
@@ -151,11 +150,11 @@ export function ClientHistoryScreen(_: Props) {
   }
 
   return (
-    <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
-      <ScreenHeader
-        title="История ремонтов"
-        subtitle="Заказ-наряды во всех сервисах"
-      />
+    <Screen
+      onRefresh={() => void load(true)}
+      refreshing={refreshing}
+      contentContainerStyle={{ paddingTop: 8 }}
+    >
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
 
       {rows.length > 0 ? (

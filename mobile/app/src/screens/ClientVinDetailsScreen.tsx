@@ -127,7 +127,6 @@ export function ClientVinDetailsScreen() {
     <Screen>
       <DetailHeader
         title={title}
-        onBack={() => navigation.goBack()}
       />
       <View className="mt-3" />
 
