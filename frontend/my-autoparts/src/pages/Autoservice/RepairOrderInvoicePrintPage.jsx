@@ -30,6 +30,7 @@ import {
   clientRequisitesChanged,
   clientToBuyerFields,
   emptyClientRequisites,
+  normalizePersonType,
   isGuestClient,
   resolveClientForDocuments,
   saveAutoserviceClientRequisites,
@@ -69,7 +70,6 @@ const REQUIRED_FIELDS = [
   ['buyerAddress', 'Адрес покупателя'],
   ['buyerInn', 'ИНН покупателя'],
 ];
-const REQUIRED_FIELD_KEYS = new Set(REQUIRED_FIELDS.map(([key]) => key));
 
 const MODAL_FIELDS = [
   { key: 'invoiceNumber', label: 'Счёт №' },
@@ -316,7 +316,14 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
     return { ...split, count: lines.length };
   }, [lines, vatRate]);
 
-  const missingRequired = REQUIRED_FIELDS.filter(
+  const buyerPersonType = normalizePersonType(
+    clientForm?.person_type ?? (client || order?.client)?.person_type,
+  );
+  const requiredFields = buyerPersonType === 'individual'
+    ? REQUIRED_FIELDS.filter(([key]) => key !== 'buyerInn' && key !== 'buyerAddress')
+    : REQUIRED_FIELDS;
+  const requiredKeys = new Set(requiredFields.map(([key]) => key));
+  const missingRequired = requiredFields.filter(
     ([key]) => !String(form[key] || '').trim() || String(form[key]).trim() === '--',
   );
   const canPrint = missingRequired.length === 0 && lines.length > 0;
@@ -486,7 +493,7 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
         </div>
         {!canPrint || printHint ? (
           <p className="mx-auto mt-2 max-w-[210mm] text-xs text-red-600">
-            {printHint || 'Печать недоступна: заполните обязательные поля или нажмите «Редактировать».'}
+            {printHint || `Заполните обязательные поля (кнопка «Редактировать»): ${missingRequired.map(([, label]) => label).join(', ')}${lines.length === 0 ? '; нет строк работ или материалов' : ''}`}
           </p>
         ) : null}
       </div>
@@ -657,7 +664,7 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
             <label key={field.key} className="block text-sm">
               <span className="mb-1 block text-xs font-medium text-gray-600">
                 {field.label}
-                {REQUIRED_FIELD_KEYS.has(field.key) ? <span className="ml-0.5 text-red-500">*</span> : null}
+                {requiredKeys.has(field.key) ? <span className="ml-0.5 text-red-500">*</span> : null}
               </span>
               <input
                 className="block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900"
