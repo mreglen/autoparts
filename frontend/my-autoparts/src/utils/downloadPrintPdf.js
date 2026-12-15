@@ -352,9 +352,8 @@ export async function printDocumentSheet(element, { orientation = 'portrait' } =
   setTimeout(cleanup, 60000);
 }
 
-export async function downloadPrintSheetPdf({
+export async function renderPrintSheetPdfBlob({
   element,
-  filename,
   orientation = 'portrait',
 }) {
   if (!element) {
@@ -474,8 +473,27 @@ export async function downloadPrintSheetPdf({
       first = false;
     }
 
-    pdf.save(`${safePdfName(filename)}.pdf`);
+    return pdf.output('blob');
   } finally {
     host.remove();
+  }
+}
+
+export async function downloadPrintSheetPdf({
+  element,
+  filename,
+  orientation = 'portrait',
+}) {
+  const blob = await renderPrintSheetPdfBlob({ element, orientation });
+  const url = URL.createObjectURL(blob);
+  try {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${safePdfName(filename)}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 }

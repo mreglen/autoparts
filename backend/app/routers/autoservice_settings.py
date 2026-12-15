@@ -116,6 +116,10 @@ def update_autoservice_settings(
         if payload.vat_rate != row.vat_rate:
             row.vat_rate = payload.vat_rate
             apply_vat_rate_to_open_orders(db, org_id, payload.vat_rate)
+    if "forwarding_email" in payload.model_fields_set:
+        row.forwarding_email = (
+            str(payload.forwarding_email).strip().lower() if payload.forwarding_email else None
+        )
     db.commit()
     db.refresh(row)
     log_autoservice(

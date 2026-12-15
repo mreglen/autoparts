@@ -13,6 +13,14 @@ class Settings(BaseSettings):
     EMAIL_HOST_USER: str
     EMAIL_HOST_PASSWORD: str
     EMAIL_FROM: str
+    # IMAP-приём входящих для переадресации ответов на счета автосервисов.
+    # Если не заданы — используются EMAIL_HOST_USER/EMAIL_HOST_PASSWORD,
+    # а host выводится из EMAIL_HOST заменой "smtp." → "imap.".
+    IMAP_HOST: Optional[str] = None
+    IMAP_PORT: int = 993
+    IMAP_USER: Optional[str] = None
+    IMAP_PASSWORD: Optional[str] = None
+    INVOICE_REPLY_FORWARD_ENABLED: bool = True
     VERIFICATION_CODE_EXPIRE_SECONDS: int
     ROSSKO_KEY1: Optional[str] = None
     ROSSKO_KEY2: Optional[str] = None

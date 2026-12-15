@@ -169,6 +169,8 @@ from app.db.schema_patches import (
     ensure_storage_location_geocode_columns,
     ensure_autoservice_expenses_table,
     ensure_autoservice_expenses_article_column,
+    ensure_autoservice_settings_forwarding_email_column,
+    ensure_autoservice_invoice_emails_table,
 )
 from fastapi.middleware.cors import CORSMiddleware
 from app.middleware.rate_limit_middleware import RateLimitMiddleware
@@ -232,7 +234,8 @@ import app.models.product_draft  # noqa: F401 — product drafts
 import app.models.user_engagement  # noqa: F401 — favorites, views, subscriptions
 import app.models.autoservice_warehouse  # noqa: F401 — autoservice warehouse
 import app.models.autoservice_upd_document  # noqa: F401 — УПД registry
-import app.models.autoservice_client_party  # noqa: F401 — юрлица/ИП клиентов
+import app.models.autoservice_client_party  # noqa: F401
+import app.models.autoservice_invoice_email  # noqa: F401 — журнал отправленных счетов — юрлица/ИП клиентов
 import app.models.organization_employee  # noqa: F401 — unified org employee cards
 import app.models.payment_method  # noqa: F401 — org payment methods
 from fastapi.requests import Request
@@ -463,6 +466,8 @@ try:
     ensure_storage_location_geocode_columns()
     ensure_autoservice_expenses_table()
     ensure_autoservice_expenses_article_column()
+    ensure_autoservice_settings_forwarding_email_column()
+    ensure_autoservice_invoice_emails_table()
 except Exception as e:
     logger.error(f"Error applying schema patches: {e}")
     raise

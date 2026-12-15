@@ -11,9 +11,11 @@ import {
   shopPartPricingOptions,
 } from '../../utils/repairOrderShopPartUtils';
 import { Button, EmptyState, Modal, Skeleton } from '../../components/UI';
+import Toast from '../../components/UI/Toast';
 import AutoserviceDocumentClientEditor from '../../components/Autoservice/AutoserviceDocumentClientEditor';
 import AutoservicePrintPreview from '../../components/Autoservice/AutoservicePrintPreview';
-import { downloadPrintSheetPdf, printDocumentSheet } from '../../utils/downloadPrintPdf';
+import InvoiceShareModal from '../../components/Autoservice/InvoiceShareModal';
+import { downloadPrintSheetPdf, printDocumentSheet, renderPrintSheetPdfBlob } from '../../utils/downloadPrintPdf';
 import {
   UPD_UNIT_META,
   formatRublesInWords,
@@ -198,6 +200,27 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
   const [editOpen, setEditOpen] = useState(false);
   const [printHint, setPrintHint] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [forwardingConfigured, setForwardingConfigured] = useState(false);
+  const [forwardingLoaded, setForwardingLoaded] = useState(false);
+  const [shareToast, setShareToast] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await apiRequest('/autoservice/invoice-email-config');
+        if (!cancelled) setForwardingConfigured(Boolean(data?.forwarding_configured));
+      } catch {
+        if (!cancelled) setForwardingConfigured(false);
+      } finally {
+        if (!cancelled) setForwardingLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (orgId) dispatch(fetchOrganization(orgId));
@@ -433,6 +456,20 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
             <Button type="button" variant="secondary" size="sm" onClick={() => setEditOpen(true)}>
               Редактировать
             </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={!canPrint || !forwardingLoaded || !forwardingConfigured}
+              title={
+                forwardingLoaded && !forwardingConfigured
+                  ? 'Укажите почту для переадресации в настройках автосервиса'
+                  : undefined
+              }
+              onClick={() => setShareOpen(true)}
+            >
+              Поделиться
+            </Button>
             <Button type="button" size="sm" disabled={!canPrint} onClick={handlePrint}>
               Печать
             </Button>
@@ -451,6 +488,15 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
         {!canPrint || printHint ? (
           <p className="mx-auto mt-2 max-w-[210mm] text-xs text-red-600">
             {printHint || 'Печать недоступна: заполните обязательные поля или нажмите «Редактировать».'}
+          </p>
+        ) : null}
+        {forwardingLoaded && !forwardingConfigured ? (
+          <p className="mx-auto mt-2 max-w-[210mm] text-xs text-ink-muted">
+            Отправка счёта по email недоступна: укажите почту для переадресации в{' '}
+            <Link to="/autoservice/settings" className="text-brand-600 underline">
+              настройках автосервиса
+            </Link>{' '}
+            (раздел «Почта»).
           </p>
         ) : null}
       </div>
@@ -643,6 +689,19 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
           </Button>
         </div>
       </Modal>
+      <InvoiceShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        defaultEmail={client?.email || ''}
+        invoiceNumber={String(form.invoiceNumber || order.order_number || '')}
+        invoiceDate={String(form.invoiceDate || '')}
+        invoiceTotal={formatUpdMoney(totals.withVat)}
+        sellerName={String(form.sellerName || '')}
+        orderId={orderId}
+        renderPdf={() => renderPrintSheetPdfBlob({ element: sheetRef.current, orientation: 'portrait' })}
+        onSent={(recipient) => setShareToast(`Счёт отправлен на ${recipient}`)}
+      />
+      <Toast message={shareToast} variant="success" onClose={() => setShareToast('')} />
       <style>{`
         @page { size: A4 portrait; margin: 0; }
         .invoice-bank td { height: 22px; }

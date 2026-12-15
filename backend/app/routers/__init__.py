@@ -81,6 +81,7 @@ from app.routers.autoservice_planner import router as autoservice_planner_router
 from app.routers.autoservice_dashboard import router as autoservice_dashboard_router
 from app.routers.autoservice_applications import router as autoservice_applications_router
 from app.routers.autoservice_chats import router as autoservice_chats_router
+from app.routers.autoservice_invoice_emails import router as autoservice_invoice_emails_router
 from app.routers.public_pages import router as public_pages_router
 from app.routers.public_pages_seo import router as public_pages_seo_router
 from app.routers.public_product_seo import router as public_product_seo_router
@@ -182,6 +183,7 @@ api_router.include_router(autoservice_contractors_router)
 api_router.include_router(autoservice_document_buyers_router)
 api_router.include_router(autoservice_upd_documents_router)
 api_router.include_router(autoservice_repair_orders_router)
+api_router.include_router(autoservice_invoice_emails_router)
 api_router.include_router(autoservice_warehouse_router)
 api_router.include_router(autoservice_finance_router)
 api_router.include_router(autoservice_expense_articles_router)

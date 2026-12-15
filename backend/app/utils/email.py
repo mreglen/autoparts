@@ -1,6 +1,7 @@
 import secrets
 import ssl
 import logging
+from email.mime.application import MIMEApplication
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import smtplib
@@ -17,6 +18,7 @@ __all__ = [
     "send_notification_email",
     "send_autoservice_guest_account_email",
     "send_employee_account_email",
+    "send_invoice_email",
 ]
 
 settings = Settings()
@@ -72,6 +74,43 @@ def _deliver_email(msg: MIMEMultipart, to: str) -> bool:
             settings.EMAIL_PORT,
         )
     return False
+
+
+def send_invoice_email(
+    to: str,
+    subject: str,
+    plain_body: str,
+    html_body: str,
+    pdf_bytes: bytes,
+    pdf_filename: str,
+    message_id: str,
+) -> bool:
+    """Send an autoservice invoice with a PDF attachment.
+
+    From and Reply-To are both the shared support mailbox, so client
+    replies come back to it and can be forwarded to the autoservice.
+    """
+    if not to or not to.strip():
+        return False
+    to = to.strip()
+
+    msg = MIMEMultipart("mixed")
+    msg["From"] = settings.EMAIL_FROM
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg["Reply-To"] = settings.EMAIL_FROM
+    msg["Message-ID"] = message_id
+
+    alternative = MIMEMultipart("alternative")
+    alternative.attach(MIMEText(plain_body, "plain", "utf-8"))
+    alternative.attach(MIMEText(html_body, "html", "utf-8"))
+    msg.attach(alternative)
+
+    attachment = MIMEApplication(pdf_bytes, _subtype="pdf")
+    attachment.add_header("Content-Disposition", "attachment", filename=pdf_filename or "invoice.pdf")
+    msg.attach(attachment)
+
+    return _deliver_email(msg, to)
 
 
 def send_notification_email(to: str, subject: str, body: str) -> bool:
