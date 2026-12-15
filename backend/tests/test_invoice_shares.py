@@ -40,7 +40,7 @@ class TokenTests(unittest.TestCase):
         self.assertEqual(len(tokens), 100)
         for token in tokens:
             self.assertTrue(all(c.isalnum() or c in "-_" for c in token))
-            self.assertGreaterEqual(len(token), 30)
+            self.assertGreaterEqual(len(token), 14)
 
 
 class StartTokenExtractionTests(unittest.TestCase):
@@ -62,16 +62,18 @@ class StartTokenExtractionTests(unittest.TestCase):
 
 class SmsTextTests(unittest.TestCase):
     def test_full_text(self):
+        url = svc.build_public_share_url(svc.generate_share_token())
         text = svc.build_sms_text(
             invoice_number="42",
             invoice_total="15 000,00",
             seller_name="Автосервис",
-            public_url="https://svoygarage.ru/server/api/invoice-share/abc",
+            public_url=url,
         )
-        self.assertIn("№42", text)
-        self.assertIn("15 000,00", text)
-        self.assertIn("Автосервис", text)
-        self.assertIn("https://svoygarage.ru/server/api/invoice-share/abc", text)
+        self.assertIn(" 42", text)
+        self.assertIn("15 000,00р", text)
+        self.assertIn(url, text)
+        self.assertNotIn("Автосервис", text)  # продавец убран ради одного сегмента
+        self.assertLessEqual(len(text), 70)  # один SMS-сегмент UCS-2
 
     def test_minimal_text(self):
         text = svc.build_sms_text(

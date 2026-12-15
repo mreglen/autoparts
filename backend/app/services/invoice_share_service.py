@@ -35,7 +35,9 @@ def validate_pdf_bytes(pdf_bytes: bytes) -> None:
 
 
 def generate_share_token() -> str:
-    return secrets.token_urlsafe(24)
+    # 12 байт → 16 urlsafe-символов (96 бит): перебор нереален даже без
+    # rate-limit, зато ссылка помещается в один SMS-сегмент.
+    return secrets.token_urlsafe(12)
 
 
 def save_share_pdf(token: str, pdf_bytes: bytes) -> str:
@@ -60,8 +62,21 @@ def resolve_share_path(file_path: str) -> Path:
 
 
 def build_public_share_url(token: str) -> str:
+    """Публичная ссылка на PDF. Короткий формат {origin}/api/i/<token>:
+
+    - без префикса /server — nginx проксирует /api/ напрямую в backend;
+    - короткий алиас /api/i/ вместо /api/invoice-share/ —
+    SMS со ссылкой должна умещаться в один сегмент (70 символов UCS-2).
+    """
+    from urllib.parse import urlparse
+
     base = (settings.PUBLIC_BASE_URL or settings.BASE_URL or "").rstrip("/")
-    return f"{base}/api/invoice-share/{token}"
+    parsed = urlparse(base)
+    if parsed.scheme and parsed.netloc:
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+    else:
+        origin = base
+    return f"{origin}/api/i/{token}"
 
 
 def default_expires_at() -> datetime:
@@ -77,10 +92,15 @@ def build_max_deep_link(bot_username: str, token: str) -> str:
 
 
 def build_sms_text(*, invoice_number: str, invoice_total: str, seller_name: str, public_url: str) -> str:
-    number_part = f" №{invoice_number}" if invoice_number else ""
-    total_part = f" на {invoice_total} руб." if invoice_total else ""
-    seller_part = f" от {seller_name}" if seller_name else ""
-    return f"Счёт{number_part}{total_part}{seller_part}: {public_url}"
+    """Текст SMS. Цель — один сегмент UCS-2 (70 символов): ссылка ~50 + текст ~20.
+
+    Поэтому без «№», без продавца, сумма компактно. Продавец и так виден
+    в самом PDF, а имя отправителя у SMS зарегистрированное.
+    """
+    number_part = f" {invoice_number}" if invoice_number else ""
+    total = (invoice_total or "").replace(" ", " ").replace(" ", " ").strip()
+    total_part = f" {total}р" if total else ""
+    return f"Счёт{number_part}{total_part}: {public_url}"
 
 
 def extract_inv_token_from_start(text: str) -> str | None:

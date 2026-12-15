@@ -330,32 +330,56 @@ async def send_invoice_sms(
     }
 
 
+def _as_utc(value):
+    """Привести datetime из БД к aware UTC: naive считаем UTC.
+
+    sqlite и часть конфигураций драйверов отдают naive datetime даже для
+    TIMESTAMPTZ — без этого сравнение падает с TypeError и клиент по
+    публичной ссылке получает 500 вместо PDF.
+    """
+    if value is not None and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
 @router.get("/invoice-share/{token}")
+@router.get("/i/{token}")
 def get_invoice_share_pdf(token: str, db: Session = Depends(get_db)):
-    """Публичная выдача PDF счёта по токену (без авторизации)."""
-    share = (
-        db.query(AutoserviceInvoiceShare)
-        .filter(AutoserviceInvoiceShare.token == token)
-        .first()
-    )
-    if not share:
-        raise HTTPException(status_code=404, detail="Счёт не найден")
+    """Публичная выдача PDF счёта по токену (без авторизации).
 
-    now = datetime.now(timezone.utc)
-    if share.expires_at and share.expires_at < now:
-        if share.status != "expired":
-            share.status = "expired"
-            db.commit()
-        raise HTTPException(status_code=410, detail="Ссылка на счёт истекла")
+    Дублирована на коротком пути /api/i/<token> — SMS со ссылкой должна
+    умещаться в один сегмент.
+    """
+    try:
+        share = (
+            db.query(AutoserviceInvoiceShare)
+            .filter(AutoserviceInvoiceShare.token == token)
+            .first()
+        )
+        if not share:
+            raise HTTPException(status_code=404, detail="Счёт не найден")
 
-    path = resolve_share_path(share.file_path)
-    if not path.is_file():
-        raise HTTPException(status_code=404, detail="Файл не найден")
+        expires_at = _as_utc(share.expires_at)
+        now = datetime.now(timezone.utc)
+        if expires_at and expires_at < now:
+            if share.status != "expired":
+                share.status = "expired"
+                db.commit()
+            raise HTTPException(status_code=410, detail="Ссылка на счёт истекла")
 
-    filename = f"invoice-{share.invoice_number or share.repair_order_id}.pdf"
-    return FileResponse(
-        path=str(path),
-        media_type="application/pdf",
-        filename=filename,
-        headers={"Cache-Control": "private, no-store"},
-    )
+        path = resolve_share_path(share.file_path)
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Файл не найден")
+
+        filename = f"invoice-{share.invoice_number or share.repair_order_id}.pdf"
+        return FileResponse(
+            path=str(path),
+            media_type="application/pdf",
+            filename=filename,
+            headers={"Cache-Control": "private, no-store"},
+        )
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("invoice-share: ошибка выдачи PDF по токену %s", token[:8])
+        raise
