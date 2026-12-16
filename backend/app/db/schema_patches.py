@@ -6853,7 +6853,7 @@ def ensure_organization_employees_tables() -> None:
             if "must_change_password" not in user_cols:
                 conn.execute(
                     text(
-                        f"ALTER TABLE users ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT {bool_true if is_pg else '0'}"
+                        f"ALTER TABLE users ADD COLUMN must_change_password BOOLEAN NOT NULL DEFAULT {'FALSE' if is_pg else '0'}"
                     )
                 )
 
