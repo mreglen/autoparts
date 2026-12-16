@@ -369,10 +369,9 @@ export interface UsedPartsCatalogResponse {
   page_size: number;
 }
 
-/** Каталог б/у запчастей в наличии без поискового запроса (как на сайте). */
-export function fetchUsedPartsCatalog(page = 1, pageSize = 40) {
+/** Весь каталог запчастей, заведённых на сайте (новые + б/у), без росско. */
+export function fetchSitePartsCatalog(page = 1, pageSize = 30) {
   const qs = new URLSearchParams({
-    is_new: "false",
     page: String(page),
     page_size: String(pageSize),
     sort: "created_at_desc",

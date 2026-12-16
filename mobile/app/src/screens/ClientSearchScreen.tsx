@@ -16,7 +16,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   DEFAULT_BUYER_MARKUP_PERCENT,
   fetchShopSiteConfig,
-  fetchUsedPartsCatalog,
+  fetchSitePartsCatalog,
   searchShopParts,
   searchUsedParts,
   type ShopPart,
@@ -257,8 +257,8 @@ export function ClientSearchScreen() {
 
   // В разделе «Б/у» без поискового запроса всегда показываем весь каталог.
   const usedCatalogQuery = useInfiniteQuery({
-    queryKey: ["used-parts-catalog"],
-    queryFn: ({ pageParam }) => fetchUsedPartsCatalog(pageParam),
+    queryKey: ["site-parts-catalog"],
+    queryFn: ({ pageParam }) => fetchSitePartsCatalog(pageParam),
     initialPageParam: 1,
     getNextPageParam: (last) =>
       last.page * last.page_size < last.total ? last.page + 1 : undefined,
@@ -577,8 +577,11 @@ export function ClientSearchScreen() {
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               initialNumToRender={12}
-              windowSize={9}
-              onEndReachedThreshold={0.4}
+              windowSize={11}
+              maxToRenderPerBatch={10}
+              updateCellsBatchingPeriod={40}
+              removeClippedSubviews
+              onEndReachedThreshold={0.6}
               onEndReached={() => {
                 if (
                   kind === "used" &&
