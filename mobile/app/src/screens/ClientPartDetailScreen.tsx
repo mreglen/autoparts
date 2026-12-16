@@ -197,7 +197,7 @@ export function ClientPartDetailScreen() {
     : 0;
 
   return (
-    <Screen contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader contentContainerStyle={{ paddingTop: 8 }}>
       <View
         className="mb-4 px-4 py-4"
         style={{

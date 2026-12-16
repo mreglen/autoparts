@@ -32,7 +32,6 @@ import {
   Chip,
   EmptyState,
   Screen,
-  ScreenHeader,
   SearchField,
   Sheet,
   SkeletonRows,
@@ -265,11 +264,7 @@ export function WarehouseScreen() {
   const returnableLots = lots.filter((l) => l.max_returnable_qty > 0);
 
   return (
-    <Screen scroll={false}>
-      <ScreenHeader
-        title="Склад автосервиса"
-        subtitle="Остатки, резервы и движение запчастей"
-      />
+    <Screen underHeader scroll={false}>
 
       <View className="mb-3 mt-3 flex-row gap-2">
         <Chip

@@ -15,6 +15,16 @@ let refreshInFlight: Promise<RefreshResult> | null = null;
 export type SessionEndReason = "session" | "expired";
 
 const sessionExpiredListeners = new Set<(reason: SessionEndReason) => void>();
+const accessTokenListeners = new Set<() => void>();
+
+function notifyAccessTokenChanged(): void {
+  accessTokenListeners.forEach((listener) => listener());
+}
+
+export function onAccessTokenChanged(listener: () => void): () => void {
+  accessTokenListeners.add(listener);
+  return () => accessTokenListeners.delete(listener);
+}
 
 export function onSessionExpired(
   listener: (reason: SessionEndReason) => void,
@@ -29,6 +39,7 @@ function notifySessionExpired(reason: SessionEndReason): void {
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
+  notifyAccessTokenChanged();
 }
 
 export function getAccessToken(): string | null {
@@ -37,7 +48,7 @@ export function getAccessToken(): string | null {
 
 export async function bootstrapAccessToken(): Promise<void> {
   const tokens = await readTokens();
-  accessToken = tokens.access;
+  setAccessToken(tokens.access);
 }
 
 async function refreshTokens(): Promise<RefreshResult> {
@@ -62,7 +73,7 @@ async function refreshTokens(): Promise<RefreshResult> {
         access: data.access_token,
         refresh: data.refresh_token ?? tokens.refresh,
       });
-      accessToken = data.access_token;
+      setAccessToken(data.access_token);
       return "ok";
     } catch {
       return "error";
@@ -148,7 +159,7 @@ async function request<T>(
     }
     if (refreshed === "invalid") {
       await clearTokens();
-      accessToken = null;
+      setAccessToken(null);
       const reason: SessionEndReason = originalDetail?.includes("Сессия")
         ? "session"
         : "expired";
@@ -192,7 +203,7 @@ export async function apiBlob(path: string): Promise<Response> {
       response = await rawFetch(path, { headers });
     } else if (refreshed === "invalid") {
       await clearTokens();
-      accessToken = null;
+      setAccessToken(null);
       notifySessionExpired("expired");
     }
   }

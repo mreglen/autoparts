@@ -479,7 +479,7 @@ export function ClientVehicleFormScreen({ route, navigation }: Props) {
   );
 
   return (
-    <Screen contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader contentContainerStyle={{ paddingTop: 8 }}>
       <View className="gap-4">
         {!isEdit ? (
           <>

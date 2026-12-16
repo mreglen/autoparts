@@ -5,7 +5,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import type { RootStackParamList } from "../navigation/types";
 
-import { currentPermissionCodes } from "../auth/permissions";
+import { usePermissionCodes } from "../auth/permissions";
 import { canAccessSection } from "../auth/access";
 import { useSession } from "../auth/session";
 import { EmptyState, Screen, ScreenHeader } from "../components/ui";
@@ -30,7 +30,8 @@ export function SectionScreen({ route }: SectionScreenProps) {
   const { title, section } = route.params;
   const [refreshing, setRefreshing] = useState(false);
 
-  const allowed = canAccessSection(user, currentPermissionCodes(), section);
+  const permissionCodes = usePermissionCodes();
+  const allowed = canAccessSection(user, permissionCodes, section);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -41,7 +42,7 @@ export function SectionScreen({ route }: SectionScreenProps) {
 
   if (!allowed) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <ScreenHeader title={title} />
         <EmptyState
           icon={<Lock size={30} color={colors.inkFaint} />}
@@ -53,7 +54,7 @@ export function SectionScreen({ route }: SectionScreenProps) {
   }
 
   return (
-    <Screen onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen underHeader onRefresh={onRefresh} refreshing={refreshing}>
       <ScreenHeader title={title} />
       <EmptyState
         icon={<Package size={30} color={colors.brand} />}

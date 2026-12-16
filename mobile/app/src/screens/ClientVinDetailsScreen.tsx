@@ -124,7 +124,7 @@ export function ClientVinDetailsScreen() {
   );
 
   return (
-    <Screen>
+    <Screen underHeader>
       <DetailHeader
         title={title}
       />

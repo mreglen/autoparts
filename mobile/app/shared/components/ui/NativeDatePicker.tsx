@@ -49,6 +49,7 @@ function IosDatePickerSheet({
           mode="date"
           display="spinner"
           themeVariant="light"
+          locale="ru-RU"
           style={{ width: "100%", height: 180 }}
           minimumDate={minimumDate}
           maximumDate={maximumDate}

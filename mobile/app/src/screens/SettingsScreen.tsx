@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { CalendarDays} from "lucide-react-native";
+import { CalendarDays } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
 
 import {
@@ -18,7 +18,7 @@ import { APP_VERSION } from "../app/appIdentity";
 import { requestUpdateCheck } from "../app/appUpdate";
 import { canAccessSection } from "../auth/access";
 import { useSession } from "../auth/session";
-import { currentPermissionCodes } from "../auth/permissions";
+import { usePermissionCodes } from "../auth/permissions";
 import {
   Button,
   ConfirmDialog,
@@ -39,7 +39,7 @@ export function SettingsScreen() {
   const { colors } = useTheme();
   const { show } = useToast();
   const { user } = useSession();
-  const codes = currentPermissionCodes();
+  const codes = usePermissionCodes();
   const canSettings = canAccessSection(user, codes, "settings");
   const canPlanner = canAccessSection(user, codes, "planner");
 
@@ -128,7 +128,7 @@ export function SettingsScreen() {
   };
 
   return (
-    <Screen
+    <Screen underHeader
       onRefresh={() => void load(true)}
       refreshing={refreshing}
       contentContainerStyle={{ paddingTop: 8 }}
@@ -163,7 +163,11 @@ export function SettingsScreen() {
                   onChangeText={setPublicDesc}
                   placeholder="Описание для клиентов"
                   multiline
-                  style={{ minHeight: 72, textAlignVertical: "top", paddingVertical: 10 }}
+                  style={{
+                    minHeight: 72,
+                    textAlignVertical: "top",
+                    paddingVertical: 10,
+                  }}
                 />
                 <View>
                   <Text

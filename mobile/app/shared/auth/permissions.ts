@@ -1,7 +1,9 @@
 /** Декодирование JWT без зависимостей: нужны permission_codes для этапа 5
  *  (видимость разделов режет сервер, но клиент прячет лишние табы). */
 
-import { getAccessToken } from "../api/client";
+import { useMemo, useSyncExternalStore } from "react";
+
+import { getAccessToken, onAccessTokenChanged } from "../api/client";
 
 export interface TokenPayload {
   sub?: string;
@@ -35,4 +37,18 @@ export function decodeAccessToken(
 /** Коды прав текущей сессии — читаются из access-токена в памяти клиента. */
 export function currentPermissionCodes(): string[] {
   return decodeAccessToken(getAccessToken())?.permission_codes ?? [];
+}
+
+/** Реактивные коды прав из access-токена. Обновляются после login/logout/refresh,
+ * поэтому меню и кнопки не зависят от устаревшего JWT в памяти экрана. */
+export function usePermissionCodes(): string[] {
+  const token = useSyncExternalStore(
+    onAccessTokenChanged,
+    getAccessToken,
+    getAccessToken,
+  );
+  return useMemo(
+    () => decodeAccessToken(token)?.permission_codes ?? [],
+    [token],
+  );
 }

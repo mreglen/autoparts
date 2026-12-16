@@ -47,7 +47,9 @@ export function PressableScale({
     >
       <Pressable
         {...rest}
-        className="flex-1"
+        // Без flex-1: внутри auto-height обёртки flexBasis:0 в отдельных
+        // контекстах схлопывает высоту контента в ноль, и следующие блоки
+        // наезжают поверх (кнопка «Подтвердить запись» под кнопками звонка).
         disabled={disabled}
         onPressIn={(e) => {
           if (!disabled) animate(PRESS.scale);

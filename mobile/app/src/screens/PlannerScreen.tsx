@@ -30,6 +30,29 @@ import { formatTime, normalizeOrderStatus, toIsoDate } from "../utils/format";
 import { AppText as Text } from "@sg/shared/components/ui";
 
 const WEEKDAY_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+const WEEKDAY_FULL = [
+  "Воскресенье",
+  "Понедельник",
+  "Вторник",
+  "Среда",
+  "Четверг",
+  "Пятница",
+  "Суббота",
+];
+const MONTH_GENITIVE = [
+  "января",
+  "февраля",
+  "марта",
+  "апреля",
+  "мая",
+  "июня",
+  "июля",
+  "августа",
+  "сентября",
+  "октября",
+  "ноября",
+  "декабря",
+];
 
 function itemTime(item: PlannerItem): string {
   if (item.kind === "inspection") {
@@ -154,6 +177,33 @@ export function PlannerScreen() {
     return result;
   }, [weekData, selectedDateIso, q]);
 
+  // Поиск идёт по всем дням загруженной недели, а не только по выбранному —
+  // иначе записи с других дней «не находятся». Результаты — выпадающим
+  // списком с днём недели и числом.
+  const searchResults = useMemo(() => {
+    if (!q || !weekData) return [];
+    const found: {
+      item: PlannerItem;
+      date: string;
+      zoneName: string;
+    }[] = [];
+    for (const zone of weekData.zones) {
+      for (const day of zone.days) {
+        for (const item of day.orders) {
+          if (itemMatches(item, q)) {
+            found.push({ item, date: day.date, zoneName: zone.name });
+          }
+        }
+      }
+    }
+    found.sort((a, b) =>
+      a.date === b.date
+        ? itemTime(a.item).localeCompare(itemTime(b.item))
+        : a.date.localeCompare(b.date),
+    );
+    return found.slice(0, 20);
+  }, [weekData, q]);
+
   const isToday = toIsoDate(new Date()) === selectedDateIso;
 
   const shiftWeek = (weeks: number) => {
@@ -193,7 +243,92 @@ export function PlannerScreen() {
           value={query}
           onChangeText={setQuery}
           placeholder="Клиент, авто, № заказа"
+          className=""
         />
+        {q ? (
+          <View
+            className="mt-1.5"
+            style={{
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 14,
+              overflow: "hidden",
+            }}
+          >
+            {searchResults.length === 0 ? (
+              <Text
+                className="px-3.5 py-3"
+                style={{
+                  color: colors.inkMuted,
+                  fontSize: 12.5,
+                  lineHeight: 16,
+                }}
+              >
+                Ничего не найдено на этой неделе
+              </Text>
+            ) : (
+              searchResults.map(({ item, date, zoneName }, idx) => {
+                const d = new Date(`${date}T00:00:00`);
+                const dayLabel = `${WEEKDAY_SHORT[d.getDay()]} ${d.getDate()}.${String(d.getMonth() + 1).padStart(2, "0")}`;
+                return (
+                  <PressableScale
+                    key={`${item.kind}-${item.id}-${date}`}
+                    onPress={() => {
+                      setQuery("");
+                      setSelectedDate(d);
+                      openItem(item);
+                    }}
+                    className="px-3.5 py-2.5"
+                    style={
+                      idx > 0
+                        ? { borderTopWidth: 1, borderTopColor: colors.line }
+                        : undefined
+                    }
+                  >
+                    <View className="flex-row items-center">
+                    <View className="min-w-0 flex-1">
+                      <Text
+                        style={{
+                          color: colors.ink,
+                          fontSize: 13,
+                          lineHeight: 17,
+                          fontWeight: "700",
+                        }}
+                        numberOfLines={1}
+                      >
+                        {itemTime(item)} {itemLabel(item)}
+                      </Text>
+                      <Text
+                        className="mt-0.5"
+                        style={{
+                          color: colors.inkMuted,
+                          fontSize: 11,
+                          lineHeight: 14,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {zoneName}
+                      </Text>
+                    </View>
+                    <Text
+                      className="ml-2"
+                      style={{
+                        color: colors.brand,
+                        fontSize: 11.5,
+                        lineHeight: 14,
+                        fontWeight: "800",
+                      }}
+                    >
+                      {dayLabel}
+                    </Text>
+                    </View>
+                  </PressableScale>
+                );
+              })
+            )}
+          </View>
+        ) : null}
       </View>
 
       <View className="mt-3 flex-row items-center gap-1.5">
@@ -219,6 +354,32 @@ export function PlannerScreen() {
           />
         </View>
       ) : null}
+
+      <View className="mt-3 flex-row items-baseline justify-between">
+        <Text
+          style={{
+            color: colors.ink,
+            fontSize: 15,
+            lineHeight: 19,
+            fontWeight: "800",
+          }}
+        >
+          {WEEKDAY_FULL[selectedDate.getDay()]}, {selectedDate.getDate()}{" "}
+          {MONTH_GENITIVE[selectedDate.getMonth()]}
+        </Text>
+        {isToday ? (
+          <Text
+            style={{
+              color: colors.brand,
+              fontSize: 11.5,
+              lineHeight: 14,
+              fontWeight: "700",
+            }}
+          >
+            Сегодня
+          </Text>
+        ) : null}
+      </View>
 
       {loading ? (
         <View className="mt-4">

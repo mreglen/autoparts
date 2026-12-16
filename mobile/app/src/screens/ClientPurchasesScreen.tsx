@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 import { ChevronDown, ChevronUp, ReceiptText } from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 import QRCode from "react-native-qrcode-svg";
@@ -16,7 +16,6 @@ import {
   Chip,
   EmptyState,
   Screen,
-  ScreenHeader,
   SearchField,
   SkeletonRows,
 } from "../components/ui";
@@ -49,6 +48,7 @@ function statusColor(code: string): string {
 function OrderCard({ order }: { order: UnifiedOrder }) {
   const { colors } = useTheme();
   const [expanded, setExpanded] = useState(false);
+  const [qrFullscreen, setQrFullscreen] = useState(false);
   const isNew = order.kind === "new";
   const statusCode = order.status_code || (isNew ? "new_waiting_confirmation" : "pending");
   const label = garageStatusLabel(statusCode);
@@ -132,15 +132,39 @@ function OrderCard({ order }: { order: UnifiedOrder }) {
       ) : null}
 
       {ready && order.pickup_qr_payload ? (
-        <View className="mt-3 items-center rounded-xl bg-white p-4">
-          <Text className="mb-2 text-sm font-medium" style={{ color: colors.ink }}>
-            Код получения: {order.pickup_code || "—"}
-          </Text>
-          <QRCode value={order.pickup_qr_payload} size={180} />
-          <Text className="mt-2 text-xs" style={{ color: colors.inkFaint }}>
-            Покажите код продавцу при получении
-          </Text>
-        </View>
+        <>
+          <Pressable
+            onPress={() => setQrFullscreen(true)}
+            className="mt-3 items-center rounded-xl bg-white p-4"
+          >
+            <Text className="mb-2 text-sm font-medium" style={{ color: colors.ink }}>
+              Код получения: {order.pickup_code || "—"}
+            </Text>
+            <QRCode value={order.pickup_qr_payload} size={180} />
+            <Text className="mt-2 text-xs" style={{ color: colors.inkFaint }}>
+              Покажите код продавцу при получении · нажмите для увеличения
+            </Text>
+          </Pressable>
+          <Modal
+            visible={qrFullscreen}
+            transparent={false}
+            animationType="fade"
+            onRequestClose={() => setQrFullscreen(false)}
+          >
+            <Pressable
+              onPress={() => setQrFullscreen(false)}
+              className="flex-1 items-center justify-center bg-white px-6"
+            >
+              <Text className="mb-4 text-xl font-bold" style={{ color: "#111827" }}>
+                Код получения: {order.pickup_code || "—"}
+              </Text>
+              <QRCode value={order.pickup_qr_payload} size={300} />
+              <Text className="mt-4 text-sm" style={{ color: "#6b7280" }}>
+                Покажите экран продавцу · нажмите, чтобы закрыть
+              </Text>
+            </Pressable>
+          </Modal>
+        </>
       ) : null}
     </View>
   );
@@ -196,7 +220,7 @@ export function ClientPurchasesScreen() {
 
   if (active.isLoading && !active.data) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <SkeletonRows count={4} />
       </Screen>
     );
@@ -205,8 +229,7 @@ export function ClientPurchasesScreen() {
   const error = active.error ? describeError(active.error) : null;
 
   return (
-    <Screen onRefresh={refresh} refreshing={active.isRefetching}>
-      <ScreenHeader title="Мои заказы" subtitle="Покупки запчастей" />
+    <Screen underHeader onRefresh={refresh} refreshing={active.isRefetching}>
       <View className="mb-4 mt-3 flex-row gap-2">
         {(
           [

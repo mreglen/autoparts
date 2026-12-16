@@ -19,10 +19,12 @@ import {
 } from "../api/bookings";
 import { fetchClientsPage, type ClientPageRow } from "../api/directory";
 import { fetchWarehouseItems, type WarehouseItem } from "../api/warehouse";
+import { canAccessSection } from "../auth/access";
+import { usePermissionCodes } from "../auth/permissions";
+import { useSession } from "../auth/session";
 import {
   EmptyState,
   Screen,
-  ScreenHeader,
   SearchField,
   SkeletonRows,
 } from "../components/ui";
@@ -43,7 +45,12 @@ interface SearchResults {
   parts: WarehouseItem[];
 }
 
-const EMPTY: SearchResults = { clients: [], orders: [], bookings: [], parts: [] };
+const EMPTY: SearchResults = {
+  clients: [],
+  orders: [],
+  bookings: [],
+  parts: [],
+};
 
 function bookingMatches(b: InspectionBooking, q: string): boolean {
   const hay = [
@@ -66,6 +73,12 @@ export function SearchScreen() {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [query, setQuery] = useState("");
+  const { user } = useSession();
+  const permissionCodes = usePermissionCodes();
+  const canClients = canAccessSection(user, permissionCodes, "clients");
+  const canOrders = canAccessSection(user, permissionCodes, "orders");
+  const canBookings = canAccessSection(user, permissionCodes, "inspections");
+  const canWarehouse = canAccessSection(user, permissionCodes, "warehouse");
   const [results, setResults] = useState<SearchResults>(EMPTY);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -86,26 +99,34 @@ export function SearchScreen() {
         const safe = <T,>(p: Promise<T>, fallback: T): Promise<T> =>
           p.catch(() => fallback);
         const [clients, orders, bookings, parts] = await Promise.all([
-          safe(
-            fetchClientsPage({ q, limit: 5 }).then((r) => r.data.items),
-            [] as ClientPageRow[],
-          ),
-          safe(
-            fetchOrders({ q, limit: 5 }).then((r) => r.data.items),
-            [] as OrderListItem[],
-          ),
-          safe(
-            fetchBookings().then((r) =>
-              r.data.filter((b) => bookingMatches(b, q)).slice(0, 5),
-            ),
-            [] as InspectionBooking[],
-          ),
-          safe(
-            fetchWarehouseItems({ q, limit: 5, offset: 0 }).then(
-              (r) => r.data.items,
-            ),
-            [] as WarehouseItem[],
-          ),
+          canClients
+            ? safe(
+                fetchClientsPage({ q, limit: 5 }).then((r) => r.data.items),
+                [] as ClientPageRow[],
+              )
+            : Promise.resolve([] as ClientPageRow[]),
+          canOrders
+            ? safe(
+                fetchOrders({ q, limit: 5 }).then((r) => r.data.items),
+                [] as OrderListItem[],
+              )
+            : Promise.resolve([] as OrderListItem[]),
+          canBookings
+            ? safe(
+                fetchBookings().then((r) =>
+                  r.data.filter((b) => bookingMatches(b, q)).slice(0, 5),
+                ),
+                [] as InspectionBooking[],
+              )
+            : Promise.resolve([] as InspectionBooking[]),
+          canWarehouse
+            ? safe(
+                fetchWarehouseItems({ q, limit: 5, offset: 0 }).then(
+                  (r) => r.data.items,
+                ),
+                [] as WarehouseItem[],
+              )
+            : Promise.resolve([] as WarehouseItem[]),
         ]);
         if (cancelled) return;
         setResults({ clients, orders, bookings, parts });
@@ -117,7 +138,7 @@ export function SearchScreen() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [q]);
+  }, [q, canClients, canOrders, canBookings, canWarehouse]);
 
   const renderRow = (
     key: string,
@@ -181,9 +202,8 @@ export function SearchScreen() {
     results.parts.length > 0;
 
   return (
-    <Screen scroll={false}>
-      <ScreenHeader title="Поиск" />
-      <View className="mt-3">
+    <Screen underHeader scroll={false}>
+      <View className="mt-1">
         <SearchField
           value={query}
           onChangeText={setQuery}
@@ -246,9 +266,7 @@ export function SearchScreen() {
                   <Wrench size={16} color={colors.brand} />,
                   b.name,
                   [
-                    [b.vehicle_make, b.vehicle_model]
-                      .filter(Boolean)
-                      .join(" "),
+                    [b.vehicle_make, b.vehicle_model].filter(Boolean).join(" "),
                     bookingStatusLabel(b.status),
                   ]
                     .filter(Boolean)

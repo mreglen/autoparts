@@ -18,7 +18,6 @@ import {
   fetchClientAccountCandidates,
   isGuestClient,
   linkAutoserviceClientAccount,
-  personTypeLabel,
   saveAutoserviceClientRequisites,
 } from '../../utils/autoserviceClientRequisites';
 
@@ -133,29 +132,12 @@ function ProfileValue({ value }) {
 }
 
 function ClientProfileFields({ client }) {
-  const type = client?.person_type || 'individual';
   const rows = [
     ['Телефон', client?.phone],
     ['Email', client?.email],
-    ['Тип', personTypeLabel(type)],
   ];
   if (Number(client?.discount_percent) > 0) {
     rows.push(['Персональная скидка', `${client.discount_percent}%`]);
-  }
-  if (type === 'legal') {
-    rows.push(['Наименование', client?.legal_name]);
-  }
-  if (type === 'ie') {
-    rows.push(['Наименование ИП', client?.legal_name]);
-  }
-  rows.push([type === 'legal' ? 'Юридический адрес' : 'Адрес', client?.address]);
-  rows.push(['ИНН', client?.inn]);
-  if (type === 'legal') {
-    rows.push(['КПП', client?.kpp]);
-    rows.push(['ОГРН', client?.ogrn]);
-  }
-  if (type === 'ie') {
-    rows.push(['ОГРНИП', client?.ogrn]);
   }
 
   return (

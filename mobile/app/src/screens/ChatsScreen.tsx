@@ -15,7 +15,7 @@ import {
 import { describeError } from "../api/errors";
 import { useAppRole } from "../auth/roles";
 import { hasPermission, PERM } from "../auth/access";
-import { currentPermissionCodes } from "../auth/permissions";
+import { usePermissionCodes } from "../auth/permissions";
 import { useSession } from "../auth/session";
 import {
   Chip,
@@ -68,7 +68,7 @@ export function ChatsScreen() {
   const [filter, setFilter] = useState<ChatFilter>("all");
 
   const isClient = activeRole === "client";
-  const codes = currentPermissionCodes();
+  const codes = usePermissionCodes();
   const canStaffChat = !isClient && hasPermission(user, codes, PERM.chat);
 
   const staffQuery = useQuery({

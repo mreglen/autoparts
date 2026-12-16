@@ -1183,8 +1183,8 @@ export function ReportsScreen() {
   const activeFilterCount =
     tab === "economics"
       ? econFilterCount
-      : tab === "stock" && !hideZero
-        ? 1
+      : tab === "stock"
+        ? (hideZero ? 0 : 1) + (monthValue !== currentMonthValue() ? 1 : 0)
         : 0;
 
   const econSummary = econ?.summary ?? EMPTY_ECONOMICS_SUMMARY;
@@ -1209,7 +1209,7 @@ export function ReportsScreen() {
   }, [econDefaults, updateEconFilters]);
 
   return (
-    <Screen
+    <Screen underHeader
       onRefresh={() => void load(true)}
       refreshing={refreshing}
       contentContainerStyle={{ paddingTop: 8 }}
@@ -1247,7 +1247,7 @@ export function ReportsScreen() {
           />
         </View>
       ) : (
-        <View className="mb-2 flex-row flex-wrap items-center gap-2">
+        <View className="mb-2 flex-row items-center gap-2">
           <SearchField
             value={tab === "economics" ? econSearchInput : stockSearchInput}
             onChangeText={
@@ -1258,10 +1258,8 @@ export function ReportsScreen() {
                 ? "Номер, клиент, авто, VIN, госномер"
                 : "Бренд, артикул, наименование"
             }
+            className="mb-0 flex-1"
           />
-          {tab === "stock" ? (
-            <MonthPickerButton value={monthValue} onChange={setMonthValue} />
-          ) : null}
           <FilterButton
             open={filtersOpen}
             count={activeFilterCount}
@@ -1373,18 +1371,26 @@ export function ReportsScreen() {
 
       {filtersOpen && tab === "stock" ? (
         <View
-          className="mb-3 flex-row items-center justify-between rounded-xl p-3"
+          className="mb-3 gap-3 rounded-xl p-3"
           style={{ backgroundColor: colors.surfaceSubtle }}
         >
-          <Text className="text-sm" style={{ color: colors.inkSoft }}>
-            Скрыть нулевые остатки
-          </Text>
-          <Switch
-            value={hideZero}
-            onValueChange={(value) => setHideZeroStored(value)}
-            trackColor={{ false: colors.lineStrong, true: colors.brand }}
-            thumbColor="#fff"
-          />
+          <View className="flex-row items-center justify-between">
+            <Text className="text-sm" style={{ color: colors.inkSoft }}>
+              Месяц
+            </Text>
+            <MonthPickerButton value={monthValue} onChange={setMonthValue} />
+          </View>
+          <View className="flex-row items-center justify-between">
+            <Text className="text-sm" style={{ color: colors.inkSoft }}>
+              Скрыть нулевые остатки
+            </Text>
+            <Switch
+              value={hideZero}
+              onValueChange={(value) => setHideZeroStored(value)}
+              trackColor={{ false: colors.lineStrong, true: colors.brand }}
+              thumbColor="#fff"
+            />
+          </View>
         </View>
       ) : null}
 

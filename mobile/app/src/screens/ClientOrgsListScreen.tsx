@@ -50,7 +50,7 @@ export function ClientOrgsListScreen() {
 
   if (isLoading) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <SkeletonRows count={5} />
       </Screen>
     );
@@ -58,7 +58,7 @@ export function ClientOrgsListScreen() {
 
   if (error && !data) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <View className="flex-1 items-center justify-center px-6">
           <CloudOff size={36} color={colors.inkFaint} />
           <Text
@@ -78,7 +78,7 @@ export function ClientOrgsListScreen() {
   }
 
   return (
-    <Screen contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader contentContainerStyle={{ paddingTop: 8 }}>
       {data?.stale ? <StaleDataBadge fetchedAt={data.fetchedAt} /> : null}
 
       <SearchField

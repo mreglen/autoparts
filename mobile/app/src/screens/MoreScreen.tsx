@@ -8,6 +8,7 @@ import {
   IdCard,
   LogOut,
   MessageSquare,
+  PackageCheck,
   Search,
   Settings,
   Tag,
@@ -18,7 +19,7 @@ import {
 } from "lucide-react-native";
 
 import { canAccessSection, hasPermission, PERM } from "../auth/access";
-import { currentPermissionCodes } from "../auth/permissions";
+import { usePermissionCodes } from "../auth/permissions";
 import { describeError } from "../api/errors";
 import { useAppRole } from "../auth/roles";
 import { useSession } from "../auth/session";
@@ -43,6 +44,7 @@ interface SectionLink {
   icon: (color: string) => ReactNode;
   section: string;
   route: keyof RootStackParamList;
+  directorOnly?: boolean;
 }
 
 const SECTIONS: SectionLink[] = [
@@ -78,22 +80,30 @@ const SECTIONS: SectionLink[] = [
     title: "Сотрудники",
     subtitle: "Доступы, механики, администраторы",
     icon: (c) => <IdCard size={20} color={c} />,
-    section: "orders",
+    section: "service-employees",
     route: "Employees",
+    directorOnly: true,
   },
   {
     title: "Подрядчики",
     subtitle: "Поставщики и внешние исполнители",
     icon: (c) => <Wrench size={20} color={c} />,
-    section: "settings",
+    section: "service-contractors",
     route: "Contractors",
   },
   {
     title: "Статьи расходов",
     subtitle: "Категории для финансовых операций",
     icon: (c) => <Tag size={20} color={c} />,
-    section: "settings",
+    section: "expense-articles",
     route: "ExpenseArticles",
+  },
+  {
+    title: "Выдача заказов",
+    subtitle: "Проверка кода получения покупателя",
+    icon: (c) => <PackageCheck size={20} color={c} />,
+    section: "orders",
+    route: "PickupVerify",
   },
   {
     title: "Настройки",
@@ -104,13 +114,26 @@ const SECTIONS: SectionLink[] = [
   },
 ];
 
-function initials(email?: string | null): string {
-  if (!email) return "—";
-  const name = email.split("@")[0] ?? "";
-  const parts = name.split(/[._-]+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return (parts[0][0] + parts[1][0]).toUpperCase();
+function displayName(user: {
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+}): string {
+  const full = [user.lastName, user.firstName].filter(Boolean).join(" ").trim();
+  return full || user.email || "—";
+}
+
+function initials(user: {
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+}): string {
+  if (user.firstName || user.lastName) {
+    return `${user.firstName?.[0] ?? ""}${user.lastName?.[0] ?? ""}`.toUpperCase();
   }
+  const name = user.email?.split("@")[0] ?? "";
+  const parts = name.split(/[._-]+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return name.slice(0, 2).toUpperCase() || "—";
 }
 
@@ -124,9 +147,16 @@ export function MoreScreen() {
   const [confirmOut, setConfirmOut] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const codes = currentPermissionCodes();
-  const visibleSections = SECTIONS.filter((s) =>
-    canAccessSection(user, codes, s.section),
+  const codes = usePermissionCodes();
+  const visibleSections = SECTIONS.filter(
+    (s) =>
+      canAccessSection(user, codes, s.section) &&
+      (!s.directorOnly ||
+        user?.isDirector ||
+        user?.isAdmin),
+  );
+  const canSearch = ["clients", "orders", "inspections", "warehouse"].some(
+    (section) => canAccessSection(user, codes, section),
   );
 
   const doSignOut = async () => {
@@ -173,7 +203,7 @@ export function MoreScreen() {
               fontWeight: "800",
             }}
           >
-            {initials(user?.email)}
+            {initials(user ?? {})}
           </Text>
         </View>
         <View className="ml-3 min-w-0 flex-1">
@@ -186,28 +216,30 @@ export function MoreScreen() {
             }}
             numberOfLines={1}
           >
-            {user?.email ?? "—"}
+            {displayName(user ?? {})}
           </Text>
           <Text
             className="mt-0.5"
             style={{ color: colors.inkMuted, fontSize: 11.5, lineHeight: 15 }}
           >
-            Аккаунт автосервиса
+            {user?.organizationName || "Аккаунт автосервиса"}
           </Text>
         </View>
       </View>
 
       <View className="mt-4 gap-2">
-        <ListRow
-          title="Поиск"
-          subtitle="Клиенты, авто, заказы, детали"
-          icon={
-            <IconBubble size={40}>
-              <Search size={20} color={colors.brand} />
-            </IconBubble>
-          }
-          onPress={() => navigation.navigate("Search")}
-        />
+        {canSearch ? (
+          <ListRow
+            title="Поиск"
+            subtitle="Клиенты, авто, заказы, детали"
+            icon={
+              <IconBubble size={40}>
+                <Search size={20} color={colors.brand} />
+              </IconBubble>
+            }
+            onPress={() => navigation.navigate("Search")}
+          />
+        ) : null}
         {hasPermission(user, codes, PERM.chat) ? (
           <ListRow
             title="Сообщения"

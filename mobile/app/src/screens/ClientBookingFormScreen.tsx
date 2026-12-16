@@ -46,16 +46,20 @@ function vehicleSubtitle(v: GarageVehicle): string {
   return [v.plate, v.year ? String(v.year) : null].filter(Boolean).join(" · ");
 }
 
-export function ClientBookingFormScreen({ navigation }: Props) {
+export function ClientBookingFormScreen({ route, navigation }: Props) {
+  const prefillOrg = route.params?.organizationId;
+  const prefillVehicleId = route.params?.vehicleId;
   const { colors } = useTheme();
   const { show } = useToast();
 
   const [orgs, setOrgs] = useState<MyClientOrg[]>([]);
-  const [orgId, setOrgId] = useState("");
+  const [orgId, setOrgId] = useState(prefillOrg ?? "");
   const [vehicles, setVehicles] = useState<GarageVehicle[]>([]);
   const [vehiclesLoading, setVehiclesLoading] = useState(false);
 
-  const [vehicleId, setVehicleId] = useState<number | null>(null);
+  const [vehicleId, setVehicleId] = useState<number | null>(
+    prefillVehicleId ?? null,
+  );
   const [manualVehicle, setManualVehicle] = useState(false);
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
@@ -162,7 +166,7 @@ export function ClientBookingFormScreen({ navigation }: Props) {
   };
 
   return (
-    <Screen contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader contentContainerStyle={{ paddingTop: 8 }}>
       <View className="gap-4">
         {orgs.length > 1 ? (
           <View>

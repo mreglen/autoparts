@@ -264,3 +264,26 @@ export async function createOrderPayment(
   await invalidateEntities(["repair-orders"]);
   return row;
 }
+
+export interface FinanceReceiptUpdatePayload {
+  method?: PaymentMethod;
+  amount?: number;
+  paid_at?: string;
+}
+
+/** Редактирование поступления (оплаты заказ-наряда). */
+export async function updateFinanceReceipt(
+  paymentId: number,
+  payload: FinanceReceiptUpdatePayload,
+): Promise<void> {
+  await apiSend("PATCH", `/autoservice/finance/receipts/${paymentId}`, {
+    body: payload,
+  });
+  await invalidateEntities(["finance-payments"]);
+}
+
+/** Отмена поступления (мягкая отмена, запись остаётся в истории). */
+export async function cancelFinanceReceipt(paymentId: number): Promise<void> {
+  await apiSend("DELETE", `/autoservice/finance/receipts/${paymentId}`);
+  await invalidateEntities(["finance-payments"]);
+}

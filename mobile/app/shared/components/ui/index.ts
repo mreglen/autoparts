@@ -28,3 +28,4 @@ export { StatCard } from "./StatCard";
 export { ProgressBar } from "./ProgressBar";
 export { DatePill } from "./DatePill";
 export { HeroCard } from "./HeroCard";
+export { SideBar } from "./SideBar";

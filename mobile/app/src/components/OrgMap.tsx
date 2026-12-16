@@ -4,7 +4,8 @@ import { WebView } from "react-native-webview";
 
 import { useTheme } from "../theme/useTheme";
 
-/** Карта OpenStreetMap с одним маркером — без API-ключей, через официальный embed.
+/** Карта OpenStreetMap с одним ярким маркером — без API-ключей.
+ *  Leaflet + OSM-тайлы: чистый вид без ссылок-подвала embed-iframe.
  *  Используется в карточке автосервиса. */
 
 interface OrgMapProps {
@@ -16,18 +17,58 @@ interface OrgMapProps {
 export function OrgMap({ latitude, longitude, height = 220 }: OrgMapProps) {
   const { colors } = useTheme();
 
-  const uri = useMemo(() => {
-    const d = 0.012;
-    const bbox = [
-      longitude - d,
-      latitude - d,
-      longitude + d,
-      latitude + d,
-    ].join("%2C");
-    return (
-      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}` +
-      `&layer=mapnik&marker=${latitude}%2C${longitude}`
-    );
+  const html = useMemo(() => {
+    const lat = latitude;
+    const lon = longitude;
+    return `<!DOCTYPE html>
+<html><head>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  html,body,#map{margin:0;padding:0;height:100%;width:100%;background:#eef1f4}
+  .leaflet-control-attribution{font-size:8px !important;line-height:1.2;background:rgba(255,255,255,.55)!important;padding:0 3px;color:#888}
+  .leaflet-control-attribution a{color:#888;text-decoration:none}
+  .sg-pin-wrap{position:relative;width:36px;height:46px}
+  .sg-pin-pulse{position:absolute;left:50%;bottom:2px;width:26px;height:10px;margin-left:-13px;border-radius:50%;background:rgba(255,59,48,.30);animation:sgpulse 1.8s ease-out infinite}
+  .sg-pin{position:absolute;left:50%;top:0;width:26px;height:26px;margin-left:-13px;border-radius:50% 50% 50% 0;background:#ff3b30;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.45);transform:rotate(-45deg)}
+  .sg-pin-dot{position:absolute;left:50%;top:7px;width:8px;height:8px;margin-left:-4px;border-radius:50%;background:#fff}
+  @keyframes sgpulse{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.6);opacity:0}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  var map = L.map('map', {
+    zoomControl: false,
+    attributionControl: false,
+    scrollWheelZoom: false,
+    doubleClickZoom: false,
+    touchZoom: true,
+    dragging: true,
+    keyboard: false,
+    zoomSnap: 0.5
+  }).setView([${lat}, ${lon}], 16);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19
+  }).addTo(map);
+  var icon = L.divIcon({
+    className: '',
+    html: '<div class="sg-pin-wrap"><div class="sg-pin-pulse"></div><div class="sg-pin"></div><div class="sg-pin-dot"></div></div>',
+    iconSize: [36, 46],
+    iconAnchor: [18, 44]
+  });
+  L.marker([${lat}, ${lon}], { icon: icon, interactive: false }).addTo(map);
+  // WebView иногда отдаёт карту до финального layout — центр «уезжает».
+  // Пересчитываем размер и повторно центрируем на координате.
+  var recenter = function(){
+    map.invalidateSize(false);
+    map.setView([${lat}, ${lon}], 16, { animate: false });
+  };
+  window.addEventListener('load', function(){ setTimeout(recenter, 60); setTimeout(recenter, 400); });
+  document.addEventListener('resize', recenter);
+</script>
+</body></html>`;
   }, [latitude, longitude]);
 
   return (
@@ -42,11 +83,12 @@ export function OrgMap({ latitude, longitude, height = 220 }: OrgMapProps) {
       }}
     >
       <WebView
-        source={{ uri }}
+        source={{ html }}
         style={{ flex: 1, backgroundColor: "transparent" }}
         scrollEnabled={false}
         showsHorizontalScrollIndicator={false}
         showsVerticalScrollIndicator={false}
+        originWhitelist={["*"]}
         startInLoadingState
       />
     </View>

@@ -18,7 +18,8 @@ import { ClientGarageScreen } from "../screens/ClientGarageScreen";
 import { ClientMoreScreen } from "../screens/ClientMoreScreen";
 import { ClientSearchScreen } from "../screens/ClientSearchScreen";
 import { useTheme } from "../theme/useTheme";
-import { AppText as Text, TabBar } from "@sg/shared/components/ui";
+import { AppText as Text, SideBar, TabBar } from "@sg/shared/components/ui";
+import { SIDEBAR_WIDTH, useIsTablet } from "@sg/shared/utils/useIsTablet";
 
 const Tab = createBottomTabNavigator();
 
@@ -66,10 +67,14 @@ function CartIcon({ color, size, count }: { color: string; size: number; count: 
 
 export function ClientTabs() {
   const cartCount = useShopCartCount();
+  const isTablet = useIsTablet();
   return (
     <Tab.Navigator
-      tabBar={(props) => <TabBar {...props} />}
-      screenOptions={{ headerShown: false }}
+      tabBar={(props) => (isTablet ? <SideBar {...props} /> : <TabBar {...props} />)}
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: isTablet ? { marginLeft: SIDEBAR_WIDTH } : undefined,
+      }}
     >
       <Tab.Screen
         name="ClientGarage"

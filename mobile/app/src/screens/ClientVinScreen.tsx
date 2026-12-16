@@ -141,7 +141,7 @@ export function ClientVinScreen() {
   );
 
   return (
-    <Screen>
+    <Screen underHeader>
       <DetailHeader
         title="Подбор по VIN"
       />

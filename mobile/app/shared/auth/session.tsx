@@ -30,6 +30,12 @@ export type SessionNotice = "rights" | "expired" | null;
 export interface SessionUser {
   id: number;
   email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  patronymic?: string | null;
+  phone?: string | null;
+  avatarUrl?: string | null;
+  isServiceExecutor: boolean;
   mustChangePassword: boolean;
   isAdmin: boolean;
   isDirector: boolean;
@@ -66,6 +72,12 @@ interface LoginResponse {
   token_type: string;
   user?: {
     email?: string;
+    first_name?: string | null;
+    last_name?: string | null;
+    patronymic?: string | null;
+    phone?: string | null;
+    avatar_url?: string | null;
+    is_service_executor?: boolean;
     must_change_password?: boolean;
     is_admin?: boolean;
     is_director?: boolean;
@@ -84,6 +96,12 @@ interface LoginResponse {
 interface ProfileResponse {
   id?: number;
   email?: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  patronymic?: string | null;
+  phone?: string | null;
+  avatar_url?: string | null;
+  is_service_executor?: boolean;
   must_change_password?: boolean;
   is_admin?: boolean;
   is_director?: boolean;
@@ -105,6 +123,12 @@ function toSessionUser(
   return {
     id: profile.id ?? 0,
     email: profile.email,
+    firstName: profile.first_name ?? null,
+    lastName: profile.last_name ?? null,
+    patronymic: profile.patronymic ?? null,
+    phone: profile.phone ?? null,
+    avatarUrl: profile.avatar_url ?? null,
+    isServiceExecutor: Boolean(profile.is_service_executor),
     mustChangePassword: Boolean(profile.must_change_password),
     isAdmin: Boolean(profile.is_admin),
     isDirector: Boolean(profile.is_director),

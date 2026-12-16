@@ -30,8 +30,12 @@ export function DatePill({
     <View
       style={[
         {
-          width: 46,
+          // flex:1 из внешнего style уходит на обёртку PressableScale,
+          // а не сюда: внутри column-Pressable flexBasis:0 схлопывал
+          // высоту пилюли в ноль (оставались одни рамки-«пунктиры»).
+          minWidth: 46,
           height: 58,
+          alignSelf: "stretch",
           borderRadius: 17,
           alignItems: "center",
           justifyContent: "center",
@@ -40,7 +44,6 @@ export function DatePill({
           borderColor: colors.line,
           opacity: disabled ? 0.45 : 1,
         },
-        style,
       ]}
     >
       <Text
@@ -66,6 +69,11 @@ export function DatePill({
       </Text>
     </View>
   );
-  if (!onPress || disabled) return content;
-  return <PressableScale onPress={onPress}>{content}</PressableScale>;
+  if (!onPress || disabled)
+    return style ? <View style={style}>{content}</View> : content;
+  return (
+    <PressableScale onPress={onPress} style={style}>
+      {content}
+    </PressableScale>
+  );
 }

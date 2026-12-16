@@ -185,7 +185,7 @@ export function ClientProfileScreen() {
 
   if (loading && !profile) {
     return (
-      <Screen>
+      <Screen underHeader>
         <Text style={{ color: colors.inkMuted }}>Загрузка…</Text>
       </Screen>
     );
@@ -211,7 +211,7 @@ export function ClientProfileScreen() {
   );
 
   return (
-    <Screen onRefresh={load} refreshing={loading}>
+    <Screen underHeader onRefresh={load} refreshing={loading}>
       <View className="mb-4 flex-row items-center gap-4">
         {profile?.avatar_url ? (
           <Image

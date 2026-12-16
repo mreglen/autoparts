@@ -133,7 +133,6 @@ export function ClientBookingsScreen() {
     <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
       <ScreenHeader
         title="Мои записи"
-        subtitle="Осмотры в автосервисах"
       />
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
       {rows.length > 0 ? (

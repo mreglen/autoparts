@@ -61,7 +61,7 @@ export function ClientVinCategoryScreen() {
     vq != null && ((category.has_children && childrenLoading) || unitsLoading);
 
   return (
-    <Screen>
+    <Screen underHeader>
       <DetailHeader
         title={category.name || "Категория"}
       />

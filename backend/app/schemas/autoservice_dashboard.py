@@ -15,6 +15,15 @@ class AutoserviceDashboardPayrollBlock(BaseModel):
     completed_orders: int = 0
 
 
+class AutoserviceDashboardEmployee(BaseModel):
+    display_name: str
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    position: Optional[str] = None
+    is_executor: bool = False
+    work_zone_names: list[str] = Field(default_factory=list)
+
+
 class AutoserviceDashboardSummary(BaseModel):
     level: Optional[str] = None
     active_orders: Optional[int] = None
@@ -25,4 +34,8 @@ class AutoserviceDashboardSummary(BaseModel):
     debtors_count: Optional[int] = None
     revenue_30d: Optional[Decimal] = None
     payroll_month: Optional[AutoserviceDashboardPayrollBlock] = None
+    employee: Optional[AutoserviceDashboardEmployee] = None
+    my_active_orders: Optional[int] = None
+    my_in_progress_orders: Optional[int] = None
+    my_completed_today: Optional[int] = None
     today: list[PlannerRepairOrder] = Field(default_factory=list)

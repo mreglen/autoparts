@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, FlatList, Image, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
   CarFront,
   ChevronRight,
   CloudOff,
+  ImageOff,
   Search,
   SearchX,
   XCircle,
@@ -16,12 +17,16 @@ import {
   DEFAULT_BUYER_MARKUP_PERCENT,
   fetchShopSiteConfig,
   searchShopParts,
+  searchUsedParts,
   type ShopPart,
+  type UsedPartListItem,
 } from "../api/partsShop";
+import { useAppRole } from "../auth/roles";
 import { describeError } from "../api/errors";
 import { Button, Chip, Screen, ScreenHeader, SectionHeader, Sheet } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { listImageChain } from "../utils/media";
 import {
   applyMarkup,
   collectAnalogs,
@@ -49,6 +54,13 @@ const QUICK_CHIPS = [
   "KYB",
 ];
 
+type SearchKind = "new" | "used";
+
+type ListItem =
+  | { type: "header"; key: string; title: string }
+  | { type: "new"; key: string; part: ShopPart }
+  | { type: "used"; key: string; part: UsedPartListItem };
+
 function useBuyerMarkup(): number {
   const { data } = useQuery({
     queryKey: ["shop-markup"],
@@ -66,7 +78,7 @@ function partCardKey(part: ShopPart): string {
   return partDedupeKey(part) || `${part.brand}|${part.partnumber || part.article}`;
 }
 
-function PartCard({
+function NewPartCard({
   part,
   markup,
   onPress,
@@ -91,7 +103,7 @@ function PartCard({
     .sort(
       (a, b) =>
         new Date(a.deliveryStart ?? a.delivery_start ?? 0).getTime() -
-        new Date(b.deliveryStart ?? b.delivery_start ?? 0).getTime(),
+        new Date(b.deliveryEnd ?? b.delivery_end ?? 0).getTime(),
     )[0];
   const deliveryText = earliestStock
     ? formatDeliveryText(
@@ -140,20 +152,97 @@ function PartCard({
   );
 }
 
+/** Карточка б/у запчасти с фото — по образцу сайта. */
+export function UsedPartCard({
+  part,
+  onPress,
+}: {
+  part: UsedPartListItem;
+  onPress?: () => void;
+}) {
+  const { colors } = useTheme();
+  const chain = listImageChain(part.photos?.[0] ?? part.list_photo_url);
+  const [imgIdx, setImgIdx] = useState(0);
+  const photo = chain[imgIdx] ?? null;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      className="mb-2 flex-row gap-3 px-3 py-3"
+      style={{
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: 17,
+      }}
+    >
+      <View
+        className="items-center justify-center overflow-hidden"
+        style={{
+          width: 88,
+          height: 88,
+          borderRadius: 12,
+          backgroundColor: colors.surfaceMuted,
+        }}
+      >
+        {photo ? (
+          <Image
+            source={{ uri: photo }}
+            style={{ width: 88, height: 88 }}
+            resizeMode="cover"
+            onError={() => setImgIdx((i) => i + 1)}
+          />
+        ) : (
+          <ImageOff size={22} color={colors.inkFaint} />
+        )}
+      </View>
+      <View className="min-w-0 flex-1">
+        <Text
+          className="text-base font-medium"
+          style={{ color: colors.ink }}
+          numberOfLines={2}
+        >
+          {part.name || part.article || "Запчасть"}
+        </Text>
+        <Text className="mt-0.5 text-xs" style={{ color: colors.inkMuted }} numberOfLines={1}>
+          {[part.brand, part.article].filter(Boolean).join(" · ")}
+        </Text>
+        {part.storage_location?.address ? (
+          <Text className="mt-0.5 text-xs" style={{ color: colors.inkFaint }} numberOfLines={1}>
+            {part.storage_location.address}
+          </Text>
+        ) : null}
+        <View className="mt-1 flex-row items-end justify-between">
+          <Text className="text-base font-bold" style={{ color: colors.brand }}>
+            {formatMoney(part.price)}
+          </Text>
+          {(part.quantity ?? 0) > 0 ? (
+            <Text className="text-xs" style={{ color: colors.inkFaint }}>
+              {part.quantity} шт
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
 export function ClientSearchScreen() {
+  const { activeRole } = useAppRole();
   const { colors } = useTheme();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const markup = useBuyerMarkup();
   const [query, setQuery] = useState("");
+  const [kind, setKind] = useState<SearchKind>("new");
   const [results, setResults] = useState<ShopPart[]>([]);
+  const [usedAvailable, setUsedAvailable] = useState<UsedPartListItem[]>([]);
+  const [usedAnalogs, setUsedAnalogs] = useState<UsedPartListItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [vinSheetOpen, setVinSheetOpen] = useState(false);
   const [vinInput, setVinInput] = useState("");
-
-
 
   const { originals, analogs } = useMemo(() => {
     const deduped = dedupeParts(results);
@@ -170,7 +259,7 @@ export function ClientSearchScreen() {
     [results],
   );
 
-  const doSearch = async (text?: string) => {
+  const doSearch = async (text?: string, searchKind?: SearchKind) => {
     const q = (text ?? query).trim();
     if (!q) return;
     const vin = normalizeVinForLookupOrNull(q);
@@ -178,24 +267,50 @@ export function ClientSearchScreen() {
       navigation.navigate("ClientVin", { vin });
       return;
     }
+    const targetKind = searchKind ?? kind;
     setLoading(true);
     setError(null);
     setSearched(true);
     try {
-      const res = await searchShopParts(q);
-      const raw = res?.PartsList?.Part;
-      const parts = raw ? (Array.isArray(raw) ? raw : [raw]) : [];
-      setResults(parts);
+      if (targetKind === "new") {
+        const res = await searchShopParts(q);
+        const raw = res?.PartsList?.Part;
+        const parts = raw ? (Array.isArray(raw) ? raw : [raw]) : [];
+        setResults(parts);
+      } else {
+        const res = await searchUsedParts(q);
+        setUsedAvailable(res?.available_parts ?? []);
+        setUsedAnalogs(res?.analog_parts ?? []);
+      }
     } catch (e) {
       setResults([]);
+      setUsedAvailable([]);
+      setUsedAnalogs([]);
       setError(describeError(e));
     } finally {
       setLoading(false);
     }
   };
 
+  const switchKind = (next: SearchKind) => {
+    if (next === kind) return;
+    setKind(next);
+    setError(null);
+    // Перезапускаем поиск тем же запросом в другом разделе
+    if (searched && query.trim() && !normalizeVinForLookupOrNull(query)) {
+      void doSearch(undefined, next);
+    }
+  };
+
   const openPart = (part: ShopPart) => {
     navigation.navigate("ClientPartDetail", { part });
+  };
+
+  const openUsedPart = (part: UsedPartListItem) => {
+    navigation.navigate("ClientUsedPart", {
+      partId: part.id,
+      preview: part,
+    });
   };
 
   const submitVin = () => {
@@ -206,12 +321,64 @@ export function ClientSearchScreen() {
     navigation.navigate("ClientVin", { vin });
   };
 
+  const listData = useMemo<ListItem[]>(() => {
+    const items: ListItem[] = [];
+    if (kind === "new") {
+      if (originals.length === 0 && analogs.length === 0 && allAnalogs.length > 0) {
+        items.push({ type: "header", key: "h-analogs", title: "Аналоги" });
+        for (const part of allAnalogs) {
+          items.push({ type: "new", key: `n-${partCardKey(part)}`, part });
+        }
+        return items;
+      }
+      for (const part of originals) {
+        items.push({ type: "new", key: `n-${partCardKey(part)}`, part });
+      }
+      if (analogs.length > 0) {
+        items.push({ type: "header", key: "h-analogs", title: "Аналоги" });
+        for (const part of analogs) {
+          items.push({ type: "new", key: `n-${partCardKey(part)}`, part });
+        }
+      }
+      return items;
+    }
+    for (const part of usedAvailable) {
+      items.push({ type: "used", key: `u-${part.id}`, part });
+    }
+    if (usedAnalogs.length > 0) {
+      items.push({ type: "header", key: "h-used-analogs", title: "Аналоги" });
+      for (const part of usedAnalogs) {
+        items.push({ type: "used", key: `ua-${part.id}`, part });
+      }
+    }
+    return items;
+  }, [kind, originals, analogs, allAnalogs, usedAvailable, usedAnalogs]);
+
+  const renderItem = ({ item }: { item: ListItem }) => {
+    if (item.type === "header") {
+      return <SectionHeader title={item.title} />;
+    }
+    if (item.type === "new") {
+      return (
+        <NewPartCard
+          part={item.part}
+          markup={markup}
+          onPress={() => openPart(item.part)}
+        />
+      );
+    }
+    return <UsedPartCard part={item.part} onPress={() => openUsedPart(item.part)} />;
+  };
+
+  const emptyResults =
+    searched && !loading && !error && listData.length === 0;
+
   return (
     <Screen scroll={false} contentContainerStyle={{ flex: 1 }}>
       <View className="flex-1">
         <ScreenHeader title="Поиск" />
         <View
-          className="mb-3 mt-3 flex-row items-center gap-2 px-4"
+          className="mb-2 mt-3 flex-row items-center gap-2 px-4"
           style={{
             backgroundColor: colors.surface,
             borderWidth: 1,
@@ -240,7 +407,23 @@ export function ClientSearchScreen() {
           ) : null}
         </View>
 
-        {detectedVin ? (
+        <View className="mb-3 flex-row gap-2">
+          {(
+            [
+              ["new", "Новые"],
+              ["used", "Б/у"],
+            ] as const
+          ).map(([k, label]) => (
+            <Chip
+              key={k}
+              title={label}
+              active={kind === k}
+              onPress={() => switchKind(k)}
+            />
+          ))}
+        </View>
+
+        {detectedVin && activeRole === "staff" ? (
           <Pressable
             onPress={() =>
               navigation.navigate("ClientVin", { vin: detectedVin })
@@ -258,6 +441,7 @@ export function ClientSearchScreen() {
 
         {!searched && !loading ? (
           <View className="flex-1">
+            {activeRole === "staff" ? (
             <Pressable
               onPress={() => setVinSheetOpen(true)}
               className="mb-4 flex-row items-center gap-3 px-4 py-3"
@@ -279,6 +463,7 @@ export function ClientSearchScreen() {
               </View>
               <ChevronRight size={16} color={colors.inkFaint} />
             </Pressable>
+            ) : null}
             <Text className="mb-3 text-sm" style={{ color: colors.inkMuted }}>
               Например:
             </Text>
@@ -320,64 +505,37 @@ export function ClientSearchScreen() {
           </View>
         ) : null}
 
-        {searched && !loading && !error ? (
-          originals.length + analogs.length === 0 && allAnalogs.length === 0 ? (
-            <View className="flex-1 items-center justify-center px-6">
-              <SearchX size={40} color={colors.inkFaint} />
-              <Text className="mt-3 text-center text-base font-medium" style={{ color: colors.ink }}>
-                Ничего не найдено
-              </Text>
-              <Text className="mt-1 text-center text-sm" style={{ color: colors.inkMuted }}>
-                Попробуйте другой артикул или название детали.
-              </Text>
-            </View>
-          ) : (
-            <View className="flex-1">
-              <View className="flex-1">
-                {originals.map((part) => (
-                  <PartCard
-                    key={partCardKey(part)}
-                    part={part}
-                    markup={markup}
-                    onPress={() => openPart(part)}
-                  />
-                ))}
-                {analogs.length > 0 ? (
-                  <SectionHeader title="Аналоги" />
-                ) : null}
-                {analogs.map((part) => (
-                  <PartCard
-                    key={partCardKey(part)}
-                    part={part}
-                    markup={markup}
-                    onPress={() => openPart(part)}
-                  />
-                ))}
-                {originals.length === 0 && analogs.length === 0 && allAnalogs.length > 0 ? (
-                  <>
-                    <SectionHeader title="Аналоги" />
-                    {allAnalogs.map((part) => (
-                      <PartCard
-                        key={partCardKey(part)}
-                        part={part}
-                        markup={markup}
-                        onPress={() => openPart(part)}
-                      />
-                    ))}
-                  </>
-                ) : null}
-              </View>
-            </View>
-          )
+        {emptyResults ? (
+          <View className="flex-1 items-center justify-center px-6">
+            <SearchX size={40} color={colors.inkFaint} />
+            <Text className="mt-3 text-center text-base font-medium" style={{ color: colors.ink }}>
+              Ничего не найдено
+            </Text>
+            <Text className="mt-1 text-center text-sm" style={{ color: colors.inkMuted }}>
+              Попробуйте другой артикул или название детали.
+            </Text>
+          </View>
         ) : null}
 
-        {searched && !loading && !error && (originals.length + analogs.length > 0 || allAnalogs.length > 0) ? (
-          <Button
-            title="Найти"
-            onPress={() => void doSearch()}
-            icon={<Search size={18} color="#fff" />}
-            style={{ marginTop: 8 }}
-          />
+        {searched && !loading && !error && listData.length > 0 ? (
+          <>
+            <FlatList
+              data={listData}
+              renderItem={renderItem}
+              keyExtractor={(item) => item.key}
+              className="flex-1"
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              initialNumToRender={12}
+              windowSize={9}
+            />
+            <Button
+              title="Найти"
+              onPress={() => void doSearch()}
+              icon={<Search size={18} color="#fff" />}
+              style={{ marginTop: 8 }}
+            />
+          </>
         ) : null}
       </View>
 

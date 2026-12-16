@@ -185,7 +185,12 @@ sudo update
 - Джоб: `backend/app/services/mobile_app_build_service.py` → `scripts/mobile/eas_build_apk.py` (EAS-профиль `apk` в `mobile/app/eas.json`, internal distribution + autoIncrement versionCode). State/лог: `backend/var/mobile-app-build-job.json`, `mobile-app-build.log`.
 - Готовый APK кладётся в `frontend/my-autoparts/public/downloads/` (переживает деплои — `*.apk` в `.gitignore`, `git clean -fd` его не трогает) и зеркалится в `/var/www/my-autoparts/downloads/` для мгновенной отдачи; `site_settings.mobile_apk_*` обновляются автоматически → `/api/mobile/meta` отдаёт новую версию.
 - Требуется `EXPO_TOKEN` в `backend/.env` (update.sh сам дописывает его при `sudo EXPO_TOKEN=... update`). EAS собирает код из репозитория — перед сборкой увеличить `version` в `mobile/app/app.json`, закоммитить и задеплоить.
-- Локальная Windows-сборка APK — `powershell -File mobile\build-apk.ps1 [-Bump]` (зеркалит исходники в `C:\s`, Gradle + keystore из `mobile/keys/`).
+- Локальная Windows-сборка APK — `powershell -File mobile\build-apk.ps1 [-Bump]` (зеркалит исходники в `C:\s`, Gradle + keystore из `mobile/keys/`). Нюансы (выяснено 15.12.2026 при сборке 1.0.11):
+  - После добавления новых нативных зависимостей обязательно `npm ci` в `C:\s` перед сборкой (robocopy исключает node_modules; autolinking Expo подхватывает пакеты из свежих node_modules при gradle-сборке).
+  - Скрипт не делает `expo prebuild` — использует готовый `C:\s\android`; обычные expo-пакеты без config-plugin'ов подхватываются автолинкингом.
+  - Сборка идёт ~20-25 минут; запускать с логом в файл (`Start-Process -RedirectStandardOutput`), иначе потеряешь вывод при смерти шелла.
+- Ручная публикация APK на прод (если собран локально): скопировать в `/var/www/my-autoparts/downloads/` (отдача nginx по `/downloads/<name>`, владелец www-data) И в `frontend/my-autoparts/public/downloads/` на сервере (иначе rsync --delete при следующем деплое удалит из веб-рута). Затем обновить `site_settings`: `mobile_apk_version`, `mobile_apk_url` — ПОЛНЫЙ url `https://svoygarage.ru/downloads/sg-autoservice-X.apk` (относительный `/downloads/...` приложение склеивает с `public_base_url` = `.../server` → 404!), `mobile_apk_notes`. Обновление — python через `get_or_create_site_settings` (как `publish_apk` в eas_build_apk.py).
+- EAS-сборка на сервере вручную: запускать ТОЛЬКО от пользователя fast (`sudo -u fast env HOME=/home/fast EXPO_TOKEN=...`) — от root git clone внутри eas-cli падает с кодом 128 (dubious ownership, репозиторий принадлежит fast). И сначала дать fast запись в `/var/www/my-autoparts/downloads` (по умолчанию www-data:www-data 775 — скрипт упадёт на copy2 до обновления site_settings).
 
 ### 5.6 App Store Connect (iOS)
 

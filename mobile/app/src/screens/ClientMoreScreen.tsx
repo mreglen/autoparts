@@ -9,7 +9,7 @@ import {
   Package,
   User,
 } from "lucide-react-native";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import { AppText as Text } from "@sg/shared/components/ui";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -67,6 +67,7 @@ export function ClientMoreScreen() {
       <ScreenHeader title="Ещё" />
 
       <SectionHeader title="Сервис" />
+      <View className="gap-2">
       <ListRow
         icon={<History size={18} color={colors.brand} />}
         title="История ремонтов"
@@ -104,6 +105,7 @@ export function ClientMoreScreen() {
           onPress={() => setActiveRole("staff")}
         />
       ) : null}
+      </View>
 
       <SectionHeader
         title="Автосервисы"
@@ -120,6 +122,7 @@ export function ClientMoreScreen() {
           </Pressable>
         }
       />
+      <View className="gap-2">
       {clientOrgs.length > 0 ? (
         clientOrgs.map((org) => (
           <ListRow
@@ -139,6 +142,7 @@ export function ClientMoreScreen() {
           onPress={() => navigation.navigate("ClientOrgsList")}
         />
       )}
+      </View>
 
       <SectionHeader title="Профиль" />
       <ListRow

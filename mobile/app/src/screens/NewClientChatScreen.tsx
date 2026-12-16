@@ -145,23 +145,18 @@ export function NewClientChatScreen() {
   );
 
   return (
-    <Screen scroll={false}>
-      {!client ? (
-        <DetailHeader
-          title="Написать клиенту"
-          subtitle="Начать диалог с клиентом сервиса"
-        />
-      ) : (
+    <Screen underHeader scroll={false}>
+      {client ? (
         <DetailHeader
           title={`Чат с ${client.name}`}
           subtitle="Выберите тему переписки"
           onBack={() => setClient(null)}
         />
-      )}
+      ) : null}
 
       {!client ? (
         <>
-          <View className="mt-3">
+          <View className="mt-1">
             <SearchField
               value={search}
               onChangeText={setSearch}

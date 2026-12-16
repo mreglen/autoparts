@@ -114,7 +114,7 @@ export function ClientPaymentScreen() {
 
   if (isLoading && !session) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -126,7 +126,7 @@ export function ClientPaymentScreen() {
 
   if (status === "fulfilled") {
     return (
-      <Screen>
+      <Screen underHeader>
         <ResultCard
           icon={<CheckCircle2 size={52} color={colors.success} />}
           title="Оплата прошла успешно"
@@ -144,7 +144,7 @@ export function ClientPaymentScreen() {
 
   if (status === "refunded") {
     return (
-      <Screen>
+      <Screen underHeader>
         <ResultCard
           icon={<RefreshCw size={52} color={colors.warning} />}
           title="Заказ не оформлен"
@@ -162,7 +162,7 @@ export function ClientPaymentScreen() {
 
   if (status === "refund_pending") {
     return (
-      <Screen>
+      <Screen underHeader>
         <ResultCard
           icon={<Clock size={52} color={colors.warning} />}
           title="Возврат средств"
@@ -177,7 +177,7 @@ export function ClientPaymentScreen() {
 
   if (status === "fulfillment_failed") {
     return (
-      <Screen>
+      <Screen underHeader>
         <ResultCard
           icon={<AlertCircle size={52} color={colors.danger} />}
           title="Заказ не оформлен"
@@ -192,7 +192,7 @@ export function ClientPaymentScreen() {
 
   if (status === "expired") {
     return (
-      <Screen>
+      <Screen underHeader>
         <ResultCard
           icon={<Clock size={52} color={colors.warning} />}
           title="Время оплаты истекло"
@@ -214,7 +214,7 @@ export function ClientPaymentScreen() {
         : "Ожидание оплаты";
 
   return (
-    <Screen>
+    <Screen underHeader>
       <DetailHeader
         title="Оплата заказа"
       />

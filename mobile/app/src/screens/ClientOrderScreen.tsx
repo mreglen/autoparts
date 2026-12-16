@@ -143,7 +143,7 @@ export function ClientOrderScreen({ route }: Props) {
 
   if (loading) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <SkeletonRows count={5} />
       </Screen>
     );
@@ -151,7 +151,7 @@ export function ClientOrderScreen({ route }: Props) {
 
   if (!order) {
     return (
-      <Screen>
+      <Screen underHeader>
         <Text
           className="pt-16 text-center text-base"
           style={{ color: colors.inkMuted }}
@@ -178,7 +178,7 @@ export function ClientOrderScreen({ route }: Props) {
     : "";
 
   return (
-    <Screen>
+    <Screen underHeader>
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
 
       <View

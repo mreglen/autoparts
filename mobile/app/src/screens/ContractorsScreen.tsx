@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
 import {
   ActivityIndicator,
   Pressable,
@@ -11,25 +12,20 @@ import { ChevronRight, Plus } from "lucide-react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
-  createContractor,
   fetchContractors,
-  patchContractor,
   type Contractor,
-  type ContractorPayload,
   type PageResponse,
 } from "../api/directory";
 import { describeError } from "../api/errors";
+import { canAccessSection } from "../auth/access";
+import { usePermissionCodes } from "../auth/permissions";
+import { useSession } from "../auth/session";
 import {
-  Button,
-  Chip,
   EmptyState,
-  MoneyField,
   Screen,
   SearchField,
-  Sheet,
   SkeletonRows,
   StaleDataBadge,
-  TextField,
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
@@ -38,151 +34,12 @@ import { AppText as Text } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Contractors">;
 
-const SALARY_TYPES = [
-  { id: "fixed", label: "Фиксированная сумма" },
-  { id: "percent_work", label: "% от работ" },
-] as const;
-
-function ContractorForm({
-  initial,
-  onClose,
-  onSaved,
-}: {
-  initial: Contractor | null;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const { colors } = useTheme();
-  const { show } = useToast();
-  const [name, setName] = useState(initial?.name ?? "");
-  const [phone, setPhone] = useState(initial?.phone ?? "");
-  const [note, setNote] = useState(initial?.note ?? "");
-  const [salaryType, setSalaryType] = useState<string>(
-    initial?.salary_type === "percent_work" ? "percent_work" : "fixed",
-  );
-  const [salaryAmount, setSalaryAmount] = useState(
-    initial?.salary_type === "percent_work"
-      ? ""
-      : String(initial?.salary_amount ?? ""),
-  );
-  const [workPercent, setWorkPercent] = useState(
-    initial?.salary_type === "percent_work" ? String(initial.work_percent) : "",
-  );
-  const [isActive, setIsActive] = useState(initial?.is_active ?? true);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const num = (s: string) => {
-    const n = Number(String(s).replace(",", "."));
-    return Number.isFinite(n) ? n : 0;
-  };
-
-  const save = async () => {
-    setError("");
-    if (!name.trim()) {
-      setError("Укажите наименование подрядчика");
-      return;
-    }
-    const body: ContractorPayload = {
-      name: name.trim(),
-      phone: phone.trim() || undefined,
-      note: note.trim() || undefined,
-      salary_type: salaryType,
-      salary_amount: salaryType === "fixed" ? num(salaryAmount) : null,
-      work_percent: salaryType === "percent_work" ? num(workPercent) : null,
-      is_active: isActive,
-    };
-    setBusy(true);
-    try {
-      if (initial) await patchContractor(initial.id, body);
-      else await createContractor(body);
-      show(initial ? "Подрядчик обновлён" : "Подрядчик добавлен", "success");
-      onSaved();
-      onClose();
-    } catch (e) {
-      setError(describeError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <View className="gap-3">
-      {error ? (
-        <Text style={{ color: colors.danger, fontSize: 12.5, fontWeight: "500" }}>
-          {error}
-        </Text>
-      ) : null}
-      <TextField label="Наименование *" value={name} onChangeText={setName} />
-      <TextField
-        label="Телефон"
-        value={phone}
-        onChangeText={setPhone}
-        keyboardType="phone-pad"
-      />
-      <TextField
-        label="Комментарий"
-        value={note}
-        onChangeText={setNote}
-        multiline
-      />
-      <View>
-        <Text
-          className="mb-1.5"
-          style={{ color: colors.inkMuted, fontSize: 12, fontWeight: "500" }}
-        >
-          Оплата
-        </Text>
-        <View className="flex-row flex-wrap gap-1.5">
-          {SALARY_TYPES.map((t) => (
-            <Chip
-              key={t.id}
-              title={t.label}
-              active={salaryType === t.id}
-              onPress={() => setSalaryType(t.id)}
-            />
-          ))}
-        </View>
-      </View>
-      {salaryType === "fixed" ? (
-        <MoneyField
-          value={salaryAmount}
-          onChangeText={setSalaryAmount}
-          placeholder="Сумма за работу"
-          className="rounded-xl px-4 py-3 text-base"
-          style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
-        />
-      ) : (
-        <MoneyField
-          value={workPercent}
-          onChangeText={setWorkPercent}
-          placeholder="Процент от 0 до 100"
-          className="rounded-xl px-4 py-3 text-base"
-          style={{ backgroundColor: colors.surfaceSubtle, color: colors.ink }}
-        />
-      )}
-      <View className="flex-row items-center justify-between">
-        <Text style={{ color: colors.ink, fontSize: 14, fontWeight: "500" }}>
-          Активен
-        </Text>
-        <Switch
-          value={isActive}
-          onValueChange={setIsActive}
-          trackColor={{ false: colors.line, true: colors.brand }}
-        />
-      </View>
-      <Button
-        title={initial ? "Сохранить" : "Добавить"}
-        onPress={() => void save()}
-        loading={busy}
-      />
-    </View>
-  );
-}
-
 export function ContractorsScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { show } = useToast();
+  const { user } = useSession();
+  const permissionCodes = usePermissionCodes();
+  const canManage = canAccessSection(user, permissionCodes, "settings");
   const [query, setQuery] = useState("");
   const [rows, setRows] = useState<Contractor[]>([]);
   const [page, setPage] = useState<PageResponse<Contractor> | null>(null);
@@ -190,7 +47,6 @@ export function ContractorsScreen({ navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [stale, setStale] = useState<number | null>(null);
-  const [editing, setEditing] = useState<Contractor | "new" | null>(null);
   const offsetRef = useRef(0);
   const hasMoreRef = useRef(false);
   const [hasMore, setHasMore] = useState(false);
@@ -222,6 +78,13 @@ export function ContractorsScreen({ navigation }: Props) {
     return () => clearTimeout(t);
   }, [query]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // После редактирования на экране подрядчика список обновляется при возврате.
+  useFocusEffect(
+    useCallback(() => {
+      void load(true);
+    }, [load]),
+  );
+
   const loadMore = async () => {
     if (loadingMore || !hasMoreRef.current) return;
     setLoadingMore(true);
@@ -244,24 +107,26 @@ export function ContractorsScreen({ navigation }: Props) {
   };
 
   return (
-    <Screen scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
       <View className="flex-row justify-end">
-        <Pressable
-          onPress={() => setEditing("new")}
-          hitSlop={8}
-          className="items-center justify-center"
-          style={{
-            width: 34,
-            height: 34,
-            borderRadius: 17,
-            backgroundColor: colors.surface,
-            borderWidth: 1,
-            borderColor: colors.line,
-          }}
-          accessibilityLabel="Добавить подрядчика"
-        >
-          <Plus size={18} color={colors.brand} />
-        </Pressable>
+        {canManage ? (
+          <Pressable
+            onPress={() => navigation.navigate("ContractorDetail", undefined)}
+            hitSlop={8}
+            className="items-center justify-center"
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
+            accessibilityLabel="Добавить подрядчика"
+          >
+            <Plus size={18} color={colors.brand} />
+          </Pressable>
+        ) : null}
       </View>
 
       <View className="mt-3">
@@ -291,14 +156,14 @@ export function ContractorsScreen({ navigation }: Props) {
           <EmptyState
             title="Подрядчики не добавлены"
             subtitle="Добавьте поставщиков и внешних исполнителей"
-            actionTitle="Добавить подрядчика"
-            onAction={() => setEditing("new")}
+            actionTitle={canManage ? "Добавить подрядчика" : undefined}
+            onAction={canManage ? () => navigation.navigate("ContractorDetail", undefined) : undefined}
           />
         ) : (
           rows.map((c) => (
             <Pressable
               key={c.id}
-              onPress={() => setEditing(c)}
+              onPress={canManage ? () => navigation.navigate("ContractorDetail", { contractor: c }) : undefined}
               className="flex-row items-center px-3"
               style={{
                 minHeight: 64,
@@ -365,7 +230,11 @@ export function ContractorsScreen({ navigation }: Props) {
               <ActivityIndicator color={colors.brand} />
             ) : (
               <Text
-                style={{ color: colors.brand, fontSize: 13.5, fontWeight: "700" }}
+                style={{
+                  color: colors.brand,
+                  fontSize: 13.5,
+                  fontWeight: "700",
+                }}
               >
                 Показать ещё{page ? ` (${rows.length}/${page.total})` : ""}
               </Text>
@@ -374,19 +243,6 @@ export function ContractorsScreen({ navigation }: Props) {
         ) : null}
       </ScrollView>
 
-      <Sheet
-        visible={editing !== null}
-        title={editing === "new" ? "Новый подрядчик" : "Подрядчик"}
-        onClose={() => setEditing(null)}
-      >
-        {editing !== null ? (
-          <ContractorForm
-            initial={editing === "new" ? null : editing}
-            onClose={() => setEditing(null)}
-            onSaved={() => void load(true)}
-          />
-        ) : null}
-      </Sheet>
     </Screen>
   );
 }

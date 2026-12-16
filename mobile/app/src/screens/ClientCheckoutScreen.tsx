@@ -200,7 +200,7 @@ export function ClientCheckoutScreen() {
 
   if (placedOrder != null) {
     return (
-      <Screen>
+      <Screen underHeader>
         <View
           className="items-center px-6 py-10"
           style={{
@@ -235,7 +235,7 @@ export function ClientCheckoutScreen() {
 
   if (cartLoading) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <SkeletonRows count={4} />
       </Screen>
     );
@@ -243,7 +243,7 @@ export function ClientCheckoutScreen() {
 
   if (items.length === 0) {
     return (
-      <Screen>
+      <Screen underHeader>
         <Text className="py-10 text-center text-sm" style={{ color: colors.inkMuted }}>
           Корзина пуста — добавьте запчасти перед оформлением.
         </Text>
@@ -259,7 +259,7 @@ export function ClientCheckoutScreen() {
     ) : null;
 
   return (
-    <Screen>
+    <Screen underHeader>
       <DetailHeader
         title="Оформление заказа"
         subtitle={

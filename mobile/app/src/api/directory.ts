@@ -316,3 +316,21 @@ export async function disconnectCaldav() {
   await apiSend("DELETE", "/autoservice/calendar-sync");
   await invalidateEntities(["calendar-sync"]);
 }
+
+export interface InnLookupResult {
+  found: boolean;
+  kind?: string;
+  name?: string;
+  inn?: string;
+  kpp?: string;
+  ogrn?: string;
+  address?: string;
+  director?: string;
+  status?: string;
+}
+
+/** Поиск реквизитов контрагента по ИНН (checko.ru через backend). */
+export async function lookupPartyByInn(inn: string): Promise<InnLookupResult> {
+  const digits = inn.replace(/\D/g, "");
+  return apiGet<InnLookupResult>(`/checko/company-by-inn?inn=${digits}`);
+}

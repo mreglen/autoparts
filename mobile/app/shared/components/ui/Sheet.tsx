@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/immutability, react-hooks/set-state-in-effect, react-hooks/refs, react-hooks/exhaustive-deps -- Reanimated shared values и синхронизация sheet с visible/keyboard требуют императивных присваиваний */
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   useAnimatedStyle,
@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useTheme } from "../../theme/useTheme";
+import { useIsTablet } from "../../utils/useIsTablet";
 import { AppText as Text } from "./index";
 
 interface SheetProps {
@@ -26,12 +27,15 @@ const SNAP_THRESHOLD = 60; // px свайпа для переключения с
 export function Sheet({ visible, title, onClose, children }: SheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // На планшете шторка не растягивается на весь широкий экран — центрируем колонкой.
+  const isTablet = useIsTablet();
   const translateY = useSharedValue(0);
   const [expanded, setExpanded] = useState(false);
   const [sheetHeight, setSheetHeight] = useState(0);
   const panStart = useRef(0);
 
-  const maxHeight = 800 - insets.top - 24;
+  const windowHeight = useWindowDimensions().height;
+  const maxHeight = windowHeight - insets.top - 24;
   const collapsedOffset = Math.max(0, sheetHeight - PEEK_HEIGHT);
 
   const panResponder = PanResponder.create({
@@ -82,7 +86,8 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
   // Сброс при открытии/закрытии
   useEffect(() => {
     if (visible) {
-      setExpanded(false);
+      // Все шторки открываются сразу развёрнутыми; свернуть можно свайпом вниз
+      setExpanded(true);
       setSheetHeight(0);
       translateY.value = withSpring(0);
     } else {
@@ -97,8 +102,8 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
       setExpanded(true);
     });
     const hide = Keyboard.addListener("keyboardDidHide", () => {
-      translateY.value = withSpring(collapsedOffset);
-      setExpanded(false);
+      translateY.value = withSpring(0);
+      setExpanded(true);
     });
     return () => {
       show.remove();
@@ -129,6 +134,9 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
               paddingTop: 12,
               paddingBottom: insets.bottom + 16,
               maxHeight,
+              width: "100%",
+              maxWidth: isTablet ? 560 : undefined,
+              alignSelf: "center",
             },
             animatedStyle,
           ]}

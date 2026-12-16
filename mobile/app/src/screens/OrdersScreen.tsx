@@ -271,7 +271,6 @@ export function OrdersScreen() {
     <Screen scroll={false}>
       <ScreenHeader
         title="Заказ-наряды"
-        subtitle="Активные заказы, оплата и рабочие зоны"
         right={
           <View className="ml-3 mt-1 flex-row items-center gap-2">
             {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}

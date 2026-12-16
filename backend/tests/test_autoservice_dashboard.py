@@ -9,7 +9,10 @@ if "fcntl" not in sys.modules:
 
 import app.models  # noqa: F401
 
-from app.routers.autoservice_dashboard import get_autoservice_dashboard_summary
+from app.routers.autoservice_dashboard import (
+    _inspections_own_only,
+    get_autoservice_dashboard_summary,
+)
 
 MOD = "app.routers.autoservice_dashboard"
 
@@ -113,6 +116,23 @@ class DashboardSummaryTests(unittest.TestCase):
         self.assertIsNotNone(result.payroll_month)
         self.assertEqual(result.payroll_month.total, Decimal("4200.00"))
         self.assertEqual(result.payroll_month.completed_orders, 4)
+
+    def test_employee_gets_personal_block_and_counters(self):
+        result = _call("own", codes={"autoservice.orders.own"})
+
+        self.assertIsNotNone(result.employee)
+        self.assertEqual(result.my_active_orders, 0)
+        self.assertEqual(result.my_in_progress_orders, 0)
+        self.assertEqual(result.my_completed_today, 0)
+
+    def test_inspections_own_does_not_restrict_bypass_roles(self):
+        db = _db()
+        with patch(
+            f"{MOD}.has_autoservice_permission", return_value=True
+        ):
+            self.assertTrue(_inspections_own_only(db, _user()))
+            self.assertFalse(_inspections_own_only(db, _user(is_director=True)))
+            self.assertFalse(_inspections_own_only(db, _user(is_admin=True)))
 
 
 if __name__ == "__main__":

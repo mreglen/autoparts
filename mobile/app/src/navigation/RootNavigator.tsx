@@ -14,10 +14,11 @@ import { ActivityIndicator, AppState, View } from "react-native";
 
 import { canAccessSection } from "../auth/access";
 import { canUseApp } from "@sg/shared/auth/appKind";
-import { currentPermissionCodes } from "../auth/permissions";
+import { usePermissionCodes } from "../auth/permissions";
 import { useAppRole } from "../auth/roles";
 import { useSession } from "../auth/session";
 import { WrongAppScreen } from "@sg/shared/screens/WrongAppScreen";
+import { withSectionAccess } from "../components/SectionAccessGate";
 import { OrderDetailScreen } from "../screens/OrderDetailScreen";
 import { OrderFormScreen } from "../screens/OrderFormScreen";
 import { OrdersScreen } from "../screens/OrdersScreen";
@@ -36,6 +37,7 @@ import { ClientOrderScreen } from "../screens/ClientOrderScreen";
 import { ClientVehicleScreen } from "../screens/ClientVehicleScreen";
 import { ClientVehicleFormScreen } from "../screens/ClientVehicleFormScreen";
 import { ClientPartDetailScreen } from "../screens/ClientPartDetailScreen";
+import { ClientUsedPartScreen } from "../screens/ClientUsedPartScreen";
 import { ClientVinScreen } from "../screens/ClientVinScreen";
 import { ClientVinCatalogScreen } from "../screens/ClientVinCatalogScreen";
 import { ClientVinCategoryScreen } from "../screens/ClientVinCategoryScreen";
@@ -53,16 +55,20 @@ import { SearchScreen } from "../screens/SearchScreen";
 import { SectionScreen } from "../screens/SectionScreen";
 import { TodayScreen } from "../screens/TodayScreen";
 import { WarehouseScreen } from "../screens/WarehouseScreen";
+import { PickupVerifyScreen } from "../screens/PickupVerifyScreen";
 import { FinanceScreen } from "../screens/FinanceScreen";
 import { ReportsScreen } from "../screens/ReportsScreen";
 import { ClientsScreen } from "../screens/ClientsScreen";
 import { ClientDetailScreen } from "../screens/ClientDetailScreen";
 import { EmployeesScreen } from "../screens/EmployeesScreen";
+import { EmployeeDetailScreen } from "../screens/EmployeeDetailScreen";
+import { ContractorDetailScreen } from "../screens/ContractorDetailScreen";
 import { ContractorsScreen } from "../screens/ContractorsScreen";
 import { ExpenseArticlesScreen } from "../screens/ExpenseArticlesScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
 import { useTheme } from "../theme/useTheme";
-import { TabBar } from "@sg/shared/components/ui";
+import { SideBar, TabBar } from "@sg/shared/components/ui";
+import { SIDEBAR_WIDTH, useIsTablet } from "@sg/shared/utils/useIsTablet";
 import {
   connect as connectChatSocket,
   disconnect as disconnectChatSocket,
@@ -86,6 +92,119 @@ function MoreTabScreen() {
   return <MoreScreen />;
 }
 
+const TodayAccessScreen = withSectionAccess(
+  TodayScreen,
+  "dashboard",
+  "Сегодня",
+);
+const SearchAccessScreen = withSectionAccess(SearchScreen, "search", "Поиск");
+const BookingsAccessScreen = withSectionAccess(
+  BookingsTabScreen,
+  "inspections",
+  "Записи",
+);
+const OrdersAccessScreen = withSectionAccess(
+  OrdersTabScreen,
+  "orders",
+  "Заказы",
+);
+const PlannerAccessScreen = withSectionAccess(
+  PlannerTabScreen,
+  "planner",
+  "Планировщик",
+);
+const ChatsAccessScreen = withSectionAccess(ChatsScreen, "chat", "Чаты");
+const WarehouseAccessScreen = withSectionAccess(
+  WarehouseScreen,
+  "warehouse",
+  "Склад",
+);
+const FinanceAccessScreen = withSectionAccess(
+  FinanceScreen,
+  "finance",
+  "Финансы",
+);
+const ReportsAccessScreen = withSectionAccess(
+  ReportsScreen,
+  "reports",
+  "Отчёты",
+);
+const ClientsAccessScreen = withSectionAccess(
+  ClientsScreen,
+  "clients",
+  "Клиенты",
+);
+const ClientDetailAccessScreen = withSectionAccess(
+  ClientDetailScreen,
+  "clients",
+  "Клиент",
+);
+const EmployeesAccessScreen = withSectionAccess(
+  EmployeesScreen,
+  "service-employees",
+  "Сотрудники",
+);
+const EmployeeDetailAccessScreen = withSectionAccess(
+  EmployeeDetailScreen,
+  "service-employees",
+  "Сотрудник",
+);
+const ContractorsAccessScreen = withSectionAccess(
+  ContractorsScreen,
+  "service-contractors",
+  "Подрядчики",
+);
+const ContractorDetailAccessScreen = withSectionAccess(
+  ContractorDetailScreen,
+  "service-contractors",
+  "Подрядчик",
+);
+const ExpenseArticlesAccessScreen = withSectionAccess(
+  ExpenseArticlesScreen,
+  "expense-articles",
+  "Статьи расходов",
+);
+const SettingsAccessScreen = withSectionAccess(
+  SettingsScreen,
+  "settings",
+  "Настройки",
+);
+const BookingDetailAccessScreen = withSectionAccess(
+  BookingDetailScreen,
+  "inspections",
+  "Запись на осмотр",
+);
+const BookingFormAccessScreen = withSectionAccess(
+  BookingFormScreen,
+  "inspections",
+  "Новая запись",
+);
+const OrderDetailAccessScreen = withSectionAccess(
+  OrderDetailScreen,
+  "orders",
+  "Заказ-наряд",
+);
+const OrderFormAccessScreen = withSectionAccess(
+  OrderFormScreen,
+  "order-form",
+  "Заказ-наряд",
+);
+const ChatThreadAccessScreen = withSectionAccess(
+  ChatThreadScreen,
+  "chat",
+  "Чат",
+);
+const NewClientChatAccessScreen = withSectionAccess(
+  NewClientChatScreen,
+  "chat",
+  "Написать клиенту",
+);
+const ClientHistoryAccessScreen = withSectionAccess(
+  ClientHistoryScreen,
+  "clients",
+  "История ремонтов",
+);
+
 const TAB_SECTIONS: Record<string, string> = {
   Today: "dashboard",
   Bookings: "inspections",
@@ -96,7 +215,8 @@ const TAB_SECTIONS: Record<string, string> = {
 
 function Tabs() {
   const { user } = useSession();
-  const codes = currentPermissionCodes();
+  const codes = usePermissionCodes();
+  const isTablet = useIsTablet();
   const allowed = (name: string) =>
     canAccessSection(user, codes, TAB_SECTIONS[name] ?? "dashboard");
   const initial = (
@@ -106,12 +226,15 @@ function Tabs() {
   return (
     <Tab.Navigator
       initialRouteName={initial}
-      tabBar={(props) => <TabBar {...props} />}
-      screenOptions={{ headerShown: false }}
+      tabBar={(props) => (isTablet ? <SideBar {...props} /> : <TabBar {...props} />)}
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: isTablet ? { marginLeft: SIDEBAR_WIDTH } : undefined,
+      }}
     >
       <Tab.Screen
         name="Today"
-        component={TodayScreen}
+        component={TodayAccessScreen}
         options={{
           title: "Сегодня",
           tabBarButton: allowed("Today") ? undefined : () => null,
@@ -122,7 +245,7 @@ function Tabs() {
       />
       <Tab.Screen
         name="Bookings"
-        component={BookingsTabScreen}
+        component={BookingsAccessScreen}
         options={{
           title: "Записи",
           tabBarButton: allowed("Bookings") ? undefined : () => null,
@@ -133,7 +256,7 @@ function Tabs() {
       />
       <Tab.Screen
         name="Orders"
-        component={OrdersTabScreen}
+        component={OrdersAccessScreen}
         options={{
           title: "Заказы",
           tabBarButton: allowed("Orders") ? undefined : () => null,
@@ -144,7 +267,7 @@ function Tabs() {
       />
       <Tab.Screen
         name="Planner"
-        component={PlannerTabScreen}
+        component={PlannerAccessScreen}
         options={{
           title: "План",
           tabBarButton: allowed("Planner") ? undefined : () => null,
@@ -155,7 +278,7 @@ function Tabs() {
       />
       <Tab.Screen
         name="Chats"
-        component={ChatsScreen}
+        component={ChatsAccessScreen}
         options={{
           title: "Чаты",
           tabBarButton: allowed("Chats") ? undefined : () => null,
@@ -254,47 +377,62 @@ export function RootNavigator() {
               />
               <Stack.Screen
                 name="Warehouse"
-                component={WarehouseScreen}
+                component={WarehouseAccessScreen}
                 options={{ title: "Склад" }}
               />
               <Stack.Screen
+                name="PickupVerify"
+                component={PickupVerifyScreen}
+                options={{ title: "Выдача заказа" }}
+              />
+              <Stack.Screen
                 name="Finance"
-                component={FinanceScreen}
+                component={FinanceAccessScreen}
                 options={{ title: "Финансы" }}
               />
               <Stack.Screen
                 name="Reports"
-                component={ReportsScreen}
+                component={ReportsAccessScreen}
                 options={{ title: "Отчёты" }}
               />
               <Stack.Screen
                 name="Clients"
-                component={ClientsScreen}
+                component={ClientsAccessScreen}
                 options={{ title: "Клиенты" }}
               />
               <Stack.Screen
                 name="ClientDetail"
-                component={ClientDetailScreen}
+                component={ClientDetailAccessScreen}
                 options={{ title: "Клиент" }}
               />
               <Stack.Screen
                 name="Employees"
-                component={EmployeesScreen}
+                component={EmployeesAccessScreen}
                 options={{ title: "Сотрудники" }}
               />
               <Stack.Screen
+                name="EmployeeDetail"
+                component={EmployeeDetailAccessScreen}
+                options={{ title: "Сотрудник" }}
+              />
+              <Stack.Screen
                 name="Contractors"
-                component={ContractorsScreen}
+                component={ContractorsAccessScreen}
                 options={{ title: "Подрядчики" }}
               />
               <Stack.Screen
+                name="ContractorDetail"
+                component={ContractorDetailAccessScreen}
+                options={{ title: "Подрядчик" }}
+              />
+              <Stack.Screen
                 name="ExpenseArticles"
-                component={ExpenseArticlesScreen}
+                component={ExpenseArticlesAccessScreen}
                 options={{ title: "Статьи расходов" }}
               />
               <Stack.Screen
                 name="Settings"
-                component={SettingsScreen}
+                component={SettingsAccessScreen}
                 options={{ title: "Настройки" }}
               />
               <Stack.Screen
@@ -304,27 +442,27 @@ export function RootNavigator() {
               />
               <Stack.Screen
                 name="Search"
-                component={SearchScreen}
+                component={SearchAccessScreen}
                 options={{ title: "Поиск" }}
               />
               <Stack.Screen
                 name="BookingDetail"
-                component={BookingDetailScreen}
+                component={BookingDetailAccessScreen}
                 options={{ title: "Запись на осмотр" }}
               />
               <Stack.Screen
                 name="BookingNew"
-                component={BookingFormScreen}
+                component={BookingFormAccessScreen}
                 options={{ title: "Новая запись" }}
               />
               <Stack.Screen
                 name="OrderDetail"
-                component={OrderDetailScreen}
+                component={OrderDetailAccessScreen}
                 options={{ title: "Заказ-наряд" }}
               />
               <Stack.Screen
                 name="OrderForm"
-                component={OrderFormScreen}
+                component={OrderFormAccessScreen}
                 options={({ route }) => ({
                   title: route.params?.orderId
                     ? "Редактирование заказ-наряда"
@@ -333,7 +471,7 @@ export function RootNavigator() {
               />
               <Stack.Screen
                 name="ClientHistory"
-                component={ClientHistoryScreen}
+                component={ClientHistoryAccessScreen}
                 options={{ title: "История ремонтов" }}
               />
               <Stack.Screen
@@ -353,17 +491,19 @@ export function RootNavigator() {
               />
               <Stack.Screen
                 name="Chats"
-                component={ChatsScreen}
+                component={ChatsAccessScreen}
                 options={{ title: "Сообщения" }}
               />
               <Stack.Screen
                 name="ChatThread"
-                component={ChatThreadScreen}
-                options={({ route }) => ({ title: route.params.title || "Чат" })}
+                component={ChatThreadAccessScreen}
+                options={({ route }) => ({
+                  title: route.params.title || "Чат",
+                })}
               />
               <Stack.Screen
                 name="NewClientChat"
-                component={NewClientChatScreen}
+                component={NewClientChatAccessScreen}
                 options={{ title: "Написать клиенту" }}
               />
               <Stack.Screen
@@ -389,6 +529,11 @@ export function RootNavigator() {
                 name="ClientPartDetail"
                 component={ClientPartDetailScreen}
                 options={{ title: "Запчасть" }}
+              />
+              <Stack.Screen
+                name="ClientUsedPart"
+                component={ClientUsedPartScreen}
+                options={{ title: "Запчасть б/у" }}
               />
               <Stack.Screen
                 name="ClientVin"

@@ -7,6 +7,7 @@ import {
   MessageCircle,
   Pencil,
   Phone,
+  Trash2,
   XCircle,
 } from "lucide-react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -27,10 +28,14 @@ import {
   type OrderDetail,
   type OrderPayment,
 } from "../api/orders";
-import { createOrderPayment } from "../api/finance";
+import {
+  cancelFinanceReceipt,
+  createOrderPayment,
+  updateFinanceReceipt,
+} from "../api/finance";
 import { openAutoserviceClientChat } from "../api/chats";
 import { PERM, hasPermission } from "../auth/access";
-import { currentPermissionCodes } from "../auth/permissions";
+import { usePermissionCodes } from "../auth/permissions";
 import { useSession } from "../auth/session";
 import { describeError } from "../api/errors";
 import {
@@ -184,7 +189,7 @@ export function OrderDetailScreen({ route }: Props) {
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { id } = route.params;
-  const codes = currentPermissionCodes();
+  const codes = usePermissionCodes();
   const canFullOrders = hasPermission(user, codes, PERM.orders);
   const canChat = hasPermission(user, codes, PERM.chat);
 
@@ -204,6 +209,11 @@ export function OrderDetailScreen({ route }: Props) {
   const [payAmount, setPayAmount] = useState("");
   const [payDate, setPayDate] = useState(() => toIsoDate(new Date()));
   const [payBusy, setPayBusy] = useState(false);
+  const [payEditingId, setPayEditingId] = useState<number | null>(null);
+  const [payCancelTarget, setPayCancelTarget] = useState<OrderPayment | null>(
+    null,
+  );
+  const [payCancelBusy, setPayCancelBusy] = useState(false);
   const [chatConfirm, setChatConfirm] = useState(false);
   const [chatBusy, setChatBusy] = useState(false);
 
@@ -284,6 +294,7 @@ export function OrderDetailScreen({ route }: Props) {
   };
 
   const openPaySheet = () => {
+    setPayEditingId(null);
     setPayAmount(
       order?.remaining_amount != null
         ? String(Number(order.remaining_amount))
@@ -294,6 +305,34 @@ export function OrderDetailScreen({ route }: Props) {
     setPaySheet(true);
   };
 
+  const openEditPayment = (p: OrderPayment) => {
+    setPayEditingId(p.id);
+    setPayAmount(String(Number(p.amount)));
+    setPayMethod(
+      p.method === "card" || p.method === "bank" ? p.method : "cash",
+    );
+    setPayDate(p.paid_at ? String(p.paid_at).slice(0, 10) : toIsoDate(new Date()));
+    setPaySheet(true);
+  };
+
+  const confirmCancelPayment = async () => {
+    if (!payCancelTarget) return;
+    setPayCancelBusy(true);
+    try {
+      await cancelFinanceReceipt(payCancelTarget.id);
+      show("Оплата отменена", "success");
+      setPayCancelTarget(null);
+      await load();
+      fetchOrderPayments(id)
+        .then(setPayments)
+        .catch(() => {});
+    } catch (e) {
+      show(describeError(e), "error");
+    } finally {
+      setPayCancelBusy(false);
+    }
+  };
+
   const submitPayment = async () => {
     const amount = Number(String(payAmount).replace(",", "."));
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -302,12 +341,21 @@ export function OrderDetailScreen({ route }: Props) {
     }
     setPayBusy(true);
     try {
-      await createOrderPayment(id, {
-        method: payMethod,
-        amount,
-        paid_at: payDate || undefined,
-      });
-      show("Оплата добавлена", "success");
+      if (payEditingId) {
+        await updateFinanceReceipt(payEditingId, {
+          method: payMethod,
+          amount,
+          paid_at: payDate || undefined,
+        });
+        show("Оплата обновлена", "success");
+      } else {
+        await createOrderPayment(id, {
+          method: payMethod,
+          amount,
+          paid_at: payDate || undefined,
+        });
+        show("Оплата добавлена", "success");
+      }
       setPaySheet(false);
       await load();
       fetchOrderPayments(id)
@@ -322,7 +370,7 @@ export function OrderDetailScreen({ route }: Props) {
 
   if (loading) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <DetailHeader
           title="Заказ-наряд"
         />
@@ -335,7 +383,7 @@ export function OrderDetailScreen({ route }: Props) {
 
   if (!order) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <DetailHeader
           title="Заказ-наряд"
         />
@@ -418,7 +466,7 @@ export function OrderDetailScreen({ route }: Props) {
   );
 
   return (
-    <Screen contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader contentContainerStyle={{ paddingTop: 8 }}>
       <DetailHeader
         title={order.order_number ? `№${order.order_number}` : `#${order.id}`}
         subtitle={order.client?.name ?? "—"}
@@ -755,6 +803,26 @@ export function OrderDetailScreen({ route }: Props) {
                   >
                     {formatMoney(p.amount)}
                   </Text>
+                  {!p.is_cancelled ? (
+                    <View className="flex-row">
+                      <Pressable
+                        onPress={() => openEditPayment(p)}
+                        hitSlop={8}
+                        className="p-1.5"
+                        accessibilityLabel="Редактировать оплату"
+                      >
+                        <Pencil size={15} color={colors.brand} />
+                      </Pressable>
+                      <Pressable
+                        onPress={() => setPayCancelTarget(p)}
+                        hitSlop={8}
+                        className="p-1.5"
+                        accessibilityLabel="Отменить оплату"
+                      >
+                        <Trash2 size={15} color={colors.danger} />
+                      </Pressable>
+                    </View>
+                  ) : null}
                 </View>
               ))
             )}
@@ -840,7 +908,7 @@ export function OrderDetailScreen({ route }: Props) {
 
       <Sheet
         visible={paySheet}
-        title="Новая оплата"
+        title={payEditingId ? "Редактировать оплату" : "Новая оплата"}
         onClose={() => setPaySheet(false)}
       >
         <View className="gap-3">
@@ -877,12 +945,32 @@ export function OrderDetailScreen({ route }: Props) {
             onChangeText={setPayDate}
           />
           <Button
-            title={payBusy ? "Сохранение…" : "Добавить оплату"}
+            title={
+              payBusy
+                ? "Сохранение…"
+                : payEditingId
+                  ? "Сохранить изменения"
+                  : "Добавить оплату"
+            }
             onPress={() => void submitPayment()}
             loading={payBusy}
           />
         </View>
       </Sheet>
+
+      <ConfirmDialog
+        visible={!!payCancelTarget}
+        title="Отменить оплату?"
+        message={
+          payCancelTarget
+            ? `${PAYMENT_METHOD_LABELS[payCancelTarget.method as "cash" | "card" | "bank"] ?? payCancelTarget.method} · №${payCancelTarget.sequential_number} · ${formatMoney(payCancelTarget.amount)}`
+            : undefined
+        }
+        confirmLabel={payCancelBusy ? "Отмена…" : "Отменить оплату"}
+        destructive
+        onConfirm={() => void confirmCancelPayment()}
+        onCancel={() => setPayCancelTarget(null)}
+      />
     </Screen>
   );
 }

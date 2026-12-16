@@ -120,7 +120,7 @@ export function ClientVinCatalogScreen() {
   const canSearch = features?.has_fulltextsearch === true;
 
   return (
-    <Screen>
+    <Screen underHeader>
       <DetailHeader
         title={vinVehicleTitle(vehicle)}
         subtitle={vehicle.vin ? `VIN ${vehicle.vin}` : undefined}

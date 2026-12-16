@@ -5,6 +5,9 @@ import type { SessionUser } from "./session";
 
 export const PERM = {
   planner: "autoservice.planner",
+  plannerView: "autoservice.planner.view",
+  plannerEdit: "autoservice.planner.edit",
+  plannerCaldav: "autoservice.planner.caldav",
   orders: "autoservice.orders",
   ordersOwn: "autoservice.orders.own",
   warehouse: "autoservice.warehouse",
@@ -13,14 +16,25 @@ export const PERM = {
   clients: "autoservice.clients",
   inspections: "autoservice.inspections",
   inspectionsConfirm: "autoservice.inspections.confirm",
+  inspectionsOwn: "autoservice.inspections.own",
+  inspectionsAssignZones: "autoservice.inspections.assign_zones",
+  inspectionsCalendarCreate: "autoservice.inspections.calendar_create",
   chat: "autoservice.chat",
   settings: "autoservice.settings",
   markup: "autoservice.markup",
 } as const;
 
 export const ORDERS_CODES = [PERM.orders, PERM.ordersOwn] as const;
+const DIRECTORY_CODES = [PERM.orders, PERM.planner, PERM.settings] as const;
+const EXPENSE_ARTICLE_CODES = [
+  PERM.finance,
+  PERM.reports,
+  PERM.settings,
+] as const;
 
-/** Разделы автосервиса → коды прав (как AUTOSERVICE_SECTION_PERMISSION на вебе). */
+/** Разделы автосервиса → коды прав (как AUTOSERVICE_SECTION_PERMISSION на вебе).
+ *  Отдельные «service-*» нужны потому, что справочники исполнителей/подрядчиков
+ *  backend отдаёт только при полном orders/planner/settings, но не при orders.own. */
 export const SECTION_CODES: Record<string, readonly string[]> = {
   planner: [PERM.planner],
   orders: ORDERS_CODES,
@@ -33,6 +47,16 @@ export const SECTION_CODES: Record<string, readonly string[]> = {
   warehouse: [PERM.warehouse],
   settings: [PERM.settings],
   chat: [PERM.chat],
+  search: [
+    PERM.clients,
+    PERM.orders,
+    PERM.ordersOwn,
+    PERM.inspections,
+    PERM.warehouse,
+  ],
+  "service-employees": DIRECTORY_CODES,
+  "service-contractors": DIRECTORY_CODES,
+  "expense-articles": EXPENSE_ARTICLE_CODES,
   dashboard: [
     PERM.planner,
     PERM.orders,
@@ -45,6 +69,21 @@ export const SECTION_CODES: Record<string, readonly string[]> = {
     PERM.settings,
   ],
 };
+
+/** Права, которые сами по себе дают рабочий раздел. Ограничивающий
+ * inspections.own сюда не входит: без базового inspections он не открывает экран. */
+const MODIFIER_PERMISSION_CODES: readonly string[] = [
+  PERM.plannerView,
+  PERM.plannerEdit,
+  PERM.plannerCaldav,
+  PERM.inspectionsOwn,
+  PERM.inspectionsAssignZones,
+  PERM.inspectionsCalendarCreate,
+  PERM.markup,
+];
+const ACCESS_PERMISSION_CODES = Object.values(PERM).filter(
+  (code) => !MODIFIER_PERMISSION_CODES.includes(code),
+);
 
 export function hasBypass(user: SessionUser | null): boolean {
   return Boolean(user?.isAdmin || user?.isDirector || user?.isSeller);
@@ -65,6 +104,9 @@ export function canAccessSection(
   codes: readonly string[],
   section: string,
 ): boolean {
+  // Как на вебе: персональная зарплата — только для сотрудника-исполнителя,
+  // роли с полным bypass туда не пускаются (их зарплаты живут в отчётах).
+  if (section === "payroll" && hasBypass(user)) return false;
   const required = SECTION_CODES[section];
   if (!required) return hasAnyPermission(user, codes);
   return required.some((code) => hasPermission(user, codes, code));
@@ -76,5 +118,5 @@ export function hasAnyPermission(
 ): boolean {
   if (hasBypass(user)) return true;
   if (!user?.isEmployee) return false;
-  return Object.values(PERM).some((code) => codes.includes(code));
+  return ACCESS_PERMISSION_CODES.some((code) => codes.includes(code));
 }

@@ -164,7 +164,7 @@ export function NotificationsScreen() {
     : items;
 
   return (
-    <Screen scroll={false}>
+    <Screen underHeader scroll={false}>
       <View className="flex-row items-center justify-between">
         <Text style={{ color: colors.inkMuted, fontSize: 12.5 }}>
           {unread > 0 ? `Непрочитанных: ${unread}` : "Все прочитаны"}

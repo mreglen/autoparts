@@ -76,7 +76,7 @@ export function ClientVinOffersScreen() {
   };
 
   return (
-    <Screen>
+    <Screen underHeader>
       <DetailHeader
         title={name || "Предложения"}
         subtitle={`OEM ${oem}`}

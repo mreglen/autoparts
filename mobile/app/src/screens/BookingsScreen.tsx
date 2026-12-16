@@ -6,7 +6,6 @@ import {
   ArrowDown,
   ArrowUp,
   Calendar,
-  ChevronRight,
   CloudOff,
   Plus,
 } from "lucide-react-native";
@@ -23,7 +22,6 @@ import {
   Button,
   Chip,
   EmptyState,
-  IconBubble,
   Screen,
   ScreenHeader,
   SearchField,
@@ -132,7 +130,6 @@ export function BookingsScreen() {
     <Screen scroll={false}>
       <ScreenHeader
         title="Записи и осмотры"
-        subtitle="Заявки клиентов и внутренние записи"
         right={
           <View className="ml-3 mt-1 flex-row items-center gap-2">
             {staleAt ? <StaleDataBadge fetchedAt={staleAt} /> : null}
@@ -271,19 +268,16 @@ export function BookingsScreen() {
                 onPress={() =>
                   navigation.navigate("BookingDetail", { id: item.id })
                 }
-                className="flex-row items-center px-3 py-3"
+                className="px-3 py-2.5"
                 style={{
                   backgroundColor: colors.surface,
                   borderWidth: 1,
                   borderColor: colors.line,
                   borderRadius: 17,
-                  minHeight: 64,
                 }}
               >
-                <IconBubble size={40}>
-                  <Calendar size={20} color={colors.brand} />
-                </IconBubble>
-                <View className="ml-3 min-w-0 flex-1">
+                <View className="flex-row items-center">
+                <View className="min-w-0 flex-1">
                   <Text
                     style={{
                       color: colors.ink,
@@ -325,11 +319,7 @@ export function BookingsScreen() {
                   variant={statusBadgeVariant(item.status)}
                   style={{ marginLeft: 8 }}
                 />
-                <ChevronRight
-                  size={18}
-                  color={colors.inkMuted}
-                  style={{ marginLeft: 6 }}
-                />
+                </View>
               </PressableScale>
             ))}
           </View>

@@ -19,6 +19,7 @@ import {
   createClientParty,
   deleteClientParty,
   fetchClientParties,
+  lookupPartyByInn,
   PERSON_TYPE_LABELS,
   updateClient,
   updateClientParty,
@@ -41,6 +42,7 @@ import {
   ConfirmDialog,
   DetailHeader,
   Screen,
+  Sheet,
   TextField,
   useToast,
 } from "../components/ui";
@@ -132,6 +134,7 @@ export function ClientDetailScreen({ route, navigation }: Props) {
   const [partyForm, setPartyForm] = useState<PartyFormState | null>(null);
   const [partyEditingId, setPartyEditingId] = useState<number | null>(null);
   const [partySaving, setPartySaving] = useState(false);
+  const [innLookupBusy, setInnLookupBusy] = useState(false);
   const [partyDeleting, setPartyDeleting] = useState<ClientParty | null>(null);
 
   const loadAux = useCallback(async () => {
@@ -175,12 +178,6 @@ export function ClientDetailScreen({ route, navigation }: Props) {
         phone: form.phone.trim() || undefined,
         email: clean(form.email),
         discount_percent: Number(form.discount.replace(",", ".")) || 0,
-        person_type: form.person_type,
-        legal_name: clean(form.legal_name),
-        address: clean(form.address),
-        inn: clean(form.inn),
-        kpp: form.person_type === "legal" ? clean(form.kpp) : null,
-        ogrn: clean(form.ogrn),
       });
       setClient((prev) => ({
         ...prev,
@@ -195,6 +192,43 @@ export function ClientDetailScreen({ route, navigation }: Props) {
       show(describeError(e), "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const lookupInn = async () => {
+    if (!partyForm) return;
+    const digits = partyForm.inn.replace(/\D/g, "");
+    if (digits.length !== 10 && digits.length !== 12) {
+      show("Введите ИНН: 10 или 12 цифр", "error");
+      return;
+    }
+    setInnLookupBusy(true);
+    try {
+      const result = await lookupPartyByInn(digits);
+      if (!result.found) {
+        show("По этому ИНН ничего не найдено", "info");
+        return;
+      }
+      setPartyForm((f) =>
+        f
+          ? {
+              ...f,
+              legal_name: result.name || f.legal_name,
+              kpp: result.kpp || f.kpp,
+              ogrn: result.ogrn || f.ogrn,
+              address: result.address || f.address,
+              person_type:
+                result.kind === "entrepreneur" || digits.length === 12
+                  ? "ie"
+                  : "legal",
+            }
+          : f,
+      );
+      show("Реквизиты заполнены по ИНН", "success");
+    } catch (e) {
+      show(describeError(e), "error");
+    } finally {
+      setInnLookupBusy(false);
     }
   };
 
@@ -307,7 +341,7 @@ export function ClientDetailScreen({ route, navigation }: Props) {
     !client.phone || client.phone.startsWith("__no_phone_");
 
   return (
-    <Screen>
+    <Screen underHeader>
       <DetailHeader
         title={client.name}
         subtitle={formatClientPhone(client.phone)}
@@ -331,107 +365,7 @@ export function ClientDetailScreen({ route, navigation }: Props) {
         }
       />
 
-      {editing ? (
-        <View className="mt-3">
-          {card(
-            <View className="gap-3">
-              <TextField
-                label="Имя"
-                value={form.name}
-                onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
-              />
-              <TextField
-                label="Телефон"
-                value={form.phone}
-                onChangeText={(v) => setForm((f) => ({ ...f, phone: v }))}
-                keyboardType="phone-pad"
-              />
-              <TextField
-                label="Email"
-                value={form.email}
-                onChangeText={(v) => setForm((f) => ({ ...f, email: v }))}
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-              <TextField
-                label="Скидка, %"
-                value={form.discount}
-                onChangeText={(v) => setForm((f) => ({ ...f, discount: v }))}
-                keyboardType="decimal-pad"
-              />
-              <View>
-                <Text
-                  className="mb-1.5"
-                  style={{ color: colors.inkMuted, fontSize: 12, fontWeight: "500" }}
-                >
-                  Тип
-                </Text>
-                <View className="flex-row flex-wrap gap-2">
-                  {PERSON_TYPES.map((t) => (
-                    <Chip
-                      key={t}
-                      title={PERSON_TYPE_LABELS[t]}
-                      active={form.person_type === t}
-                      onPress={() => setForm((f) => ({ ...f, person_type: t }))}
-                    />
-                  ))}
-                </View>
-              </View>
-              {form.person_type !== "individual" ? (
-                <>
-                  <TextField
-                    label={form.person_type === "ie" ? "ФИО / название ИП" : "Юридическое название"}
-                    value={form.legal_name}
-                    onChangeText={(v) => setForm((f) => ({ ...f, legal_name: v }))}
-                  />
-                  <TextField
-                    label="Адрес"
-                    value={form.address}
-                    onChangeText={(v) => setForm((f) => ({ ...f, address: v }))}
-                  />
-                  <TextField
-                    label="ИНН"
-                    value={form.inn}
-                    onChangeText={(v) => setForm((f) => ({ ...f, inn: v }))}
-                    keyboardType="number-pad"
-                  />
-                  {form.person_type === "legal" ? (
-                    <TextField
-                      label="КПП"
-                      value={form.kpp}
-                      onChangeText={(v) => setForm((f) => ({ ...f, kpp: v }))}
-                      keyboardType="number-pad"
-                    />
-                  ) : null}
-                  <TextField
-                    label="ОГРН"
-                    value={form.ogrn}
-                    onChangeText={(v) => setForm((f) => ({ ...f, ogrn: v }))}
-                    keyboardType="number-pad"
-                  />
-                </>
-              ) : null}
-              <View className="flex-row gap-2">
-                <View className="flex-1">
-                  <Button
-                    title="Сохранить"
-                    onPress={() => void saveClient()}
-                    loading={saving}
-                  />
-                </View>
-                <View className="flex-1">
-                  <Button
-                    variant="secondary"
-                    title="Отмена"
-                    onPress={() => setEditing(false)}
-                  />
-                </View>
-              </View>
-            </View>,
-          )}
-        </View>
-      ) : (
-        <>
+      <>
           <View className="mt-3 flex-row gap-2">
             {!phoneMissing ? (
               <View className="flex-1">
@@ -488,7 +422,6 @@ export function ClientDetailScreen({ route, navigation }: Props) {
             ))}
           </View>
         </>
-      )}
 
       {sectionTitle("Автомобили")}
       {vehicles === null ? (
@@ -544,80 +477,7 @@ export function ClientDetailScreen({ route, navigation }: Props) {
             </View>
           ))}
 
-          {vehicleForm ? (
-            card(
-              <View className="gap-3">
-                <Text
-                  style={{ color: colors.ink, fontSize: 13, fontWeight: "800" }}
-                >
-                  {vehicleForm.id
-                    ? "Редактировать автомобиль"
-                    : "Новый автомобиль"}
-                </Text>
-                <TextField
-                  label="Марка"
-                  value={vehicleForm.make}
-                  onChangeText={(v) =>
-                    setVehicleForm((f) => (f ? { ...f, make: v } : f))
-                  }
-                />
-                <TextField
-                  label="Модель"
-                  value={vehicleForm.model}
-                  onChangeText={(v) =>
-                    setVehicleForm((f) => (f ? { ...f, model: v } : f))
-                  }
-                />
-                <View className="flex-row gap-2">
-                  <View className="flex-1">
-                    <TextField
-                      label="Год"
-                      value={vehicleForm.year}
-                      onChangeText={(v) =>
-                        setVehicleForm((f) => (f ? { ...f, year: v } : f))
-                      }
-                      keyboardType="number-pad"
-                    />
-                  </View>
-                  <View className="flex-1">
-                    <TextField
-                      label="Госномер"
-                      value={vehicleForm.plate}
-                      onChangeText={(v) =>
-                        setVehicleForm((f) => (f ? { ...f, plate: v } : f))
-                      }
-                      autoCapitalize="characters"
-                    />
-                  </View>
-                </View>
-                <TextField
-                  label="VIN"
-                  value={vehicleForm.vin}
-                  onChangeText={(v) =>
-                    setVehicleForm((f) => (f ? { ...f, vin: v } : f))
-                  }
-                  autoCapitalize="characters"
-                />
-                <View className="flex-row gap-2">
-                  <View className="flex-1">
-                    <Button
-                      title="Сохранить"
-                      onPress={() => void saveVehicle()}
-                      loading={vehicleSaving}
-                    />
-                  </View>
-                  <View className="flex-1">
-                    <Button
-                      variant="secondary"
-                      title="Отмена"
-                      onPress={() => setVehicleForm(null)}
-                    />
-                  </View>
-                </View>
-              </View>,
-            )
-          ) : (
-            <Pressable
+          <Pressable
               onPress={() =>
                 setVehicleForm({
                   id: null,
@@ -644,7 +504,6 @@ export function ClientDetailScreen({ route, navigation }: Props) {
                 Добавить автомобиль
               </Text>
             </Pressable>
-          )}
         </View>
       )}
 
@@ -769,9 +628,158 @@ export function ClientDetailScreen({ route, navigation }: Props) {
             </View>
           ))}
 
-          {partyForm ? (
-            card(
-              <View className="gap-3">
+          <Pressable
+              onPress={() => {
+                setPartyEditingId(null);
+                setPartyForm(EMPTY_PARTY_FORM);
+              }}
+              className="flex-row items-center justify-center gap-1.5"
+              style={{
+                minHeight: 44,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: radius.pill,
+              }}
+            >
+              <Plus size={15} color={colors.brand} />
+              <Text style={{ color: colors.brand, fontSize: 13, fontWeight: "700" }}>
+                Добавить контрагента
+              </Text>
+            </Pressable>
+        </View>
+      )}
+
+      <Sheet
+          visible={editing}
+        title="Редактировать клиента"
+        onClose={() => setEditing(false)}
+      >
+        <View className="gap-3">
+          <TextField
+            label="Имя"
+            value={form.name}
+            onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
+          />
+          <TextField
+            label="Телефон"
+            value={form.phone}
+            onChangeText={(v) => setForm((f) => ({ ...f, phone: v }))}
+            keyboardType="phone-pad"
+          />
+          <TextField
+            label="Email"
+            value={form.email}
+            onChangeText={(v) => setForm((f) => ({ ...f, email: v }))}
+            keyboardType="email-address"
+            autoCapitalize="none"
+          />
+          <TextField
+            label="Скидка, %"
+            value={form.discount}
+            onChangeText={(v) => setForm((f) => ({ ...f, discount: v }))}
+            keyboardType="decimal-pad"
+          />
+          <View className="flex-row gap-2">
+            <View className="flex-1">
+              <Button
+                title="Сохранить"
+                onPress={() => void saveClient()}
+                loading={saving}
+              />
+            </View>
+            <View className="flex-1">
+              <Button
+                variant="secondary"
+                title="Отмена"
+                onPress={() => setEditing(false)}
+              />
+            </View>
+          </View>
+        </View>
+      </Sheet>
+
+      <Sheet
+          visible={!!vehicleForm}
+        title={vehicleForm?.id ? "Редактировать автомобиль" : "Новый автомобиль"}
+        onClose={() => setVehicleForm(null)}
+      >
+        {vehicleForm ? (
+          <View className="gap-3">
+                <TextField
+                  label="Марка"
+                  value={vehicleForm.make}
+                  onChangeText={(v) =>
+                    setVehicleForm((f) => (f ? { ...f, make: v } : f))
+                  }
+                />
+                <TextField
+                  label="Модель"
+                  value={vehicleForm.model}
+                  onChangeText={(v) =>
+                    setVehicleForm((f) => (f ? { ...f, model: v } : f))
+                  }
+                />
+                <View className="flex-row gap-2">
+                  <View className="flex-1">
+                    <TextField
+                      label="Год"
+                      value={vehicleForm.year}
+                      onChangeText={(v) =>
+                        setVehicleForm((f) => (f ? { ...f, year: v } : f))
+                      }
+                      keyboardType="number-pad"
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <TextField
+                      label="Госномер"
+                      value={vehicleForm.plate}
+                      onChangeText={(v) =>
+                        setVehicleForm((f) => (f ? { ...f, plate: v } : f))
+                      }
+                      autoCapitalize="characters"
+                    />
+                  </View>
+                </View>
+                <TextField
+                  label="VIN"
+                  value={vehicleForm.vin}
+                  onChangeText={(v) =>
+                    setVehicleForm((f) => (f ? { ...f, vin: v } : f))
+                  }
+                  autoCapitalize="characters"
+                />
+                <View className="flex-row gap-2">
+                  <View className="flex-1">
+                    <Button
+                      title="Сохранить"
+                      onPress={() => void saveVehicle()}
+                      loading={vehicleSaving}
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Button
+                      variant="secondary"
+                      title="Отмена"
+                      onPress={() => setVehicleForm(null)}
+                    />
+                  </View>
+                </View>
+          </View>
+        ) : null}
+      </Sheet>
+
+      <Sheet
+          visible={!!partyForm}
+        title={partyEditingId ? "Редактировать контрагента" : "Новый контрагент"}
+        onClose={() => {
+          setPartyForm(null);
+          setPartyEditingId(null);
+        }}
+      >
+        {partyForm ? (
+          <View className="gap-3">
                 <View className="flex-row flex-wrap gap-2">
                   {PERSON_TYPES.map((t) => (
                     <Chip
@@ -791,14 +799,25 @@ export function ClientDetailScreen({ route, navigation }: Props) {
                     setPartyForm((f) => (f ? { ...f, legal_name: v } : f))
                   }
                 />
-                <TextField
-                  label="ИНН"
-                  value={partyForm.inn}
-                  onChangeText={(v) =>
-                    setPartyForm((f) => (f ? { ...f, inn: v } : f))
-                  }
-                  keyboardType="number-pad"
-                />
+                <View>
+                  <TextField
+                    label="ИНН"
+                    value={partyForm.inn}
+                    onChangeText={(v) =>
+                      setPartyForm((f) => (f ? { ...f, inn: v } : f))
+                    }
+                    keyboardType="number-pad"
+                  />
+                  <View className="mt-1.5">
+                    <Button
+                      variant="secondary"
+                      title={innLookupBusy ? "Поиск…" : "Найти по ИНН"}
+                      onPress={() => void lookupInn()}
+                      loading={innLookupBusy}
+                      style={{ minHeight: 38 }}
+                    />
+                  </View>
+                </View>
                 {partyForm.person_type === "legal" ? (
                   <TextField
                     label="КПП"
@@ -843,31 +862,9 @@ export function ClientDetailScreen({ route, navigation }: Props) {
                     />
                   </View>
                 </View>
-              </View>,
-            )
-          ) : (
-            <Pressable
-              onPress={() => {
-                setPartyEditingId(null);
-                setPartyForm(EMPTY_PARTY_FORM);
-              }}
-              className="flex-row items-center justify-center gap-1.5"
-              style={{
-                minHeight: 44,
-                backgroundColor: colors.surface,
-                borderWidth: 1,
-                borderColor: colors.line,
-                borderRadius: radius.pill,
-              }}
-            >
-              <Plus size={15} color={colors.brand} />
-              <Text style={{ color: colors.brand, fontSize: 13, fontWeight: "700" }}>
-                Добавить контрагента
-              </Text>
-            </Pressable>
-          )}
-        </View>
-      )}
+          </View>
+        ) : null}
+      </Sheet>
 
       <ConfirmDialog
         visible={!!partyDeleting}

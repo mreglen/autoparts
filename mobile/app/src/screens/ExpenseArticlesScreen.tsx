@@ -11,6 +11,9 @@ import {
   type FinanceExpenseArticle,
 } from "../api/finance";
 import { describeError } from "../api/errors";
+import { canAccessSection } from "../auth/access";
+import { usePermissionCodes } from "../auth/permissions";
+import { useSession } from "../auth/session";
 import {
   Button,
   ConfirmDialog,
@@ -70,7 +73,9 @@ function ArticleForm({
   return (
     <View className="gap-3">
       {error ? (
-        <Text style={{ color: colors.danger, fontSize: 12.5, fontWeight: "500" }}>
+        <Text
+          style={{ color: colors.danger, fontSize: 12.5, fontWeight: "500" }}
+        >
           {error}
         </Text>
       ) : null}
@@ -96,6 +101,9 @@ function ArticleForm({
 export function ExpenseArticlesScreen({ navigation }: Props) {
   const { colors } = useTheme();
   const { show } = useToast();
+  const { user } = useSession();
+  const permissionCodes = usePermissionCodes();
+  const canManage = canAccessSection(user, permissionCodes, "settings");
   const [rows, setRows] = useState<FinanceExpenseArticle[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -106,20 +114,23 @@ export function ExpenseArticlesScreen({ navigation }: Props) {
   const [deleting, setDeleting] = useState<FinanceExpenseArticle | null>(null);
   const [query, setQuery] = useState("");
 
-  const load = useCallback(async (isRefresh = false) => {
-    if (isRefresh) setRefreshing(true);
-    else setLoading(true);
-    try {
-      const r = await fetchExpenseArticles();
-      setRows(r.data);
-      setStale(r.stale ? r.fetchedAt : null);
-    } catch (e) {
-      show(describeError(e), "error");
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [show]);
+  const load = useCallback(
+    async (isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      try {
+        const r = await fetchExpenseArticles();
+        setRows(r.data);
+        setStale(r.stale ? r.fetchedAt : null);
+      } catch (e) {
+        show(describeError(e), "error");
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [show],
+  );
 
   useEffect(() => {
     const t = setTimeout(() => void load(), 0);
@@ -145,24 +156,26 @@ export function ExpenseArticlesScreen({ navigation }: Props) {
     : rows;
 
   return (
-    <Screen scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
       <View className="flex-row justify-end">
-        <Pressable
-          onPress={() => setEditing("new")}
-          hitSlop={8}
-          className="items-center justify-center"
-          style={{
-            width: 34,
-            height: 34,
-            borderRadius: 17,
-            backgroundColor: colors.surface,
-            borderWidth: 1,
-            borderColor: colors.line,
-          }}
-          accessibilityLabel="Добавить статью"
-        >
-          <Plus size={18} color={colors.brand} />
-        </Pressable>
+        {canManage ? (
+          <Pressable
+            onPress={() => setEditing("new")}
+            hitSlop={8}
+            className="items-center justify-center"
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
+            accessibilityLabel="Добавить статью"
+          >
+            <Plus size={18} color={colors.brand} />
+          </Pressable>
+        ) : null}
       </View>
 
       <View className="mt-3">
@@ -191,7 +204,9 @@ export function ExpenseArticlesScreen({ navigation }: Props) {
         ) : visible.length === 0 ? (
           <EmptyState
             title={q ? "Ничего не найдено" : "Статьи расходов не добавлены"}
-            subtitle={q ? undefined : "Создайте первую статью для учёта расходов"}
+            subtitle={
+              q ? undefined : "Создайте первую статью для учёта расходов"
+            }
             actionTitle={q ? undefined : "Добавить статью"}
             onAction={q ? undefined : () => setEditing("new")}
           />
@@ -199,7 +214,7 @@ export function ExpenseArticlesScreen({ navigation }: Props) {
           visible.map((a) => (
             <Pressable
               key={a.id}
-              onPress={() => setEditing(a)}
+              onPress={canManage ? () => setEditing(a) : undefined}
               className="flex-row items-center px-3"
               style={{
                 minHeight: 56,

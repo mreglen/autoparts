@@ -37,7 +37,7 @@ import {
   type PaymentMethod,
 } from "../api/finance";
 import { canAccessSection } from "../auth/access";
-import { currentPermissionCodes } from "../auth/permissions";
+import { usePermissionCodes } from "../auth/permissions";
 import { useSession } from "../auth/session";
 import { describeError } from "../api/errors";
 import { ExpenseFormSheet } from "../components/finance/ExpenseFormSheet";
@@ -195,7 +195,7 @@ export function FinanceScreen() {
   const { user } = useSession();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const codes = currentPermissionCodes();
+  const codes = usePermissionCodes();
   const canCancelReceipt =
     canAccessSection(user, codes, "finance") ||
     canAccessSection(user, codes, "orders");
@@ -406,13 +406,20 @@ export function FinanceScreen() {
         ? receiptItems
         : receiptItems.filter((r) => r.method === method);
     if (!listQ) return byMethod;
-    return byMethod.filter((r) =>
-      [r.client_name, r.client_phone, r.repair_order_number]
+    const digitsQ = listQ.replace(/\s+/g, "");
+    return byMethod.filter((r) => {
+      const text = [r.client_name, r.client_phone, r.repair_order_number]
         .filter(Boolean)
         .join(" ")
-        .toLowerCase()
-        .includes(listQ),
-    );
+        .toLowerCase();
+      if (text.includes(listQ)) return true;
+      // Поиск по сумме: «8000» или «8 000» — сравниваем без пробелов.
+      if (/^\d+$/.test(digitsQ)) {
+        const amount = String(Math.round(Number(r.amount || 0)));
+        if (amount.includes(digitsQ)) return true;
+      }
+      return false;
+    });
   }, [receiptItems, method, listQ]);
   const receiptsTotal =
     method === "all"
@@ -507,7 +514,7 @@ export function FinanceScreen() {
     ];
 
   return (
-    <Screen scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
       <View className="flex-row items-center gap-2">
         <ScrollView
           horizontal

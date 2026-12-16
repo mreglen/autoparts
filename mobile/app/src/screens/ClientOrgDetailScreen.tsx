@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ActivityIndicator, Linking, Pressable, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, ScrollView, View } from "react-native";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import {
   CloudOff,
@@ -57,7 +57,7 @@ export function ClientOrgDetailScreen() {
 
   if (!org && isLoading) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={colors.brand} />
         </View>
@@ -67,7 +67,7 @@ export function ClientOrgDetailScreen() {
 
   if (!org) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <View className="flex-1 items-center justify-center px-6">
           <CloudOff size={36} color={colors.inkFaint} />
           <Text
@@ -90,7 +90,12 @@ export function ClientOrgDetailScreen() {
     typeof org.latitude === "number" && typeof org.longitude === "number";
 
   return (
-    <Screen contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+      <ScrollView
+        className="flex-1"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 12 }}
+      >
       <View
         className="mb-3 px-4 py-4"
         style={{
@@ -150,21 +155,23 @@ export function ClientOrgDetailScreen() {
       </View>
 
       {hasCoords ? (
-        <>
-          <OrgMap latitude={org.latitude!} longitude={org.longitude!} />
-          <Button
-            title="Построить маршрут"
-            variant="secondary"
-            onPress={() => openInMaps(org.latitude!, org.longitude!, org.name)}
-            icon={<Navigation size={17} color={colors.brand} />}
-            style={{ marginTop: 12 }}
-          />
-        </>
+        <OrgMap latitude={org.latitude!} longitude={org.longitude!} />
       ) : (
         <Text className="text-sm" style={{ color: colors.inkMuted }}>
           Точное расположение сервиса пока не указано.
         </Text>
       )}
+      </ScrollView>
+
+      {hasCoords ? (
+        <Button
+          title="Построить маршрут"
+          variant="secondary"
+          onPress={() => openInMaps(org.latitude!, org.longitude!, org.name)}
+          icon={<Navigation size={17} color={colors.brand} />}
+          style={{ marginTop: 8, minHeight: 46 }}
+        />
+      ) : null}
     </Screen>
   );
 }

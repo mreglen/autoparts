@@ -173,7 +173,7 @@ export function ClientsScreen({ navigation }: Props) {
   const debtCount = rows.filter((c) => num(c.debt_amount) > 0).length;
 
   return (
-    <Screen scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
+    <Screen underHeader scroll={false} contentContainerStyle={{ paddingTop: 8 }}>
       <View className="flex-row justify-end">
         <Pressable
           onPress={() => {

@@ -143,14 +143,14 @@ export function ClientHistoryScreen(_: Props) {
 
   if (loading) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <SkeletonRows count={4} />
       </Screen>
     );
   }
 
   return (
-    <Screen
+    <Screen underHeader
       onRefresh={() => void load(true)}
       refreshing={refreshing}
       contentContainerStyle={{ paddingTop: 8 }}

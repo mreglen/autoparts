@@ -12,7 +12,7 @@ import { fetchMyClientOrgs, type MyClientOrg } from "../api/clientAccount";
 import { ACTIVE_ROLE_KEY } from "../storage/keys";
 import { readJson, writeJson } from "../storage/kv";
 import { hasAnyPermission } from "./access";
-import { currentPermissionCodes } from "./permissions";
+import { usePermissionCodes } from "./permissions";
 import { useSession } from "./session";
 
 export type AppRole = "staff" | "client";
@@ -66,8 +66,9 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     void refreshClientOrgs();
   }, [status, refreshClientOrgs]);
 
+  const permissionCodes = usePermissionCodes();
   const canUseStaff = Boolean(
-    user && hasAnyPermission(user, currentPermissionCodes()),
+    user && hasAnyPermission(user, permissionCodes),
   );
   const canUseClient = clientOrgs.length > 0;
 

@@ -899,7 +899,7 @@ export function OrderFormScreen() {
 
   if (!hydrated) {
     return (
-      <Screen>
+      <Screen underHeader>
         <Text style={{ color: colors.inkMuted }}>Загрузка…</Text>
       </Screen>
     );
@@ -912,7 +912,7 @@ export function OrderFormScreen() {
     "Не выбран";
 
   return (
-    <Screen scroll={false}>
+    <Screen underHeader scroll={false}>
       <NestableScrollContainer
         className="-m-4 flex-1"
         contentContainerStyle={{ padding: 16, paddingBottom: 32 }}

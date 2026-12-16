@@ -151,7 +151,7 @@ export function ClientGarageScreen() {
           value={query}
           onChangeText={setQuery}
           placeholder="Марка, модель, госномер, VIN"
-          className="mb-2"
+          className="mb-2 mt-2.5"
         />
       ) : null}
       {visible.length === 0 ? (

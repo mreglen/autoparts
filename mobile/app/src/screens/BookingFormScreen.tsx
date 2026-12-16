@@ -68,7 +68,7 @@ export function BookingFormScreen({ navigation }: Props) {
   };
 
   return (
-    <Screen>
+    <Screen underHeader>
       <DetailHeader
         title="Новая запись"
         subtitle="Запись клиента на обслуживание"

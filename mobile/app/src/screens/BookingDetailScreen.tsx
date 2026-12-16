@@ -20,7 +20,7 @@ import {
 } from "../api/bookings";
 import { openAutoserviceClientChat } from "../api/chats";
 import { canAccessSection, PERM, hasPermission } from "../auth/access";
-import { currentPermissionCodes } from "../auth/permissions";
+import { usePermissionCodes } from "../auth/permissions";
 import { useSession } from "../auth/session";
 import { describeError } from "../api/errors";
 import {
@@ -62,7 +62,7 @@ export function BookingDetailScreen({ route, navigation }: Props) {
   const { user } = useSession();
   const { show } = useToast();
   const { id } = route.params;
-  const codes = currentPermissionCodes();
+  const codes = usePermissionCodes();
   const canConfirm = hasPermission(user, codes, PERM.inspectionsConfirm);
   const canOrders = canAccessSection(user, codes, "orders");
   const canChat = hasPermission(user, codes, PERM.chat);
@@ -154,7 +154,7 @@ export function BookingDetailScreen({ route, navigation }: Props) {
 
   if (loading) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <DetailHeader title="Запись" />
         <View className="mt-4">
           <SkeletonRows count={5} />
@@ -165,7 +165,7 @@ export function BookingDetailScreen({ route, navigation }: Props) {
 
   if (!booking) {
     return (
-      <Screen scroll={false}>
+      <Screen underHeader scroll={false}>
         <DetailHeader title="Запись" />
         <EmptyState title={error || "Запись не найдена"} />
       </Screen>
@@ -212,7 +212,7 @@ export function BookingDetailScreen({ route, navigation }: Props) {
   };
 
   return (
-    <Screen scroll={false}>
+    <Screen underHeader scroll={false}>
       <DetailHeader
         title={booking.name}
         subtitle={`${dateTimeLabel} · ${vehicleLabel}`}
@@ -254,15 +254,6 @@ export function BookingDetailScreen({ route, navigation }: Props) {
       </View>
 
       <View className="mt-4 gap-2.5">
-        {booking.status === "new" && canConfirm ? (
-          <Button
-            title={busy === "confirm" ? "Подтверждение…" : "Подтвердить запись"}
-            onPress={() => void confirmBooking()}
-            loading={busy === "confirm"}
-            style={{ minHeight: 48, backgroundColor: colors.success }}
-          />
-        ) : null}
-
         <View className="flex-row gap-2.5">
           {booking.phone ? (
             <Pressable
@@ -353,6 +344,15 @@ export function BookingDetailScreen({ route, navigation }: Props) {
               </Pressable>
             ) : null}
           </View>
+        ) : null}
+
+        {booking.status === "new" && canConfirm ? (
+          <Button
+            title={busy === "confirm" ? "Подтверждение…" : "Подтвердить запись"}
+            onPress={() => void confirmBooking()}
+            loading={busy === "confirm"}
+            style={{ minHeight: 48, backgroundColor: colors.success }}
+          />
         ) : null}
       </View>
 

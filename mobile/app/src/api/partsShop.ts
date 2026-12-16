@@ -67,10 +67,23 @@ export interface ShopBasket {
   total_price: number;
 }
 
+export interface UsedCartItem {
+  id: number;
+  product_id?: number | null;
+  brand?: string | null;
+  partnumber?: string | null;
+  name?: string | null;
+  quantity: number;
+  max_quantity?: number | null;
+  price?: number | string;
+  seller?: string | null;
+}
+
 export interface ShopCartResponse {
   id: number;
   new_parts_baskets: ShopBasket[];
   new_parts_items: ShopCartItem[];
+  used_parts_items?: UsedCartItem[];
 }
 
 export interface AddShopCartItemPayload {
@@ -309,4 +322,113 @@ export async function fetchPurchaseNewOrders(): Promise<PurchaseNewOrder[]> {
 
 export function fetchPurchaseUsedOrders() {
   return apiGet<PurchaseUsedOrder[]>("/sales/purchases/used-orders");
+}
+
+// ---------- Б/у запчасти (маркетплейс, с фото — как на сайте) ----------
+
+export interface UsedPartPhoto {
+  id?: number;
+  photo_url?: string | null;
+  thumb_url?: string | null;
+  list_photo_url?: string | null;
+  full_url?: string | null;
+}
+
+export interface UsedPartListItem {
+  id: number;
+  brand?: string;
+  article?: string;
+  name?: string;
+  price?: number | string;
+  quantity?: number;
+  is_new?: boolean;
+  organization_id?: string;
+  list_photo_url?: string | null;
+  photos?: UsedPartPhoto[];
+  organization?: { id?: string; name?: string | null; phone?: string | null } | null;
+  storage_location?: { id?: number; address?: string | null } | null;
+  created_at?: string | null;
+}
+
+export interface UsedPartsSearchResponse {
+  available_parts?: UsedPartListItem[];
+  analog_parts?: UsedPartListItem[];
+}
+
+export interface UsedPartDetail extends UsedPartListItem {
+  internal_code?: string | null;
+  description?: string | null;
+  part_type?: { id?: number; name?: string | null } | null;
+  videos?: { id?: number; video_url?: string | null }[];
+}
+
+/** Поиск б/у запчастей: доступные в наличии + аналоги. Публичный endpoint. */
+export function searchUsedParts(q: string) {
+  const qs = new URLSearchParams({ q: q.trim(), only_in_stock: "true" });
+  return apiGet<UsedPartsSearchResponse>(
+    `/search-products/search-used-parts?${qs.toString()}`,
+  );
+}
+
+/** Публичная карточка б/у товара со всеми фото. */
+export function fetchPublicUsedPart(id: number) {
+  return apiGet<UsedPartDetail>(`/products/public/${id}`);
+}
+// ---------- Корзина и заказ б/у ----------
+
+export async function addUsedCartItem(
+  productId: number,
+  quantity = 1,
+): Promise<UsedCartItem> {
+  return apiSend<UsedCartItem>("POST", "/cart/used-parts", {
+    body: { product_id: productId, quantity },
+  });
+}
+
+export async function updateUsedCartItemQuantity(
+  itemId: number,
+  quantity: number,
+): Promise<UsedCartItem> {
+  return apiSend<UsedCartItem>("PUT", `/cart/used-parts/${itemId}/quantity`, {
+    body: { quantity },
+  });
+}
+
+export async function removeUsedCartItem(itemId: number): Promise<void> {
+  await apiSend("DELETE", `/cart/used-parts/${itemId}`);
+}
+
+export interface UsedCheckoutPayload {
+  recipient_name: string;
+  recipient_phone: string;
+  recipient_email?: string;
+  delivery_type: string;
+  delivery_address?: string;
+  transport_company?: string;
+  pickup_address?: string;
+  delivery_region_id?: number;
+  delivery_region_name?: string;
+  total_amount: number;
+  buyer_comment?: string;
+  used_cart_item_ids: number[];
+  items: {
+    product_id?: number;
+    name: string;
+    brand?: string | null;
+    partnumber?: string | null;
+    quantity: number;
+    price: number;
+  }[];
+}
+
+export interface UsedCheckoutResult {
+  used_orders?: { id: number; organization_id?: string; total_amount?: number }[];
+  message?: string;
+}
+
+/** Оформление заказа б/у — тот же путь, что на сайте (POST /orders/). */
+export async function checkoutUsedOrder(
+  payload: UsedCheckoutPayload,
+): Promise<UsedCheckoutResult> {
+  return apiSend<UsedCheckoutResult>("POST", "/orders/", { body: payload });
 }
