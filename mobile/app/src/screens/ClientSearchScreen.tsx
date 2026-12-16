@@ -11,11 +11,12 @@ import {
   SearchX,
   XCircle,
 } from "lucide-react-native";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import {
   DEFAULT_BUYER_MARKUP_PERCENT,
   fetchShopSiteConfig,
+  fetchUsedPartsCatalog,
   searchShopParts,
   searchUsedParts,
   type ShopPart,
@@ -254,6 +255,23 @@ export function ClientSearchScreen() {
     [query],
   );
 
+  // В разделе «Б/у» без поискового запроса всегда показываем весь каталог.
+  const usedCatalogQuery = useInfiniteQuery({
+    queryKey: ["used-parts-catalog"],
+    queryFn: ({ pageParam }) => fetchUsedPartsCatalog(pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) =>
+      last.page * last.page_size < last.total ? last.page + 1 : undefined,
+    enabled: kind === "used" && !searched,
+    staleTime: 60_000,
+    retry: 1,
+  });
+
+  const usedCatalogItems = useMemo(
+    () => (usedCatalogQuery.data?.pages ?? []).flatMap((p) => p.items),
+    [usedCatalogQuery.data],
+  );
+
   const allAnalogs = useMemo(
     () => collectAnalogs(dedupeParts(results)),
     [results],
@@ -261,13 +279,22 @@ export function ClientSearchScreen() {
 
   const doSearch = async (text?: string, searchKind?: SearchKind) => {
     const q = (text ?? query).trim();
-    if (!q) return;
+    const targetKind = searchKind ?? kind;
+    if (!q) {
+      // В разделе «Б/у» пустой запрос возвращает к полному каталогу.
+      if (targetKind === "used") {
+        setSearched(false);
+        setError(null);
+        setUsedAvailable([]);
+        setUsedAnalogs([]);
+      }
+      return;
+    }
     const vin = normalizeVinForLookupOrNull(q);
     if (vin) {
       navigation.navigate("ClientVin", { vin });
       return;
     }
-    const targetKind = searchKind ?? kind;
     setLoading(true);
     setError(null);
     setSearched(true);
@@ -342,6 +369,12 @@ export function ClientSearchScreen() {
       }
       return items;
     }
+    if (!searched) {
+      for (const part of usedCatalogItems) {
+        items.push({ type: "used", key: `uc-${part.id}`, part });
+      }
+      return items;
+    }
     for (const part of usedAvailable) {
       items.push({ type: "used", key: `u-${part.id}`, part });
     }
@@ -352,7 +385,7 @@ export function ClientSearchScreen() {
       }
     }
     return items;
-  }, [kind, originals, analogs, allAnalogs, usedAvailable, usedAnalogs]);
+  }, [kind, searched, originals, analogs, allAnalogs, usedAvailable, usedAnalogs, usedCatalogItems]);
 
   const renderItem = ({ item }: { item: ListItem }) => {
     if (item.type === "header") {
@@ -371,7 +404,10 @@ export function ClientSearchScreen() {
   };
 
   const emptyResults =
-    searched && !loading && !error && listData.length === 0;
+    !loading &&
+    !error &&
+    listData.length === 0 &&
+    (searched || (kind === "used" && usedCatalogQuery.isSuccess));
 
   return (
     <Screen scroll={false} contentContainerStyle={{ flex: 1 }}>
@@ -439,7 +475,7 @@ export function ClientSearchScreen() {
           </Pressable>
         ) : null}
 
-        {!searched && !loading ? (
+        {!searched && !loading && kind === "new" ? (
           <View className="flex-1">
             {activeRole === "staff" ? (
             <Pressable
@@ -482,12 +518,26 @@ export function ClientSearchScreen() {
           </View>
         ) : null}
 
-        {loading ? (
+        {loading || (kind === "used" && !searched && usedCatalogQuery.isLoading) ? (
           <View className="flex-1 items-center justify-center">
             <ActivityIndicator color={colors.brand} />
             <Text className="mt-3 text-sm" style={{ color: colors.inkMuted }}>
-              Ищем запчасти…
+              {loading ? "Ищем запчасти…" : "Загружаем каталог…"}
             </Text>
+          </View>
+        ) : null}
+
+        {kind === "used" && !searched && usedCatalogQuery.isError ? (
+          <View className="flex-1 items-center justify-center px-6">
+            <CloudOff size={36} color={colors.inkFaint} />
+            <Text className="mt-3 text-center text-sm" style={{ color: colors.inkMuted }}>
+              Не удалось загрузить каталог б/у запчастей
+            </Text>
+            <Button
+              title="Повторить"
+              onPress={() => void usedCatalogQuery.refetch()}
+              style={{ marginTop: 16 }}
+            />
           </View>
         ) : null}
 
@@ -517,7 +567,7 @@ export function ClientSearchScreen() {
           </View>
         ) : null}
 
-        {searched && !loading && !error && listData.length > 0 ? (
+        {!loading && !error && listData.length > 0 ? (
           <>
             <FlatList
               data={listData}
@@ -528,13 +578,31 @@ export function ClientSearchScreen() {
               showsVerticalScrollIndicator={false}
               initialNumToRender={12}
               windowSize={9}
+              onEndReachedThreshold={0.4}
+              onEndReached={() => {
+                if (
+                  kind === "used" &&
+                  !searched &&
+                  usedCatalogQuery.hasNextPage &&
+                  !usedCatalogQuery.isFetchingNextPage
+                ) {
+                  void usedCatalogQuery.fetchNextPage();
+                }
+              }}
+              ListFooterComponent={
+                usedCatalogQuery.isFetchingNextPage ? (
+                  <ActivityIndicator color={colors.brand} style={{ marginVertical: 12 }} />
+                ) : undefined
+              }
             />
-            <Button
-              title="Найти"
-              onPress={() => void doSearch()}
-              icon={<Search size={18} color="#fff" />}
-              style={{ marginTop: 8 }}
-            />
+            {searched ? (
+              <Button
+                title="Найти"
+                onPress={() => void doSearch()}
+                icon={<Search size={18} color="#fff" />}
+                style={{ marginTop: 8 }}
+              />
+            ) : null}
           </>
         ) : null}
       </View>

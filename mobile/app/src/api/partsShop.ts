@@ -362,6 +362,24 @@ export interface UsedPartDetail extends UsedPartListItem {
   videos?: { id?: number; video_url?: string | null }[];
 }
 
+export interface UsedPartsCatalogResponse {
+  items: UsedPartListItem[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/** Каталог б/у запчастей в наличии без поискового запроса (как на сайте). */
+export function fetchUsedPartsCatalog(page = 1, pageSize = 40) {
+  const qs = new URLSearchParams({
+    is_new: "false",
+    page: String(page),
+    page_size: String(pageSize),
+    sort: "created_at_desc",
+  });
+  return apiGet<UsedPartsCatalogResponse>(`/catalog/products?${qs.toString()}`);
+}
+
 /** Поиск б/у запчастей: доступные в наличии + аналоги. Публичный endpoint. */
 export function searchUsedParts(q: string) {
   const qs = new URLSearchParams({ q: q.trim(), only_in_stock: "true" });
