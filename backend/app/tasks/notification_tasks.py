@@ -155,6 +155,13 @@ def deliver_user_notification(
             else:
                 logger.info("Push skipped for user %s (%s): no active subscription", user_id, event_type)
 
+            try:
+                from app.services.expo_push import send_expo_push
+
+                send_expo_push(db, user_id, push_data)
+            except Exception:
+                logger.exception("Expo push failed for user %s (%s)", user_id, event_type)
+
         if notify_email and user.email:
             try:
                 sent = send_notification_email(user.email, email_subject, email_body)

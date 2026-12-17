@@ -22,6 +22,16 @@ class PushSubscriptionResponse(BaseModel):
         from_attributes = True
 
 
+class ExpoPushTokenRegister(BaseModel):
+    token: str
+    platform: str = "ios"  # ios | android
+    app_kind: str = "autoservice"
+
+
+class ExpoPushTokenUnregister(BaseModel):
+    token: str
+
+
 class NotificationChannelPrefs(BaseModel):
     push: bool = True
     email: bool = True

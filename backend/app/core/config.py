@@ -82,6 +82,9 @@ class Settings(BaseSettings):
     VAPID_PUBLIC_KEY: Optional[str] = ""
     VAPID_PRIVATE_KEY: Optional[str] = ""
 
+    # Нативные push-уведомления мобильных приложений через Expo Push API
+    EXPO_PUSH_ENABLED: bool = True
+
     # Опционально: общий секрет для POST /webhooks/avito/messenger (?secret= или заголовок X-Webhook-Secret)
     AVITO_WEBHOOK_SECRET: Optional[str] = None
 

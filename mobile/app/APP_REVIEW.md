@@ -14,9 +14,9 @@
 
 ### P0 — до релиза или сразу после
 
-1. **Нет crash-reporting.** В вебе Sentry есть (`VITE_SENTRY_DSN`), в мобильном — нет. Первый крэш у реального пользователя будет невидим. Подключить `sentry-expo` — полдня работы, бесценно после релиза.
-2. **Нет push-уведомлений.** Чаты живут на WebSocket — сообщение клиента мастер увидит, только открыв приложение. Для автосервиса это ключевой процесс: пропущенное сообщение = потерянная запись. Expo Push + токены на backend.
-3. **EAS-архив 486 МБ.** `dist-check/` (8 МБ export), `releases/*.apk`, `node_modules` — добавить `.easignore`. Аплоад 6 минут → будет ~1 минута.
+1. ~~**Нет crash-reporting.**~~ ✅ Сделано 17.12: `@sentry/react-native`, init в `index.ts`, DSN из `app.json.extra.sentryDsn` (вставить после создания проекта на sentry.io).
+2. ~~**Нет push-уведомлений.**~~ ✅ Сделано 17.12: `expo-notifications` → `POST /notifications/expo-push/register`, backend `expo_push_tokens` + отправка через Expo Push API в `deliver_user_notification` (все события). Тап → ChatThread/BookingDetail/OrderDetail/Planner. E2E — на следующем EAS-билде.
+3. ~~**EAS-архив 486 МБ.**~~ ✅ Сделано 17.12: `.easignore` (node_modules, dist-check, releases, %TEMP%).
 
 ### P1 — техдолг, копится
 

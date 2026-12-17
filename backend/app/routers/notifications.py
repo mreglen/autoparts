@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session
 from app.core.auth import get_current_user
 from app.core.config import settings
 from app.db.database import get_db
-from app.models.notification import PushSubscription, UserNotification
+from app.models.notification import ExpoPushToken, PushSubscription, UserNotification
 from app.models.user import User
 from app.schemas.notification import (
+    ExpoPushTokenRegister,
+    ExpoPushTokenUnregister,
     NotificationPreferencesResponse,
     NotificationPreferencesUpdate,
     NotificationPrefs,
@@ -113,6 +115,51 @@ def unsubscribe_from_push(
         db.commit()
     
     return {"message": "Unsubscribed"}
+
+
+@router.post("/expo-push/register")
+def register_expo_push_token(
+    payload: ExpoPushTokenRegister,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Сохранить Expo push-токен мобильного приложения пользователя."""
+    token = payload.token.strip()
+    if not token:
+        raise HTTPException(status_code=400, detail="Пустой push-токен")
+
+    existing = db.query(ExpoPushToken).filter(ExpoPushToken.token == token).first()
+    if existing:
+        existing.user_id = current_user.id
+        existing.platform = payload.platform[:16]
+        existing.app_kind = payload.app_kind[:32]
+        existing.is_active = True
+    else:
+        db.add(
+            ExpoPushToken(
+                user_id=current_user.id,
+                token=token[:255],
+                platform=payload.platform[:16],
+                app_kind=payload.app_kind[:32],
+            )
+        )
+    db.commit()
+    return {"message": "Push token registered"}
+
+
+@router.post("/expo-push/unregister")
+def unregister_expo_push_token(
+    payload: ExpoPushTokenUnregister,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Деактивировать push-токен (logout/удаление приложения)."""
+    db.query(ExpoPushToken).filter(
+        ExpoPushToken.user_id == current_user.id,
+        ExpoPushToken.token == payload.token,
+    ).update({"is_active": False}, synchronize_session=False)
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/vapid-public-key")

@@ -21,6 +21,23 @@ class PushSubscription(Base):
     user = relationship("User", foreign_keys=[user_id])
 
 
+class ExpoPushToken(Base):
+    """Нативные push-токены мобильных приложений (Expo Push API)."""
+
+    __tablename__ = "expo_push_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    token = Column(String(255), nullable=False, unique=True, index=True)  # ExponentPushToken[...]
+    platform = Column(String(16), nullable=False, default="ios")  # ios | android
+    app_kind = Column(String(32), nullable=False, default="autoservice")  # autoservice | seller | evacuator
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    last_used = Column(DateTime(timezone=True))
+
+    user = relationship("User", foreign_keys=[user_id])
+
+
 class UserNotification(Base):
     """In-app лента уведомлений пользователя (push/email — отдельные каналы)."""
 
