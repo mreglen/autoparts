@@ -34,7 +34,11 @@
       "Exec(npm install)",
       "Exec(npm ci)",
       "Exec(pip install)",
-      "Exec(npx playwright)"
+      "Exec(npx playwright)",
+      "Exec(eas build)",
+      "Exec(npx eas build)",
+      "Exec(eas submit)",
+      "Exec(npx eas submit)"
     ],
     "deny": [
       "Write(.env*)",

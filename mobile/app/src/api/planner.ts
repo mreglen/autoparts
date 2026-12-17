@@ -41,6 +41,20 @@ export interface PlannerWeekResponse {
   zones: PlannerWeekZone[];
 }
 
+export interface PlannerMonthResponse {
+  month_start: string;
+  grid_start: string;
+  grid_end: string;
+  days: PlannerWeekDay[];
+}
+
+/** Свежая загрузка месяца (для виджетов) — без офлайн-кэша. */
+export function fetchPlannerMonth(monthStart: string) {
+  return apiGet<PlannerMonthResponse>(
+    `/autoservice/planner/month?month_start=${monthStart}`,
+  );
+}
+
 function mondayOf(date: Date): Date {
   const d = new Date(date);
   const dow = (d.getDay() + 6) % 7; // 0 = понедельник

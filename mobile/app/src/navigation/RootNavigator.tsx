@@ -86,6 +86,7 @@ import {
   stashPendingDeepLink,
 } from "./linking";
 import { navigateFromPush } from "../push/navigation";
+import { useWidgetSync } from "../widgets/useWidgetSync";
 import { registerPushToken, subscribePushTaps, unregisterPushToken } from "../push/expoPush";
 import { ClientTabs } from "./ClientTabs";
 import type { RootStackParamList } from "./types";
@@ -334,6 +335,8 @@ function AppShell() {
 
   // Снять push-токен с backend до очистки auth-токена при выходе.
   useEffect(() => onBeforeSignOut(unregisterPushToken), []);
+
+  useWidgetSync(sessionUser?.id);
 
   useEffect(() => {
     // Тапы по push: навигация доступна только когда контейнер смонтирован.

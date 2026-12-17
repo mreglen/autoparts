@@ -209,6 +209,15 @@ sudo update
 - Существующий контур версий `/api/mobile/meta` (`shared/app/appUpdate.ts`) остаётся для НАТИВНЫХ force-update (App Store/APK). OTA и этот контур дополняют друг друга, не заменяют.
 - Локальная Windows-сборка APK (`mobile/build-apk.ps1`): перед первой сборкой с expo-updates один раз выполнить `npx expo prebuild` в зеркале `C:\s`, чтобы нативный модуль попал в android-проект.
 
+### 5.5.2 Виджеты-календарь (сотрудники) — добавлено 18.12.2026, версия 1.0.16
+
+- Показывают записи на осмотр и заказ-наряды из `/autoservice/planner/month` (месяц, список дня, время, имя клиента). Тап по записи → deep link `sgautoservice://order/:id` / `booking/:id`.
+- Данные: приложение пишет снимок (без токенов) через `src/widgets/sync.ts` → `store.ts`: AsyncStorage (Android, headless JS) + App Group UserDefaults `group.ru.svoygarage.autoservice` (iOS, ключ `widget.snapshot.v1`). Триггеры: вход, AppState (active/background), входящий push, выход чистит (`useWidgetSync` в `RootNavigator.AppShell`). Без запуска приложения данные не обновляются.
+- Общая логика и тесты: `mobile/app/src/widgets/model.ts` (+ `__tests__`). Состояние листания Android хранится по `widgetId`; iOS — одно общее в App Group.
+- Android: `react-native-android-widget` (виджеты `SgCalendarSmall/Medium/Large`, `SgAgenda`, конфиг в `app.json`, разметка в `src/widgets/android/widgets.tsx`, обработчик кликов `taskHandler.ts`, регистрация в `index.ts`). Файлы с виджетами начинаются с `"use no memo"`.
+- iOS: `@bacons/apple-targets`, SwiftUI-код в `mobile/app/targets/widget/` (WidgetKit + AppIntents, iOS 17+). Bundle id расширения `ru.svoygarage.autoservice.widget`, App Group `group.ru.svoygarage.autoservice` (регистрируется при первой EAS-сборке iOS с интерактивным логином в Apple). Swift локально не компилируется (разработка на Windows) — ошибки видны только в EAS Build (каждая неудачная попытка тратит квоту iOS-билдов, см. 5.6.1).
+- Нативное изменение: бамп `version` + пересборка IPA/APK; OTA не подходит. Для локальной Windows-сборки APK один раз `npx expo prebuild --platform android` в зеркале `C:\s`.
+
 ### 5.6 App Store Connect (iOS)
 
 - **Bundle ID:** `ru.svoygarage.autoservice` (уже создан в Apple Developer → Identifiers)
@@ -221,6 +230,28 @@ sudo update
 - **app.json iOS:** `userInterfaceStyle: "light"` (тёмной темы нет), `infoPlist.ITSAppUsesNonExemptEncryption: false` (не спрашивать про шифрование при каждом upload).
 - **Кодировка app.json:** `mobile/build-apk.ps1 -Bump` читает файлы с `-Encoding UTF8` — НЕ убирать: без этого PowerShell 5.1 читает UTF-8 как CP1251 и каждый бамп наращивает mojibake в поле `name` (было испорчено 3 раза подряд до фикса 17.12.2026).
 - **Настройки автообновления:** таблица `site_settings` (`mobile_min_app_version`, `mobile_apk_version`, `mobile_apk_url`, `mobile_apk_notes`) → `/api/mobile/meta` (публичный)
+
+### 5.6.1 Квота EAS Build (iOS) — КРИТИЧНО
+
+- **Лимит:** на тарифе Expo доступно всего **15 iOS-билдов в месяц**. Каждый `eas build --platform ios` расходует квоту, даже если билд упал с ошибкой.
+- **ЖЕЛЕЗНОЕ ПРАВИЛО:** Devin НИКОГДА не запускает `eas build` (любую платформу, но особенно iOS) без ЯВНОГО подтверждения пользователя в текущем диалоге. Это относится и к EAS Build из `mobile_app_build_service.py`/админки, и к ручным командам, и к `eas submit` после билда. Если в задаче «нужен новый билд» — сначала остановиться и спросить.
+- **Перед каждым билдом** проверять остаток квоты и сообщать пользователю, сколько билдов осталось. Если остаток ≤3 — предупреждать отдельно.
+- **После каждого билда** обновлять счётчик ниже в этом файле (дата, сколько использовано/осталось).
+
+**Счётчик iOS-билдов (обновлять после каждого билда!):**
+- Месяц: декабрь 2026. Использовано: **5 из 15**, осталось: **10** (17.12.2026: билды 5 и 7 после включения Push-capability; №7 FINISHED и ушёл в TestFlight).
+
+**Как проверить фактическое использование** (Expo не отдаёт квоту напрямую, считаем созданные билды за месяц):
+
+```python
+# token из backend/.env EXPO_TOKEN, аккаунт khram4uk, appId 28b0c566-2cf1-471a-9261-4fb55531ef9d
+# POST https://api.expo.dev/graphql, headers: Authorization Bearer + UA eas-cli
+query = '''{ app { byId(appId: "28b0c566-2cf1-471a-9261-4fb55531ef9d") {
+  builds(filter: { platform: IOS }, limit: 30, offset: 0) { id status platform createdAt } } } }'''
+# считать билды с createdAt в текущем месяце (все статусы, включая ERRORED — квота тратится)
+```
+
+- Альтернатива без квоты: локальная сборка Android APK (`mobile/build-apk.ps1`) и OTA-обновления (`eas update`) квоту билдов **не тратят** (у OTA отдельный MAU-лимит). Поэтому для Android предпочитать локальную сборку, а iOS-билды делать только при реальной необходимости нативных изменений.
 
 ### 5.7 Фичефлаги и системные заметки
 
