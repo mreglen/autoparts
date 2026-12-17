@@ -20,8 +20,7 @@ $blocked = @(
     @{ re = '(?i)\bgit\s+checkout\s+(--|\.)';              msg = 'git checkout --' },
     @{ re = '(?i)\bgit\s+restore\b[^|;]*--worktree';       msg = 'git restore --worktree' },
     @{ re = '(?i)\bgit\s+branch\s+-D\b';                   msg = 'git branch -D' },
-    @{ re = '(?i)\bsudo\s+update\b|/usr/local/bin/update\b'; msg = 'production deploy (update)' },
-    @{ re = '(?i)\b(bash|sh)\s+[^|;]*deploy/update\.sh';   msg = 'scripts/deploy/update.sh' },
+    # production deploy (sudo update / update.sh) — разрешён пользователем 17.12.2026, правило снято
     @{ re = '(?i)\bDROP\s+(TABLE|DATABASE|SCHEMA)\b|\bTRUNCATE\s+TABLE\b'; msg = 'destructive SQL' },
     @{ re = '(?i)\bmkfs\b|\bformat\s+[a-z]:';              msg = 'disk format' }
 )
