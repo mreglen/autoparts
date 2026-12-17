@@ -3,9 +3,14 @@ import { View } from "react-native";
 
 import { describeError } from "../api/errors";
 import { useSession } from "../auth/session";
-import { Button, Screen, useToast } from "../components/ui";
+import {
+  AppText as Text,
+  AppTextInput as TextInput,
+  Button,
+  Screen,
+  useToast,
+} from "../components/ui";
 import { useTheme } from "../theme/useTheme";
-import { AppText as Text, AppTextInput as TextInput } from "../components/ui/index";
 
 export function ChangePasswordScreen() {
   const { colors } = useTheme();

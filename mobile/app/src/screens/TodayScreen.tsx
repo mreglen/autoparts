@@ -20,7 +20,6 @@ import {
   Badge,
   EmptyState,
   HeroCard,
-  IconBubble,
   Screen,
   ScreenHeader,
   SectionHeader,
@@ -361,12 +360,9 @@ export function TodayScreen() {
   }, [load]);
 
   const canOrders = canAccessSection(user, permissionCodes, "orders");
-  const canPlanner = canAccessSection(user, permissionCodes, "planner");
   const canInspections = canAccessSection(user, permissionCodes, "inspections");
   const canClients = canAccessSection(user, permissionCodes, "clients");
-  const canWarehouse = canAccessSection(user, permissionCodes, "warehouse");
   const canFinance = canAccessSection(user, permissionCodes, "finance");
-  const canReports = canAccessSection(user, permissionCodes, "reports");
 
   const todayItems = summary?.today ?? [];
   const payroll = summary?.payroll_month ?? null;

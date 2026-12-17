@@ -5,10 +5,7 @@ import {
   View,
   type ScrollViewProps,
 } from "react-native";
-import {
-  SafeAreaView,
-  useSafeAreaInsets,
-} from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { HeaderHeightContext } from "@react-navigation/elements";
 
 import { useTheme } from "../../theme/useTheme";
@@ -43,7 +40,6 @@ export function Screen({
   // JS-стек предоставляет высоту шапки через контекст — тоже считаем,
   // что экран под шапкой (для native-stack проп передаётся явно).
   const headerHeight = useContext(HeaderHeightContext);
-  const insets = useSafeAreaInsets();
   const insetTop =
     !underHeader &&
     !(typeof headerHeight === "number" && headerHeight > 0);

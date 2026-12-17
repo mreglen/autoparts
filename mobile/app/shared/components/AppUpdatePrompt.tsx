@@ -3,8 +3,7 @@ import { Linking, Modal, Pressable, View } from "react-native";
 
 import { useSession } from "../auth/session";
 import { useTheme } from "../theme/useTheme";
-import { useToast } from "./ui";
-import { AppText as Text } from "./ui/index";
+import { AppText as Text, useToast } from "./ui";
 import {
   APK_UPDATE_SUPPORTED,
   checkForUpdate,

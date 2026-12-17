@@ -89,7 +89,6 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    setHistoryLoading(true);
     void Promise.allSettled([
       fetchMyRepairOrders("all", vehicle.organization_id),
       fetchMyClientBookings(),

@@ -5,7 +5,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  Switch,
   View,
 } from "react-native";
 import { ChevronRight, Plus } from "lucide-react-native";

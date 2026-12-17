@@ -7,9 +7,8 @@ import {
   type OrgKind,
 } from "../auth/appKind";
 import { useSession } from "../auth/session";
-import { Button, Screen } from "../components/ui";
+import { AppText as Text, Button, Screen } from "../components/ui";
 import { useTheme } from "../theme/useTheme";
-import { AppText as Text } from "../components/ui/index";
 
 /** Блокирующий экран: аккаунт зарегистрирован под другой вид приложения. */
 export function WrongAppScreen({ appKind }: { appKind: OrgKind }) {

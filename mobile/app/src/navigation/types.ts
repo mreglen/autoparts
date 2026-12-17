@@ -1,8 +1,7 @@
 import type { GarageVehicle } from "../api/clientAccount";
 import type { ClientPageRow } from "../api/directory";
-import type { UsedPartListItem } from "../api/partsShop";
+import type { ShopPart, UsedPartListItem } from "../api/partsShop";
 import type { LaximoCategory, VinVehicle } from "../api/laximo";
-import type { ShopPart } from "../api/partsShop";
 import type { PublicOrg } from "../api/publicOrgs";
 import type { SectionRouteParams } from "../screens/SectionScreen";
 

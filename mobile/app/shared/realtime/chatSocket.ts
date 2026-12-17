@@ -7,8 +7,8 @@ import { chatWsUrl } from "../api/chats";
 
 const PING_INTERVAL_MS = 30_000;
 const PONG_TIMEOUT_MS = 70_000;
-const MAX_RECONNECT_ATTEMPTS = 10;
 const BASE_RECONNECT_DELAY_MS = 1_000;
+const MAX_RECONNECT_DELAY_MS = 30_000;
 
 type WsEvent = { type?: string; chat_id?: number; message_ids?: number[] };
 
@@ -78,11 +78,15 @@ async function refreshTokenQuietly() {
 }
 
 function scheduleReconnect() {
-  if (stopped || reconnectAttempts >= MAX_RECONNECT_ATTEMPTS || !activeUserId) {
+  // Бесконечные попытки: чат — критичный канал, при плохой сети переподключаемся
+  // с экспоненциальным backoff (потолок 30 с + джиттер против синхронных штормов).
+  if (stopped || !activeUserId) {
     reconnectAttempts = 0;
     return;
   }
-  const delay = Math.min(BASE_RECONNECT_DELAY_MS * 2 ** reconnectAttempts, 30_000);
+  const delay =
+    Math.min(BASE_RECONNECT_DELAY_MS * 2 ** reconnectAttempts, MAX_RECONNECT_DELAY_MS) +
+    Math.floor(Math.random() * 500);
   reconnectAttempts += 1;
   reconnectTimer = setTimeout(() => {
     void connect(activeUserId as number);
