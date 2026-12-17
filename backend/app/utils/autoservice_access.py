@@ -44,7 +44,6 @@ AUTOSERVICE_PERMISSION_CODES = (
     AUTOSERVICE_PERMISSION_PLANNER_EDIT,
     AUTOSERVICE_PERMISSION_PLANNER_CALDAV,
     AUTOSERVICE_PERMISSION_ORDERS,
-    AUTOSERVICE_PERMISSION_ORDERS_OWN,
     AUTOSERVICE_PERMISSION_WAREHOUSE,
     AUTOSERVICE_PERMISSION_FINANCE,
     AUTOSERVICE_PERMISSION_REPORTS,
@@ -103,8 +102,6 @@ def require_autoservice_settings(db: Session, user: User) -> str:
 def orders_access_level(db: Session, user: User) -> str | None:
     if has_autoservice_permission(db, user, AUTOSERVICE_PERMISSION_ORDERS):
         return "full"
-    if has_autoservice_permission(db, user, AUTOSERVICE_PERMISSION_ORDERS_OWN):
-        return "own"
     return None
 
 

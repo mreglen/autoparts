@@ -35,7 +35,6 @@ from app.utils.autoservice_access import (
     AUTOSERVICE_PERMISSION_CLIENTS,
     AUTOSERVICE_PERMISSION_INSPECTIONS,
     AUTOSERVICE_PERMISSION_ORDERS,
-    AUTOSERVICE_PERMISSION_ORDERS_OWN,
     display_client_phone,
     is_missing_phone_placeholder,
     missing_phone_placeholder,
@@ -511,7 +510,6 @@ def _clients_org_id(db: Session, current_user: User) -> str:
         current_user,
         AUTOSERVICE_PERMISSION_CLIENTS,
         AUTOSERVICE_PERMISSION_ORDERS,
-        AUTOSERVICE_PERMISSION_ORDERS_OWN,
         AUTOSERVICE_PERMISSION_INSPECTIONS,
     )
 

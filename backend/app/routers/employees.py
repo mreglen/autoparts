@@ -64,13 +64,8 @@ def _ensure_default_permissions(db: Session) -> None:
             "name": "Интеграция Авито",
         },
         {"code": ADMIN_AUDIT_PERMISSION_CODE, "name": "Журнал событий"},
-        {"code": "inventory.view", "name": "Инвентаризация: просмотр"},
-        {"code": "inventory.create", "name": "Инвентаризация: создание"},
-        {"code": "inventory.adjust", "name": "Инвентаризация: подсчёт"},
-        {"code": "inventory.complete", "name": "Инвентаризация: завершение"},
         {"code": "autoservice.planner", "name": "Планировщик"},
         {"code": "autoservice.orders", "name": "Все заказ-наряды и проверка"},
-        {"code": "autoservice.orders.own", "name": "Свои заявки на заказ-наряд"},
         {"code": "autoservice.warehouse", "name": "Склад автосервиса"},
         {"code": "autoservice.finance", "name": "Финансы автосервиса"},
         {"code": "autoservice.reports", "name": "Отчёты автосервиса"},
@@ -86,8 +81,27 @@ def _ensure_default_permissions(db: Session) -> None:
         existing = db.query(Permission).filter(Permission.code == perm["code"]).first()
         if not existing:
             db.add(Permission(code=perm["code"], name=perm["name"]))
-        elif perm["code"] in ("autoservice.orders", "autoservice.orders.own") and existing.name != perm["name"]:
+        elif perm["code"] == "autoservice.orders" and existing.name != perm["name"]:
             existing.name = perm["name"]
+
+    # Инвентаризация удалена из продукта: чистим её права и назначения,
+    # чтобы они не показывались в настройках доступов у существующих организаций.
+    inventory_perm_ids = [
+        row[0]
+        for row in db.execute(
+            text("SELECT id FROM permissions WHERE code LIKE 'inventory.%' OR code = 'autoservice.orders.own'")
+        ).fetchall()
+    ]
+    if inventory_perm_ids:
+        ids_csv = ",".join(str(i) for i in inventory_perm_ids)
+        db.execute(text(f"DELETE FROM user_permissions WHERE permission_id IN ({ids_csv})"))
+        db.execute(
+            text(
+                "DELETE FROM organization_employee_permissions "
+                f"WHERE permission_id IN ({ids_csv})"
+            )
+        )
+        db.execute(text(f"DELETE FROM permissions WHERE id IN ({ids_csv})"))
     db.commit()
 
 

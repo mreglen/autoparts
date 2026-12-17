@@ -104,7 +104,7 @@ export default function AutoserviceDashboardPage() {
     (code) => hasAutoservicePermission(user, permissionCodes, code),
     [user, permissionCodes],
   );
-  const canSeeOrders = can(AUTOSERVICE_PERMISSION.orders) || can(AUTOSERVICE_PERMISSION.ordersOwn);
+  const canSeeOrders = can(AUTOSERVICE_PERMISSION.orders);
   const isOwnLevel = summary?.level === 'own';
 
   const load = useCallback(async () => {

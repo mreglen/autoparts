@@ -2474,40 +2474,49 @@ def _notify_repair_order_status_feed(
     new_status: str,
     actor: User,
 ) -> None:
-    """In-app лента: статус заказ-наряда (без push/email)."""
+    """Статус заказ-наряда: in-app лента + expo-push/email через общий диспетчер
+    (фильтрация по предпочтениям категорий внутри dispatch)."""
+    from app.services.notification_service import dispatch_user_notification
+
     label = repair_order_label(row)
     title = f"Заказ-наряд {label}: {status_label(new_status)}"
     body = f"Статус изменён: {status_label(prev_status)} → {status_label(new_status)}"
-    data = {"orderId": row.id, "from": prev_status, "to": new_status}
     notified: set[int] = set()
 
-    def _add(user_id: int | None, url: str) -> None:
+    def _send(user_id: int | None, url: str) -> None:
         if not user_id or user_id == actor.id or user_id in notified:
             return
         notified.add(user_id)
-        db.add(
-            UserNotification(
-                user_id=user_id,
+        push_data = {
+            "type": "autoservice_order_status",
+            "title": title[:200],
+            "body": body,
+            "url": url,
+            "orderId": row.id,
+            "from": prev_status,
+            "to": new_status,
+        }
+        try:
+            dispatch_user_notification(
+                user_id,
                 event_type=EVENT_REPAIR_ORDER_STATUS,
-                title=title[:200],
-                body=body,
-                url=url,
-                data=data,
+                push_data=push_data,
+                email_subject=title[:200],
+                email_body=(title + "\n\n" + body + "\n\nОткрыть: https://svoygarage.ru" + url + "\n\nС уважением,\nСвой Гараж"),
             )
-        )
+        except Exception:
+            logger.exception("Order status notify failed for user %s", user_id)
 
     for user_id in get_autoservice_staff_recipient_user_ids(
         db, row.organization_id, AUTOSERVICE_PERMISSION_ORDERS
     ):
-        _add(user_id, f"/autoservice/orders?order={row.id}")
+        _send(user_id, f"/autoservice/orders?order={row.id}")
 
     client_user_id = None
     if row.client_id:
         client = db.query(AutoserviceClient).filter(AutoserviceClient.id == row.client_id).first()
         client_user_id = client.user_id if client else None
-    _add(client_user_id, f"/garage/repairs?order={row.id}")
-
-    db.commit()
+    _send(client_user_id, f"/garage/repairs?order={row.id}")
 
 
 @router.patch(

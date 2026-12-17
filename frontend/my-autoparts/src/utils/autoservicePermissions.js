@@ -1,8 +1,6 @@
 export const AUTOSERVICE_PERMISSION = {
   planner: 'autoservice.planner',
   orders: 'autoservice.orders',
-  ordersOwn: 'autoservice.orders.own',
-  payrollOwn: 'autoservice.orders.own',
   warehouse: 'autoservice.warehouse',
   finance: 'autoservice.finance',
   reports: 'autoservice.reports',
@@ -16,10 +14,7 @@ export const AUTOSERVICE_PERMISSION = {
 
 export const AUTOSERVICE_PERMISSION_CODES = Object.values(AUTOSERVICE_PERMISSION);
 
-export const AUTOSERVICE_ORDERS_SECTION_CODES = [
-  AUTOSERVICE_PERMISSION.orders,
-  AUTOSERVICE_PERMISSION.ordersOwn,
-];
+export const AUTOSERVICE_ORDERS_SECTION_CODES = [AUTOSERVICE_PERMISSION.orders];
 
 export const AUTOSERVICE_SECTION_PERMISSION = {
   planner: AUTOSERVICE_PERMISSION.planner,
@@ -34,7 +29,6 @@ export const AUTOSERVICE_SECTION_PERMISSION = {
   finance: AUTOSERVICE_PERMISSION.finance,
   'expense-form': AUTOSERVICE_PERMISSION.finance,
   reports: AUTOSERVICE_PERMISSION.reports,
-  payroll: AUTOSERVICE_ORDERS_SECTION_CODES,
   warehouse: AUTOSERVICE_PERMISSION.warehouse,
   'warehouse-receipts': AUTOSERVICE_PERMISSION.warehouse,
   'warehouse-expenses': AUTOSERVICE_PERMISSION.warehouse,
@@ -51,12 +45,7 @@ export const AUTOSERVICE_MENU_ITEMS = [
   { id: 'autoservice-warehouse', permission: AUTOSERVICE_PERMISSION.warehouse },
   { id: 'autoservice-finance', permission: AUTOSERVICE_PERMISSION.finance },
   { id: 'autoservice-reports', permission: AUTOSERVICE_PERMISSION.reports },
-  {
-    id: 'autoservice-payroll',
-    permission: AUTOSERVICE_PERMISSION.payrollOwn,
-    anyOf: [AUTOSERVICE_PERMISSION.payrollOwn],
-    employeeOnly: true,
-  },
+  { id: 'autoservice-payroll', permission: null, employeeOnly: true },
   { id: 'autoservice-clients', permission: AUTOSERVICE_PERMISSION.clients },
   { id: 'autoservice-inspections', permission: AUTOSERVICE_PERMISSION.inspections },
   { id: 'autoservice-settings', permission: AUTOSERVICE_PERMISSION.settings, settingsOnly: true },
@@ -96,8 +85,8 @@ export function hasAnyAutoservicePermission(user, permissionCodes) {
 }
 
 export function canAccessAutoserviceSection(user, permissionCodes, section) {
-  if (section === 'payroll' && hasAutoserviceBypass(user)) {
-    return false;
+  if (section === 'payroll') {
+    return Boolean(user?.is_employee) && !hasAutoserviceBypass(user);
   }
   const code = AUTOSERVICE_SECTION_PERMISSION[section];
   if (!code) return hasAnyAutoservicePermission(user, permissionCodes);
@@ -123,6 +112,9 @@ export function getDefaultAutoserviceStaffPath(user, permissionCodes) {
       return false;
     }
     if (item.employeeOnly && hasAutoserviceBypass(user)) {
+      return false;
+    }
+    if (item.permission == null) {
       return false;
     }
     if (item.anyOf?.length) {

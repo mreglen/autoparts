@@ -56,8 +56,9 @@ describe('autoservicePermissions', () => {
   it('maps route sections to permission codes', () => {
     expect(canAccessAutoserviceSection(employee, [AUTOSERVICE_PERMISSION.finance], 'finance')).toBe(true);
     expect(canAccessAutoserviceSection(employee, [], 'finance')).toBe(false);
-    expect(canAccessAutoserviceSection(employee, [AUTOSERVICE_PERMISSION.ordersOwn], 'orders')).toBe(true);
-    expect(canAccessAutoserviceSection(employee, [AUTOSERVICE_PERMISSION.ordersOwn], 'payroll')).toBe(true);
+    expect(canAccessAutoserviceSection(employee, [AUTOSERVICE_PERMISSION.orders], 'orders')).toBe(true);
+    expect(canAccessAutoserviceSection(employee, [], 'payroll')).toBe(true);
+    expect(canAccessAutoserviceSection({ ...employee, is_director: true }, [], 'payroll')).toBe(false);
     expect(
       canAccessAutoserviceSection(employee, [AUTOSERVICE_PERMISSION.settings], 'settings'),
     ).toBe(true);
@@ -66,8 +67,8 @@ describe('autoservicePermissions', () => {
 
   it('returns first available staff path for employee', () => {
     expect(getDefaultAutoserviceStaffPath(employee, [AUTOSERVICE_PERMISSION.clients])).toBe('/autoservice/clients');
-    expect(getDefaultAutoserviceStaffPath(employee, [AUTOSERVICE_PERMISSION.ordersOwn])).toBe('/autoservice/orders');
     expect(getDefaultAutoserviceStaffPath(employee, [AUTOSERVICE_PERMISSION.planner])).toBe('/autoservice/planner');
+    expect(getDefaultAutoserviceStaffPath(employee, [AUTOSERVICE_PERMISSION.orders])).toBe('/autoservice/orders');
     expect(getDefaultAutoserviceStaffPath(employee, [])).toBe('/garage');
   });
 
@@ -82,16 +83,11 @@ describe('autoservicePermissions', () => {
     ).toBe(false);
   });
 
-  it('lets own-order employees open the orders section', () => {
-    expect(
-      canAccessAutoserviceSection(employee, [AUTOSERVICE_PERMISSION.ordersOwn], 'orders'),
-    ).toBe(true);
-    expect(
-      canAccessAutoserviceSection(employee, [AUTOSERVICE_PERMISSION.ordersOwn], 'order-form'),
-    ).toBe(true);
-    expect(
-      canAccessAutoserviceSection(employee, [AUTOSERVICE_PERMISSION.ordersOwn], 'order-print'),
-    ).toBe(true);
+  it('denies order sections without the full orders permission', () => {
+    expect(canAccessAutoserviceSection(employee, [], 'orders')).toBe(false);
+    expect(canAccessAutoserviceSection(employee, [], 'order-form')).toBe(false);
+    expect(canAccessAutoserviceSection(employee, [], 'order-print')).toBe(false);
+    expect(canAccessAutoserviceSection(employee, [AUTOSERVICE_PERMISSION.orders], 'order-form')).toBe(true);
   });
 });
 
@@ -211,12 +207,12 @@ describe('autoservice staff cabinet menu', () => {
     expect(ids).not.toContain('autoservice-settings');
   });
 
-  it('employee without permissions gets no staff tab', () => {
+  it('employee without permissions gets only the payroll staff tab', () => {
     const options = { ...autoserviceModeOptions, permissionCodes: [] };
-    expect(canAccessAutoserviceStaffMenu(employee, options)).toBe(false);
 
     const tabs = getAvailableTabs(employee, [], options);
-    expect(tabs.find((tab) => tab.id === 'autoservice-staff')).toBeUndefined();
+    const staffTab = tabs.find((tab) => tab.id === 'autoservice-staff');
+    expect(staffTab?.submenu?.map((item) => item.id)).toEqual(['autoservice-payroll']);
     // базовые табы кабинета автосервиса остаются
     expect(tabs.map((tab) => tab.id)).toContain('dashboard-autoservice');
     expect(tabs.map((tab) => tab.id)).toContain('purchases');

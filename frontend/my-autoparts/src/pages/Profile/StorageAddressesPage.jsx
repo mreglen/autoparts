@@ -10,8 +10,6 @@ import {
 } from '../../redux/slices/StorageCellsSlice';
 import { fetchStorageLocations } from '../../redux/slices/OrganizationSlice';
 import { fetchMyProducts } from '../../redux/slices/ProductSlice';
-import { canViewInventory } from '../../utils/inventoryAccess';
-import { useShowWarehouseInventory } from '../../utils/siteReviewsPublic';
 import { useAuthReady } from '../../hooks/useAuthReady';
 import AuthLoadingScreen from '../../components/AuthLoadingScreen/AuthLoadingScreen';
 import {
@@ -82,8 +80,6 @@ export default function StorageAddressesPage() {
     user?.is_seller ||
     (user?.is_employee && permissionCodes?.includes('storage-addresses'));
 
-  const showWarehouseInventory = useShowWarehouseInventory();
-  const canOpenInventory = showWarehouseInventory && canViewInventory(user, permissionCodes);
 
   const sellerLocations = useMemo(
     () =>
@@ -255,11 +251,6 @@ export default function StorageAddressesPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {canOpenInventory ? (
-            <Link to="/warehouse/inventory" className={warehousePillButtonClass}>
-              Инвентаризация
-            </Link>
-          ) : null}
           <button
             type="button"
             onClick={() => openCreateForm()}

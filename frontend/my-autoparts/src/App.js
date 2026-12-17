@@ -21,7 +21,7 @@ import PullToRefresh from './components/PullToRefresh/PullToRefresh';
 import useRouteManifest from './hooks/useRouteManifest';
 import MainLayout from './layouts/MainLayout';
 import ProfileWithMenuLayout from './layouts/ProfileWithMenuLayout';
-import { useShowSiteReviews, useShowWarehouseInventory } from './utils/siteReviewsPublic';
+import { useShowSiteReviews } from './utils/siteReviewsPublic';
 import {
   useShowAutoservice,
   useAutoserviceOrganizationId,
@@ -103,7 +103,6 @@ const EmployeesPage = lazyWithRetry(() => import('./pages/Profile/EmployeesPage'
 const ContractorsPage = lazyWithRetry(() => import('./pages/Profile/ContractorsPage'));
 const ClientsPage = lazyWithRetry(() => import('./pages/Profile/ClientsPage'));
 const StorageAddressesPage = lazyWithRetry(() => import('./pages/Profile/StorageAddressesPage'));
-const WmsStoragesPage = lazyWithRetry(() => import('./pages/Warehouse/WmsStoragesPage'));
 const WarehouseScanPage = lazyWithRetry(() => import('./pages/Warehouse/WarehouseScanPage'));
 const LabelQrResolvePage = lazyWithRetry(() => import('./pages/Warehouse/LabelQrResolvePage'));
 const AutoserviceApplicationsPage = lazyWithRetry(() => import('./pages/Moderation/AutoserviceApplicationsPage'));
@@ -262,17 +261,6 @@ function ReviewsRoute() {
   );
 }
 
-function WarehouseInventoryRoute() {
-  const showWarehouseInventory = useShowWarehouseInventory();
-  if (!showWarehouseInventory) {
-    return <Navigate to="/seller" replace />;
-  }
-  return (
-    <LazyRoute>
-      <WmsStoragesPage />
-    </LazyRoute>
-  );
-}
 
 function DashboardIndexRoute() {
   const user = useSelector((state) => state.auth.user);
@@ -1037,10 +1025,6 @@ function App() {
                 <StorageAddressesPage />
               </LazyRoute>
             )}
-          />
-          <Route
-            path="/warehouse/inventory"
-            element={<WarehouseInventoryRoute />}
           />
           <Route
             path="/warehouse/scan"

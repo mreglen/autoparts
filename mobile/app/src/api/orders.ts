@@ -174,7 +174,11 @@ export interface OrderDetail extends OrderListItem {
   accepted_by?: { id: number; name: string } | null;
   created_by?: { id: number; name: string } | null;
   assignees?: { id: number; name: string }[];
+  status_pending_at?: string | null;
+  status_in_progress_at?: string | null;
+  status_done_at?: string | null;
   status_completed_at?: string | null;
+  status_cancelled_at?: string | null;
   vat_rate?: number | string;
   discount_percent?: number | string;
   markup_percent?: number | string | null;

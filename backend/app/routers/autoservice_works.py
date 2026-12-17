@@ -12,7 +12,6 @@ from app.schemas.page import Page
 from app.services.autoservice_audit import log_autoservice
 from app.utils.autoservice_access import (
     AUTOSERVICE_PERMISSION_ORDERS,
-    AUTOSERVICE_PERMISSION_ORDERS_OWN,
     AUTOSERVICE_PERMISSION_PLANNER,
     AUTOSERVICE_PERMISSION_SETTINGS,
     require_any_autoservice_permission,
@@ -42,7 +41,6 @@ def _list_org_id(db: Session, current_user: User) -> str:
         db,
         current_user,
         AUTOSERVICE_PERMISSION_ORDERS,
-        AUTOSERVICE_PERMISSION_ORDERS_OWN,
         AUTOSERVICE_PERMISSION_PLANNER,
         AUTOSERVICE_PERMISSION_SETTINGS,
     )

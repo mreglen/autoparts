@@ -6,7 +6,6 @@ import {
     getAvailableTabs,
     getPathForTab,
 } from '../pages/Profile/menu/profileMenuConfig';
-import { selectShowWarehouseInventory } from '../utils/siteReviewsPublic';
 import {
     selectShowAutoservice,
     selectAutoserviceOrganizationId,
@@ -83,7 +82,6 @@ function resolveRedirectOnCabinetChange(pathname, nextMode, user) {
             pathname.startsWith('/vehicles') ||
             pathname.startsWith('/stock-') ||
             pathname.startsWith('/warehouse-sales') ||
-            pathname.startsWith('/warehouse/inventory') ||
             pathname.startsWith('/seller') ||
             pathname === '/autoservice' ||
             pathname.startsWith('/autoservice/chats')
@@ -136,7 +134,6 @@ function resolveRedirectOnCabinetChange(pathname, nextMode, user) {
             pathname.startsWith('/vehicles') ||
             pathname.startsWith('/stock-') ||
             pathname.startsWith('/warehouse-sales') ||
-            pathname.startsWith('/warehouse/inventory') ||
             pathname.startsWith('/chats') ||
             pathname.startsWith('/seller') ||
             pathname.startsWith('/dashboard')
@@ -153,7 +150,6 @@ export function useMobileMenuShell(userOverride) {
     const navigate = useNavigate();
     const dispatch = useDispatch();
     const { user: authUser, token, permissionCodes } = useSelector((state) => state.auth);
-    const showWarehouseInventory = useSelector(selectShowWarehouseInventory);
     const showAutoservice = useSelector(selectShowAutoservice);
     const autoserviceOrganizationId = useSelector(selectAutoserviceOrganizationId);
     const isAutoserviceClient = useSelector(selectIsAutoserviceClient);
@@ -192,7 +188,6 @@ export function useMobileMenuShell(userOverride) {
 
     const activeTab = getActiveTabFromPath(location.pathname, user, cabinetMode);
     const tabs = getAvailableTabs(user, permissionCodes, {
-        showWarehouseInventory,
         showAutoservice,
         autoserviceOrganizationId,
         isAutoserviceClient,
@@ -309,7 +304,6 @@ export function getPageTitle(pathname) {
         '/stock-in': 'Поступление',
         '/stock-out': 'Расходы',
         '/warehouse-sales': 'Продажи со склада',
-        '/warehouse/inventory': 'Инвентаризация',
         '/warehouse/scan': 'Сканировать QR',
         '/finance': 'Финансы',
         '/clients': 'Клиенты',

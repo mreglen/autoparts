@@ -128,7 +128,6 @@ function deriveSiteConfigState(p) {
     showNewAutoparts: p?.show_new_autoparts !== false,
     showSiteReviews: p?.show_site_reviews !== false,
     showYandexBadge: p?.show_yandex_badge !== false,
-    showWarehouseInventory: p?.show_warehouse_inventory === true,
     showAutoservice: p?.show_autoservice === true,
     autoserviceOrganizationId: p?.autoservice_organization_id || null,
     newPartsMarkupPercent: parseMarkupPercent(
@@ -163,7 +162,6 @@ const publicInfoSlice = createSlice({
       state.showNewAutoparts = true;
       state.showSiteReviews = true;
       state.showYandexBadge = true;
-      state.showWarehouseInventory = false;
       state.showAutoservice = false;
       state.autoserviceOrganizationId = null;
       state.newPartsMarkupPercent = DEFAULT_BUYER_MARKUP_PERCENT;
@@ -182,9 +180,6 @@ const publicInfoSlice = createSlice({
     },
     setShowYandexBadge: (state, action) => {
       state.showYandexBadge = action.payload !== false;
-    },
-    setShowWarehouseInventory: (state, action) => {
-      state.showWarehouseInventory = action.payload === true;
     },
     setShowAutoservice: (state, action) => {
       state.showAutoservice = action.payload === true;
@@ -253,7 +248,6 @@ export const {
   setShowNewAutoparts,
   setShowSiteReviews,
   setShowYandexBadge,
-  setShowWarehouseInventory,
   setShowAutoservice,
   setAutoserviceOrganizationId,
   setNewPartsMarkupPercent,

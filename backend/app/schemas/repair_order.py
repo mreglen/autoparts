@@ -316,7 +316,11 @@ class RepairOrderStaffView(BaseModel):
     accepted_by_user_id: int
     created_by_user_id: Optional[int] = None
     status: str
+    status_pending_at: Optional[datetime] = None
+    status_in_progress_at: Optional[datetime] = None
+    status_done_at: Optional[datetime] = None
     status_completed_at: Optional[datetime] = None
+    status_cancelled_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
     client: RepairOrderClientBrief

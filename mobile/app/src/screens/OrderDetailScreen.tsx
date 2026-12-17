@@ -43,7 +43,7 @@ import {
   Button,
   Chip,
   ConfirmDialog,
-  DateField,
+  DatePickerField,
   DetailHeader,
   EmptyState,
   Screen,
@@ -180,6 +180,87 @@ function statusBadgeVariant(
   if (s === "cancelled") return "danger";
   if (s === "review" || s === "pending") return "warning";
   return "brand";
+}
+
+
+/** Цепочка статусов заказа: создан → в работе → готов → выдан. */
+function StatusTimeline({
+  order,
+  colors,
+}: {
+  order: OrderDetail;
+  colors: ReturnType<typeof useTheme>["colors"];
+}) {
+  const normalized = normalizeOrderStatus(order.status);
+  if (normalized === "cancelled") {
+    return (
+      <View className="flex-row items-center gap-2 px-1 py-2">
+        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger }} />
+        <Text style={{ color: colors.danger, fontSize: 12, fontWeight: "600" }}>
+          {`Отменён${order.status_cancelled_at ? ` · ${formatDateTime(order.status_cancelled_at)}` : ""}`}
+        </Text>
+      </View>
+    );
+  }
+  const steps = [
+    { key: "created", label: "Создан", at: order.created_at ?? order.status_pending_at },
+    { key: "in_progress", label: "В работе", at: order.status_in_progress_at },
+    { key: "done", label: "Готов", at: order.status_done_at },
+    { key: "completed", label: "Выдан", at: order.status_completed_at },
+  ];
+  const order_rank: Record<string, number> = {
+    review: 0, pending: 0, accepted: 0, in_progress: 1, done: 2, completed: 3,
+  };
+  const currentRank = order_rank[normalized] ?? 0;
+  return (
+    <View className="flex-row items-start px-1 py-1">
+      {steps.map((step, idx) => {
+        const isCurrent = idx === currentRank;
+        const dotColor = idx < currentRank || step.at ? colors.success : isCurrent ? colors.brand : colors.line;
+        return (
+          <View key={step.key} className="flex-1">
+            <View className="flex-row items-center">
+              <View
+                style={{
+                  width: isCurrent ? 12 : 9,
+                  height: isCurrent ? 12 : 9,
+                  borderRadius: 6,
+                  backgroundColor: dotColor,
+                  borderWidth: isCurrent ? 2 : 0,
+                  borderColor: colors.brandSoft ?? dotColor,
+                }}
+              />
+              {idx < steps.length - 1 ? (
+                <View
+                  className="flex-1"
+                  style={{
+                    height: 2,
+                    marginHorizontal: 3,
+                    backgroundColor: idx < currentRank ? colors.success : colors.line,
+                  }}
+                />
+              ) : null}
+            </View>
+            <Text
+              className="mt-1"
+              style={{
+                color: isCurrent ? colors.ink : colors.inkMuted,
+                fontSize: 10.5,
+                fontWeight: isCurrent ? "700" : "500",
+              }}
+            >
+              {step.label}
+            </Text>
+            {step.at ? (
+              <Text style={{ color: colors.inkFaint, fontSize: 9.5, marginTop: 0.5 }} numberOfLines={1}>
+                {formatDateTime(step.at)}
+              </Text>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
 }
 
 export function OrderDetailScreen({ route }: Props) {
@@ -544,6 +625,18 @@ export function OrderDetailScreen({ route }: Props) {
           </Text>
         </Pressable>
       ) : null}
+
+      <View
+        className="mt-3 px-3 py-2"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.line,
+          borderRadius: 16,
+        }}
+      >
+        <StatusTimeline order={order} colors={colors} />
+      </View>
 
       <View className="mt-4">
         <SectionCard title="Детали">
@@ -939,10 +1032,10 @@ export function OrderDetailScreen({ route }: Props) {
             keyboardType="numeric"
             placeholder="0"
           />
-          <DateField
+          <DatePickerField
             label="Дата оплаты"
             value={payDate}
-            onChangeText={setPayDate}
+            onChange={setPayDate}
           />
           <Button
             title={

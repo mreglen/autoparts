@@ -13,7 +13,6 @@ from app.services.organization_employee_sync import (
     user_is_service_executor,
 )
 from app.utils.autoservice_access import (
-    AUTOSERVICE_PERMISSION_ORDERS_OWN,
     has_autoservice_permission,
     require_autoservice_staff,
 )
@@ -32,11 +31,6 @@ def _require_my_payroll_access(db: Session, user: User) -> tuple[str, int]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Раздел доступен исполнителям работ",
-        )
-    if not has_autoservice_permission(db, user, AUTOSERVICE_PERMISSION_ORDERS_OWN):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Нет доступа к разделу «Зарплата»",
         )
     employee_id = service_employee_id_for_user(db, org_id, user.id)
     if not employee_id:

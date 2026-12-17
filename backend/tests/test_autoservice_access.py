@@ -6,7 +6,6 @@ from fastapi import HTTPException
 from app.models.user import User
 from app.utils.autoservice_access import (
     AUTOSERVICE_PERMISSION_ORDERS,
-    AUTOSERVICE_PERMISSION_ORDERS_OWN,
     AUTOSERVICE_PERMISSION_PLANNER,
     has_autoservice_permission,
     orders_access_level,
@@ -100,27 +99,25 @@ class AutoserviceAccessHelperTests(unittest.TestCase):
             "app.utils.autoservice_access.has_autoservice_permission",
             side_effect=lambda _db, _user, code: code in (
                 AUTOSERVICE_PERMISSION_ORDERS,
-                AUTOSERVICE_PERMISSION_ORDERS_OWN,
-            ),
+                        ),
         ):
             self.assertEqual(orders_access_level(db, user), "full")
 
     def test_require_orders_access_own_for_employee(self):
+        """Права orders.own больше нет: сотрудник без полного orders не получает доступ."""
         db = MagicMock()
-        user = _employee_user()
-
+        user = MagicMock()
+        user.is_admin = False
+        user.is_director = False
         with patch(
-            "app.utils.autoservice_access.require_autoservice_staff",
-            return_value="org-auto",
+            "app.utils.autoservice_access.require_autoservice_staff", return_value="org-auto",
         ):
             with patch(
-                "app.utils.autoservice_access.has_autoservice_permission",
-                side_effect=lambda _db, _user, code: code == AUTOSERVICE_PERMISSION_ORDERS_OWN,
+                "app.utils.autoservice_access.has_autoservice_permission", return_value=False,
             ):
-                org_id, level = require_orders_access(db, user)
-
-        self.assertEqual(org_id, "org-auto")
-        self.assertEqual(level, "own")
+                with self.assertRaises(HTTPException) as ctx:
+                    require_orders_access(db, user)
+        self.assertEqual(ctx.exception.status_code, 403)
 
 
 if __name__ == "__main__":

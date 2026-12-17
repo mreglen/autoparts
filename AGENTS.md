@@ -192,6 +192,23 @@ sudo update
 - Ручная публикация APK на прод (если собран локально): скопировать в `/var/www/my-autoparts/downloads/` (отдача nginx по `/downloads/<name>`, владелец www-data) И в `frontend/my-autoparts/public/downloads/` на сервере (иначе rsync --delete при следующем деплое удалит из веб-рута). Затем обновить `site_settings`: `mobile_apk_version`, `mobile_apk_url` — ПОЛНЫЙ url `https://svoygarage.ru/downloads/sg-autoservice-X.apk` (относительный `/downloads/...` приложение склеивает с `public_base_url` = `.../server` → 404!), `mobile_apk_notes`. Обновление — python через `get_or_create_site_settings` (как `publish_apk` в eas_build_apk.py).
 - EAS-сборка на сервере вручную: запускать ТОЛЬКО от пользователя fast (`sudo -u fast env HOME=/home/fast EXPO_TOKEN=...`) — от root git clone внутри eas-cli падает с кодом 128 (dubious ownership, репозиторий принадлежит fast). И сначала дать fast запись в `/var/www/my-autoparts/downloads` (по умолчанию www-data:www-data 775 — скрипт упадёт на copy2 до обновления site_settings).
 
+### 5.4.1 Push-уведомления (Expo Push) — креды настроены 17.12.2026
+
+- **iOS**: APNs key 34A97VP9AT загружен в EAS и привязан к ru.svoygarage.autoservice. Резервная копия AuthKey_34A97VP9AT.p8 — хранить в mobile/keys/.
+- **Android**: Firebase-проект svoygarage-bdc92, service account (FCM v1) загружен в EAS (googleServiceAccountKeyForFcmV1). JSON-ключ — в mobile/keys/. Клиентский google-services.json в приложение НЕ нужен (push идёт через Expo Push API).
+- Загрузка/замена — через Expo GraphQL (api.expo.dev/graphql, Bearer EXPO_TOKEN, UA eas-cli): мутации applePushKey.createApplePushKey + iosAppCredentials.setPushKey / androidAppCredentials.createFcmV1Credential. Это НЕ тратит квоту сборок.
+- Без этих кредов expo push-токены регистрируются, но доставка молча падает — если push перестал доходить, проверять в первую очередь.
+
+### 5.5.1 OTA-обновления JS-бандла (expo-updates / EAS Update)
+
+- В `mobile/app` подключён `expo-updates`: `app.json` → `updates.url` (projectId из `extra.eas`), `runtimeVersion: { policy: "appVersion" }`, каналы в `eas.json` (`production`/`apk` → channel `production`).
+- **Железное правило:** при любом нативном изменении (новый пакет с нативным кодом, permissions, плагины в app.json, иконки/splash) — обязательно бампать `version` в `app.json` и пересобирать IPA/APK. runtimeVersion = version защищает старые сборки от несовместимого JS.
+- Публикация JS-обновления: `cd mobile/app && npm run update:ota` (= `eas update --channel production --platform all`). Тратится только MAU-квота Expo Update (1000 устройств/мес на free), НЕ сборки. Запускать только по явному запросу пользователя.
+- Публиковать имеет смысл только когда в проде есть сборка с expo-updates внутри: старые сборки без него канал просто не видят. Первая такая сборка — отдельное решение (новый IPA в TestFlight + новый APK).
+- В приложении проверка идёт при холодном старте (ON_LOAD) + компонент `OtaUpdatePrompt` (`mobile/app/src/components/OtaUpdatePrompt.tsx`) предлагает перезапуск сразу после фоновой загрузки. В dev/Expo Go механизм молчит (гарды на `__DEV__`/`Updates.isEnabled`).
+- Существующий контур версий `/api/mobile/meta` (`shared/app/appUpdate.ts`) остаётся для НАТИВНЫХ force-update (App Store/APK). OTA и этот контур дополняют друг друга, не заменяют.
+- Локальная Windows-сборка APK (`mobile/build-apk.ps1`): перед первой сборкой с expo-updates один раз выполнить `npx expo prebuild` в зеркале `C:\s`, чтобы нативный модуль попал в android-проект.
+
 ### 5.6 App Store Connect (iOS)
 
 - **Bundle ID:** `ru.svoygarage.autoservice` (уже создан в Apple Developer → Identifiers)

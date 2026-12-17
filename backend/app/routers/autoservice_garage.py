@@ -30,7 +30,6 @@ from app.utils.autoservice_access import (
     AUTOSERVICE_PERMISSION_CLIENTS,
     AUTOSERVICE_PERMISSION_INSPECTIONS,
     AUTOSERVICE_PERMISSION_ORDERS,
-    AUTOSERVICE_PERMISSION_ORDERS_OWN,
     get_or_create_autoservice_client_for_user,
     my_active_autoservice_client,
     my_active_autoservice_client_cards,
@@ -218,8 +217,7 @@ def list_garage_vehicles(
             current_user,
             AUTOSERVICE_PERMISSION_CLIENTS,
             AUTOSERVICE_PERMISSION_ORDERS,
-            AUTOSERVICE_PERMISSION_ORDERS_OWN,
-            AUTOSERVICE_PERMISSION_INSPECTIONS,
+                AUTOSERVICE_PERMISSION_INSPECTIONS,
         )
         client = (
             db.query(AutoserviceClient)

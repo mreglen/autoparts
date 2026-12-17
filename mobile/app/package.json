@@ -15,7 +15,8 @@
     "api:types": "npx --yes openapi-typescript@7.13.0 src/api/openapi.json -o src/api/schema.d.ts",
     "theme:sync": "node scripts/sync-theme.mjs",
     "theme:check": "node scripts/sync-theme.mjs --check",
-    "export:android": "expo export --platform android"
+    "export:android": "expo export --platform android",
+    "update:ota": "eas update --channel production --platform all"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -42,6 +43,7 @@
     "expo-sharing": "~58.0.23",
     "expo-sqlite": "~58.0.17",
     "expo-status-bar": "58.0.4",
+    "expo-updates": "~58.0.24",
     "lucide-react-native": "^1.88.0",
     "nativewind": "4.2.7",
     "openapi-fetch": "0.17.0",

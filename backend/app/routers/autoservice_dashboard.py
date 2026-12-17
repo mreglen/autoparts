@@ -40,7 +40,6 @@ from app.utils.autoservice_access import (
     AUTOSERVICE_PERMISSION_FINANCE,
     AUTOSERVICE_PERMISSION_INSPECTIONS,
     AUTOSERVICE_PERMISSION_INSPECTIONS_OWN,
-    AUTOSERVICE_PERMISSION_ORDERS_OWN,
     get_employee_work_zone_ids,
     has_autoservice_permission,
     orders_access_level,
@@ -145,8 +144,6 @@ def _inspections_scope_clause(db: Session, org_id: str, user: User):
 
 def _payroll_month_block(db: Session, org_id: str, user: User):
     if user.is_admin or user.is_director:
-        return None
-    if not has_autoservice_permission(db, user, AUTOSERVICE_PERMISSION_ORDERS_OWN):
         return None
     if not user_is_service_executor(db, user):
         return None

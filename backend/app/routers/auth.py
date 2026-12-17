@@ -769,7 +769,6 @@ def get_public_site_config(
         "show_new_autoparts": settings_row.show_new_autoparts,
         "show_site_reviews": getattr(settings_row, "show_site_reviews", True) is not False,
         "show_yandex_badge": getattr(settings_row, "show_yandex_badge", True) is not False,
-        "show_warehouse_inventory": getattr(settings_row, "show_warehouse_inventory", False) is True,
         "show_autoservice": getattr(settings_row, "show_autoservice", False) is True,
         "autoservice_organization_id": resolve_autoservice_organization_id(db),
         "new_parts_markup_percent": buyer_markup_percent(settings_row),

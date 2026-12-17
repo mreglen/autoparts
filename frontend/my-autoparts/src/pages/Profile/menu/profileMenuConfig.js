@@ -32,7 +32,6 @@ export const TAB_PATH_MAP = {
     vehicles: '/vehicles',
     receipts: '/stock-in',
     expenses: '/stock-out',
-    'warehouse-inventory': '/warehouse/inventory',
     'settings-storage-addresses': '/settings/storage-addresses',
     'settings-organization': '/settings/organization',
     'settings-printers': '/settings/printers',
@@ -164,9 +163,11 @@ const buildAutoserviceStaffTab = (user, options, hasPermission) => {
             return;
         }
 
-        const allowed = item.anyOf?.length
-            ? item.anyOf.some((code) => can(code))
-            : can(item.permission);
+        const allowed = item.permission == null
+            ? Boolean(user.is_employee)
+            : item.anyOf?.length
+              ? item.anyOf.some((code) => can(code))
+              : can(item.permission);
         if (!allowed) return;
 
         const labels = {
@@ -203,7 +204,7 @@ const buildSalesSubmenu = (menuUser, hasPermission) => {
     return salesSubmenu;
 };
 
-const buildWarehouseSubmenu = (menuUser, hasPermission, showWarehouseInventory) => {
+const buildWarehouseSubmenu = (menuUser, hasPermission) => {
     const warehouseSubmenu = [];
     if (menuUser.is_seller || menuUser.is_admin || hasPermission('my-parts')) {
         warehouseSubmenu.push({ id: 'parts', label: 'Мои запчасти' });
@@ -222,12 +223,6 @@ const buildWarehouseSubmenu = (menuUser, hasPermission, showWarehouseInventory) 
     }
     if (menuUser.is_seller || menuUser.is_admin || hasPermission('stock-out')) {
         warehouseSubmenu.push({ id: 'expenses', label: 'Расходы' });
-    }
-    if (
-        showWarehouseInventory &&
-        (menuUser.is_seller || menuUser.is_admin || menuUser.is_director || hasPermission('inventory.view'))
-    ) {
-        warehouseSubmenu.push({ id: 'warehouse-inventory', label: 'Инвентаризация' });
     }
     return warehouseSubmenu;
 };
@@ -251,7 +246,6 @@ const buildBuyerTabs = (user, hasPermission, options) => {
 };
 
 const buildSellerTabs = (user, hasPermission, options) => {
-    const showWarehouseInventory = options.showWarehouseInventory === true;
     const tabs = [
         { id: 'dashboard-seller', label: 'Сводка' },
         {
@@ -278,7 +272,7 @@ const buildSellerTabs = (user, hasPermission, options) => {
         tabs.push({ id: 'finance', label: 'Финансы' });
     }
 
-    const warehouseSubmenu = buildWarehouseSubmenu(user, hasPermission, showWarehouseInventory);
+    const warehouseSubmenu = buildWarehouseSubmenu(user, hasPermission);
     if (warehouseSubmenu.length > 0) {
         tabs.push({ id: 'warehouse', label: 'Склад', submenu: warehouseSubmenu });
     }
@@ -424,7 +418,6 @@ export const flattenSettingsProfile = (tabs) => {
 
 export const getAvailableTabs = (user, permissionCodes, options = {}) => {
     const hasPermission = (code) => permissionCodes && permissionCodes.includes(code);
-    const showWarehouseInventory = options.showWarehouseInventory === true;
     const showAutoservice = options.showAutoservice === true;
     const autoserviceOrganizationId = options.autoserviceOrganizationId || null;
     const cabinetMode = options.cabinetMode || resolveCabinetMode(user, { autoserviceOrganizationId });
@@ -442,7 +435,6 @@ export const getAvailableTabs = (user, permissionCodes, options = {}) => {
     switch (cabinetMode) {
         case CABINET_MODE_SELLER:
             return buildSellerTabs(user, hasPermission, {
-                showWarehouseInventory,
                 ...autoserviceAccessOptions,
             });
         case CABINET_MODE_AUTOSERVICE:
