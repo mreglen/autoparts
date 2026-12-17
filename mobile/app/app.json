@@ -20,7 +20,14 @@
       "bundleIdentifier": "ru.svoygarage.autoservice",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "CFBundleDisplayName": "Свой Гараж - Автосервис"
+        "CFBundleDisplayName": "Свой Гараж - Автосервис",
+        "LSApplicationQueriesSchemes": [
+          "yandexnavi",
+          "yandexmaps",
+          "comgooglemaps",
+          "dgis",
+          "maps"
+        ]
       }
     },
     "android": {

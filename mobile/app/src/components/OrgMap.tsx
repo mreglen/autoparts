@@ -1,12 +1,18 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import { WebView } from "react-native-webview";
+import { MapPin } from "lucide-react-native";
 
 import { useTheme } from "../theme/useTheme";
+import { AppText as Text } from "./ui";
 
 /** Карта OpenStreetMap с одним ярким маркером — без API-ключей.
  *  Leaflet + OSM-тайлы: чистый вид без ссылок-подвала embed-iframe.
- *  Используется в карточке автосервиса. */
+ *  Используется в карточке автосервиса.
+ *  Зависит от CDN (unpkg + tile.osm.org): при недоступности показывает
+ *  заглушку вместо белого прямоугольника — сигнал идёт через postMessage. */
+
+const MAP_LOAD_TIMEOUT_MS = 12_000;
 
 interface OrgMapProps {
   latitude: number;
@@ -16,6 +22,8 @@ interface OrgMapProps {
 
 export function OrgMap({ latitude, longitude, height = 220 }: OrgMapProps) {
   const { colors } = useTheme();
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const html = useMemo(() => {
     const lat = latitude;
@@ -37,39 +45,77 @@ export function OrgMap({ latitude, longitude, height = 220 }: OrgMapProps) {
 </head>
 <body>
 <div id="map"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-  var map = L.map('map', {
-    zoomControl: false,
-    attributionControl: false,
-    scrollWheelZoom: false,
-    doubleClickZoom: false,
-    touchZoom: true,
-    dragging: true,
-    keyboard: false,
-    zoomSnap: 0.5
-  }).setView([${lat}, ${lon}], 16);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19
-  }).addTo(map);
-  var icon = L.divIcon({
-    className: '',
-    html: '<div class="sg-pin-wrap"><div class="sg-pin-pulse"></div><div class="sg-pin"></div><div class="sg-pin-dot"></div></div>',
-    iconSize: [36, 46],
-    iconAnchor: [18, 44]
-  });
-  L.marker([${lat}, ${lon}], { icon: icon, interactive: false }).addTo(map);
-  // WebView иногда отдаёт карту до финального layout — центр «уезжает».
-  // Пересчитываем размер и повторно центрируем на координате.
-  var recenter = function(){
-    map.invalidateSize(false);
-    map.setView([${lat}, ${lon}], 16, { animate: false });
-  };
-  window.addEventListener('load', function(){ setTimeout(recenter, 60); setTimeout(recenter, 400); });
-  document.addEventListener('resize', recenter);
+  var sgNotify = function(m){ try { window.ReactNativeWebView.postMessage(m); } catch(e){} };
+  window.onerror = function(){ sgNotify('map:error'); };
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" onerror="sgNotify('map:error')"></script>
+<script>
+  try {
+    var map = L.map('map', {
+      zoomControl: false,
+      attributionControl: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      touchZoom: true,
+      dragging: true,
+      keyboard: false,
+      zoomSnap: 0.5
+    }).setView([${lat}, ${lon}], 16);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19
+    }).addTo(map);
+    var icon = L.divIcon({
+      className: '',
+      html: '<div class="sg-pin-wrap"><div class="sg-pin-pulse"></div><div class="sg-pin"></div><div class="sg-pin-dot"></div></div>',
+      iconSize: [36, 46],
+      iconAnchor: [18, 44]
+    });
+    L.marker([${lat}, ${lon}], { icon: icon, interactive: false }).addTo(map);
+    // WebView иногда отдаёт карту до финального layout — центр «уезжает».
+    // Пересчитываем размер и повторно центрируем на координате.
+    var recenter = function(){
+      map.invalidateSize(false);
+      map.setView([${lat}, ${lon}], 16, { animate: false });
+    };
+    window.addEventListener('load', function(){ setTimeout(recenter, 60); setTimeout(recenter, 400); });
+    document.addEventListener('resize', recenter);
+    sgNotify('map:ready');
+  } catch (e) {
+    sgNotify('map:error');
+  }
 </script>
 </body></html>`;
   }, [latitude, longitude]);
+
+  useEffect(() => {
+    if (ready || failed) return undefined;
+    const timer = setTimeout(() => setFailed(true), MAP_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [ready, failed]);
+
+  if (failed) {
+    return (
+      <View
+        style={{
+          height,
+          borderRadius: 17,
+          overflow: "hidden",
+          borderWidth: 1,
+          borderColor: colors.line,
+          backgroundColor: colors.surfaceMuted,
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 6,
+        }}
+      >
+        <MapPin size={22} color={colors.inkFaint} />
+        <Text style={{ color: colors.inkMuted, fontSize: 12 }}>
+          Карта временно недоступна
+        </Text>
+      </View>
+    );
+  }
 
   return (
     <View
@@ -90,6 +136,12 @@ export function OrgMap({ latitude, longitude, height = 220 }: OrgMapProps) {
         showsVerticalScrollIndicator={false}
         originWhitelist={["*"]}
         startInLoadingState
+        onMessage={(event) => {
+          const message = event.nativeEvent.data;
+          if (message === "map:ready") setReady(true);
+          else if (message === "map:error") setFailed(true);
+        }}
+        onError={() => setFailed(true)}
       />
     </View>
   );

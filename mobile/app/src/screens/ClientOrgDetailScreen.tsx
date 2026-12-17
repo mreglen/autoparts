@@ -1,5 +1,13 @@
 import { useMemo } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 import {
   CloudOff,
@@ -20,14 +28,68 @@ import { AppText as Text } from "@sg/shared/components/ui";
 
 type DetailRoute = RouteProp<RootStackParamList, "ClientOrgDetail">;
 
-function openInMaps(lat: number, lon: number, name: string) {
+const YANDEX_WEB_MAP = (lat: number, lon: number) =>
+  `https://yandex.ru/maps/?pt=${lon},${lat}&z=16&l=map`;
+
+/** «Открыть в навигаторе»: на iOS даём выбор из установленных карт
+ *  (custom-схемы должны быть в LSApplicationQueriesSchemes, см. app.json). */
+async function openInMaps(lat: number, lon: number, name: string) {
   const label = encodeURIComponent(name || "Автосервис");
-  // geo: даёт выбор навигатора на Android; на iOS откроется в установленных картах.
-  void Linking.openURL(`geo:${lat},${lon}?q=${lat},${lon}(${label})`).catch(
-    () =>
-      void Linking.openURL(
-        `https://yandex.ru/maps/?pt=${lon},${lat}&z=16&l=map`,
-      ),
+
+  if (Platform.OS !== "ios") {
+    try {
+      await Linking.openURL(`geo:${lat},${lon}?q=${lat},${lon}(${label})`);
+    } catch {
+      await Linking.openURL(YANDEX_WEB_MAP(lat, lon));
+    }
+    return;
+  }
+
+  const candidates = [
+    {
+      title: "Яндекс Навигатор",
+      url: `yandexnavi://build_route_on_map?lat_to=${lat}&lon_to=${lon}`,
+    },
+    {
+      title: "Яндекс Карты",
+      url: `yandexmaps://maps.yandex.ru/?ll=${lon},${lat}&z=16&text=${label}`,
+    },
+    {
+      title: "Google Maps",
+      url: `comgooglemaps://?q=${lat},${lon}&zoom=16`,
+    },
+    { title: "2ГИС", url: `dgis://2gis.ru/routeSearch/to/${lon},${lat}` },
+    { title: "Карты", url: `maps://?q=${label}&ll=${lat},${lon}` },
+  ];
+
+  const installed: typeof candidates = [];
+  for (const candidate of candidates) {
+    try {
+      if (await Linking.canOpenURL(candidate.url)) installed.push(candidate);
+    } catch {
+      // Схема недоступна — пропускаем.
+    }
+  }
+
+  if (installed.length === 0) {
+    await Linking.openURL(YANDEX_WEB_MAP(lat, lon));
+    return;
+  }
+  if (installed.length === 1) {
+    await Linking.openURL(installed[0].url);
+    return;
+  }
+  Alert.alert(
+    "Открыть в навигаторе",
+    undefined,
+    [
+      ...installed.map((c) => ({
+        text: c.title,
+        onPress: () => void Linking.openURL(c.url).catch(() => {}),
+      })),
+      { text: "Отмена", style: "cancel" as const },
+    ],
+    { cancelable: true },
   );
 }
 
@@ -167,7 +229,7 @@ export function ClientOrgDetailScreen() {
         <Button
           title="Построить маршрут"
           variant="secondary"
-          onPress={() => openInMaps(org.latitude!, org.longitude!, org.name)}
+          onPress={() => void openInMaps(org.latitude!, org.longitude!, org.name)}
           icon={<Navigation size={17} color={colors.brand} />}
           style={{ marginTop: 8, minHeight: 46 }}
         />
