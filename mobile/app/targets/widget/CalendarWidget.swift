@@ -84,7 +84,7 @@ struct DayListView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(DateUtil.dayTitle(selected))
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(brandColor)
+                .foregroundStyle(sgBrandColor)
                 .lineLimit(1)
             if list.isEmpty {
                 Text("Записей нет")
@@ -114,7 +114,7 @@ struct MonthHeader: View {
             Button(intent: ShiftMonthIntent(delta: -1)) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: compact ? 11 : 13, weight: .bold))
-                    .foregroundStyle(brandColor)
+                    .foregroundStyle(sgBrandColor)
                     .frame(width: 28, height: 22)
             }
             .buttonStyle(.plain)
@@ -129,7 +129,7 @@ struct MonthHeader: View {
             Button(intent: ShiftMonthIntent(delta: 1)) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: compact ? 11 : 13, weight: .bold))
-                    .foregroundStyle(brandColor)
+                    .foregroundStyle(sgBrandColor)
                     .frame(width: 28, height: 22)
             }
             .buttonStyle(.plain)
@@ -194,9 +194,9 @@ struct DayCellView: View {
             VStack(spacing: 0) {
                 ZStack {
                     if selected {
-                        Circle().fill(brandColor)
+                        Circle().fill(sgBrandColor)
                     } else if isToday {
-                        Circle().stroke(brandColor, lineWidth: 1)
+                        Circle().stroke(sgBrandColor, lineWidth: 1)
                     }
                     Text("\(cell.day)")
                         .font(.system(size: fontSize, weight: has || isToday ? .bold : .regular))
@@ -205,7 +205,7 @@ struct DayCellView: View {
                 .frame(width: size, height: size)
                 if dots {
                     Circle()
-                        .fill(has ? accentColor : Color.clear)
+                        .fill(has ? sgAccentColor : Color.clear)
                         .frame(width: 4, height: 4)
                 }
             }
@@ -219,7 +219,7 @@ struct DayCellView: View {
     private var numberColor: Color {
         if selected { return .white }
         if !cell.inMonth { return Color.secondary.opacity(0.45) }
-        if isToday { return brandColor }
+        if isToday { return sgBrandColor }
         return has ? .primary : .secondary
     }
 }
@@ -284,7 +284,7 @@ struct SmallView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(DateUtil.dayTitle(today))
                 .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(brandColor)
+                .foregroundStyle(sgBrandColor)
                 .lineLimit(1)
             Text("Сегодня записей: \(todayCount)")
                 .font(.system(size: 11))

@@ -5,8 +5,8 @@ let appGroupId = "group.ru.svoygarage.autoservice"
 let snapshotKey = "widget.snapshot.v1"
 let stateKey = "widget.state.v1"
 
-let brandColor = Color(red: 0.145, green: 0.388, blue: 0.922)
-let accentColor = Color(red: 0.976, green: 0.451, blue: 0.086)
+let sgBrandColor = Color(red: 0.145, green: 0.388, blue: 0.922)
+let sgAccentColor = Color(red: 0.976, green: 0.451, blue: 0.086)
 
 struct CalEvent: Codable {
     let id: Int
@@ -23,7 +23,7 @@ struct CalEvent: Codable {
 
     var uid: String { "\(kind)-\(id)-\(date)" }
     var isInspection: Bool { kind == "inspection" }
-    var color: Color { isInspection ? accentColor : brandColor }
+    var color: Color { isInspection ? sgAccentColor : sgBrandColor }
 
     var title: String {
         if !client.isEmpty { return client }
