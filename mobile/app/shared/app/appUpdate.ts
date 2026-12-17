@@ -1,9 +1,19 @@
+import { Platform } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as IntentLauncher from "expo-intent-launcher";
 
 import { fetchMobileMeta, type MobileMeta } from "../api/mobile";
 import { APP_VERSION } from "./appIdentity";
 import { readJson, writeJson } from "../storage/kv";
+
+/** Самообновление через скачанный APK существует только на Android —
+ *  на iOS обновления ставит App Store. */
+export const APK_UPDATE_SUPPORTED = Platform.OS === "android";
+
+/** Страница приложения в App Store — точка входа для force-обновления на iOS.
+ *  TODO: подставить реальный numeric id после создания карточки
+ *  в App Store Connect (формат "https://apps.apple.com/app/idXXXXXXXXXX"). */
+export const APP_STORE_URL = "https://apps.apple.com/";
 
 export type UpdateKind = "none" | "optional" | "force";
 
@@ -52,6 +62,15 @@ export async function checkForUpdate(
 
   const minVersion = (meta.min_supported_app_version || "").trim();
   if (minVersion && compareVersions(APP_VERSION, minVersion) < 0) {
+    if (!APK_UPDATE_SUPPORTED) {
+      // iOS: вместо APK открываем страницу в App Store.
+      return {
+        kind: "force",
+        version: minVersion,
+        url: APP_STORE_URL,
+        notes: null,
+      };
+    }
     const apk = meta.latest_apk;
     if (!apk?.url) return null;
     return {
@@ -61,6 +80,9 @@ export async function checkForUpdate(
       notes: apk.notes,
     };
   }
+
+  // Опциональных «скачай новую версию» на iOS нет — обновляет магазин.
+  if (!APK_UPDATE_SUPPORTED) return null;
 
   const apk = meta.latest_apk;
   if (!apk?.version || !apk.url) return null;
@@ -124,6 +146,9 @@ export async function downloadApk(
   version: string,
   onProgress?: DownloadProgress,
 ): Promise<string> {
+  if (!APK_UPDATE_SUPPORTED) {
+    throw new Error("APK-обновление поддерживается только на Android");
+  }
   const target = `${FileSystem.cacheDirectory ?? ""}sg-autoservice-${version}.apk`;
   await FileSystem.deleteAsync(target, { idempotent: true }).catch(() => {});
   const download = FileSystem.createDownloadResumable(
@@ -152,6 +177,9 @@ const INTENT_FLAG_GRANT_READ_URI_PERMISSION = 0x00000001;
 const INTENT_FLAG_ACTIVITY_NEW_TASK = 0x10000000;
 
 export async function installApk(uri: string): Promise<void> {
+  if (!APK_UPDATE_SUPPORTED) {
+    throw new Error("Установка APK поддерживается только на Android");
+  }
   const contentUri = await FileSystem.getContentUriAsync(uri);
   await IntentLauncher.startActivityAsync("android.intent.action.VIEW", {
     data: contentUri,

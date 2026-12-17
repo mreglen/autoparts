@@ -32,6 +32,11 @@ export async function readTokens(): Promise<StoredTokens> {
     ),
   ]);
   if (access !== undefined || refresh !== undefined) {
+    // SecureStore ответил — подчистим возможный plaintext-дубль старых версий.
+    if (access || refresh) {
+      void AsyncStorage.removeItem(`${FALLBACK_PREFIX}${TOKEN_KEYS.access}`);
+      void AsyncStorage.removeItem(`${FALLBACK_PREFIX}${TOKEN_KEYS.refresh}`);
+    }
     return { access: access ?? null, refresh: refresh ?? null };
   }
   const [fbAccess, fbRefresh] = await Promise.all([
@@ -42,27 +47,30 @@ export async function readTokens(): Promise<StoredTokens> {
 }
 
 export async function saveTokens(tokens: Partial<StoredTokens>): Promise<void> {
-  const jobs: Promise<unknown>[] = [];
   const mirror: [string, string | null | undefined][] = [];
   if ("access" in tokens) mirror.push([TOKEN_KEYS.access, tokens.access]);
   if ("refresh" in tokens) mirror.push([TOKEN_KEYS.refresh, tokens.refresh]);
   for (const [key, value] of mirror) {
     const fbKey = `${FALLBACK_PREFIX}${key}`;
-    jobs.push(
-      value
+    // Открытый дубль в AsyncStorage — только когда SecureStore реально
+    // недоступен (некоторые устройства/Xiaomi роняют Keychain/Keystore).
+    // При успехе удаляем старый plaintext-дубль, если он остался с прошлых версий.
+    const secureOk = await withTimeout(
+      (value
+        ? SecureStore.setItemAsync(key, value)
+        : SecureStore.deleteItemAsync(key)
+      ).then(() => true),
+      false,
+    );
+    if (secureOk) {
+      await AsyncStorage.removeItem(fbKey).catch(() => {});
+    } else {
+      await (value
         ? AsyncStorage.setItem(fbKey, value)
-        : AsyncStorage.removeItem(fbKey),
-    );
-    jobs.push(
-      withTimeout(
-        value
-          ? SecureStore.setItemAsync(key, value)
-          : SecureStore.deleteItemAsync(key),
-        undefined,
-      ),
-    );
+        : AsyncStorage.removeItem(fbKey)
+      ).catch(() => {});
+    }
   }
-  await Promise.all(jobs);
 }
 
 export async function clearTokens(): Promise<void> {

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, View } from "react-native";
+import { Linking, Modal, Pressable, View } from "react-native";
 
 import { useSession } from "../auth/session";
 import { useTheme } from "../theme/useTheme";
 import { useToast } from "./ui";
 import { AppText as Text } from "./ui/index";
 import {
+  APK_UPDATE_SUPPORTED,
   checkForUpdate,
   dismissUpdate,
   downloadApk,
@@ -56,6 +57,15 @@ export function AppUpdatePrompt() {
   const onUpdate = useCallback(async () => {
     if (!info || progress !== null) return;
     setError("");
+    if (!APK_UPDATE_SUPPORTED) {
+      // iOS: обновление ставит App Store — просто открываем страницу приложения.
+      try {
+        await Linking.openURL(info.url);
+      } catch {
+        setError("Не удалось открыть App Store. Обновите приложение вручную.");
+      }
+      return;
+    }
     setProgress(0);
     try {
       const uri = await downloadApk(info.url, info.version, setProgress);

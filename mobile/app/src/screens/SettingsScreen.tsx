@@ -15,7 +15,7 @@ import {
 } from "../api/directory";
 import { describeError } from "../api/errors";
 import { APP_VERSION } from "../app/appIdentity";
-import { requestUpdateCheck } from "../app/appUpdate";
+import { APK_UPDATE_SUPPORTED, requestUpdateCheck } from "../app/appUpdate";
 import { canAccessSection } from "../auth/access";
 import { useSession } from "../auth/session";
 import { usePermissionCodes } from "../auth/permissions";
@@ -310,12 +310,14 @@ export function SettingsScreen() {
                   Версия {APP_VERSION}
                 </Text>
               </View>
-              <Button
-                title="Обновление"
-                variant="secondary"
-                onPress={requestUpdateCheck}
-                style={{ minHeight: 40 }}
-              />
+              {APK_UPDATE_SUPPORTED ? (
+                <Button
+                  title="Обновление"
+                  variant="secondary"
+                  onPress={requestUpdateCheck}
+                  style={{ minHeight: 40 }}
+                />
+              ) : null}
             </View>
           </View>
         </View>

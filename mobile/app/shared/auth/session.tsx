@@ -19,6 +19,7 @@ import {
 import { queryClient } from "../api/queryClient";
 import { describeError } from "../api/errors";
 import { disconnect as disconnectChatSocket } from "../realtime/chatSocket";
+import { getCacheStore } from "../offline";
 import { deviceInfo, USER_AGENT } from "../app/appIdentity";
 import { readJson, writeJson } from "../storage/kv";
 import { LAST_LOGIN_KEY } from "../storage/keys";
@@ -65,6 +66,16 @@ interface SessionContextValue {
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
+
+/** Стираем локальные данные прошлой сессии: React Query и офлайн-кэш SQLite.
+ *  Без этого на общем устройстве следующий пользователь/организация в офлайне
+ *  увидел бы кэшированные заказы, клиентов и финансы чужого аккаунта. */
+function clearClientCaches(): void {
+  queryClient.clear();
+  void getCacheStore()
+    .clear()
+    .catch(() => {});
+}
 
 interface LoginResponse {
   access_token: string;
@@ -180,6 +191,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     })();
     const unsubscribe = onSessionExpired((reason: SessionEndReason) => {
+      clearClientCaches();
       setUser(null);
       setNotice(reason === "session" ? "rights" : "expired");
       setStatus("signedOut");
@@ -207,7 +219,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       refresh: data.refresh_token,
     });
     setAccessToken(data.access_token);
-    queryClient.clear();
+    clearClientCaches();
     setUser(toSessionUser(data.user));
     setNotice(null);
     setStatus("signedIn");
@@ -227,7 +239,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await clearTokens();
     setAccessToken(null);
     disconnectChatSocket();
-    queryClient.clear();
+    clearClientCaches();
     setUser(null);
     setNotice(null);
     setStatus("signedOut");

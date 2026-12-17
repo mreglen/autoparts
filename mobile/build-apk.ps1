@@ -29,7 +29,7 @@ $releasesDir = Join-Path $mobileDir "releases"
 $appJsonPath = Join-Path $appDir "app.json"
 
 if ($Bump) {
-    $raw = Get-Content $appJsonPath -Raw
+    $raw = Get-Content $appJsonPath -Raw -Encoding UTF8
     if ($raw -notmatch '"version":\s*"(\d+)\.(\d+)\.(\d+)"') {
         throw "Не удалось прочитать версию из app.json"
     }
@@ -60,7 +60,7 @@ $androidApp = Join-Path $BuildDir "android\app"
 Copy-Item (Join-Path $keysDir "sg-release.jks") $androidApp -Force
 Copy-Item (Join-Path $keysDir "keystore.properties") $androidApp -Force
 $gradleFile = Join-Path $androidApp "build.gradle"
-$gradle = Get-Content $gradleFile -Raw
+$gradle = Get-Content $gradleFile -Raw -Encoding UTF8
 if ($gradle -notmatch "signingConfig signingConfigs\.release") {
     Write-Host "==> Патч build.gradle: release signingConfig"
     $gradle = $gradle.Replace(
@@ -83,7 +83,7 @@ if ($gradle -notmatch "signingConfig signingConfigs\.release") {
     $gradle = $gradle -replace "(\n    signingConfigs \{\r?\n        debug \{[^}]+\})", "`$1`n$releaseConfig"
     $gradle = $gradle -replace "release \{\s*// Caution! In production[^\r\n]*\r?\n\s*// see https://reactnative\.dev/docs/signed-apk-android\.\r?\n\s*signingConfig signingConfigs\.debug", "release {`n            signingConfig signingConfigs.release"
     [System.IO.File]::WriteAllText($gradleFile, $gradle, (New-Object System.Text.UTF8Encoding($false)))
-    $gradle = Get-Content $gradleFile -Raw
+    $gradle = Get-Content $gradleFile -Raw -Encoding UTF8
     $hasReleaseConfig = $gradle -match "signingConfigs\s*\{[\s\S]*?release\s*\{"
     $hasReleaseUsage = $gradle -match "signingConfig\s+signingConfigs\.release"
     if (-not ($hasReleaseConfig -and $hasReleaseUsage)) {
@@ -92,9 +92,9 @@ if ($gradle -notmatch "signingConfig signingConfigs\.release") {
 }
 
 # versionCode/versionName в build.gradle должны соответствовать app.json
-$appJson = Get-Content $appJsonPath -Raw | ConvertFrom-Json
+$appJson = Get-Content $appJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $version = [string]$appJson.expo.version
-$gradle = Get-Content $gradleFile -Raw
+$gradle = Get-Content $gradleFile -Raw -Encoding UTF8
 if ($gradle -match "versionCode\s+(\d+)") {
     $code = [int]$Matches[1]
     $needCode = $false
@@ -122,7 +122,7 @@ try {
 }
 
 $apk = Join-Path $BuildDir "android\app\build\outputs\apk\release\app-release.apk"
-$appJson = Get-Content (Join-Path $appDir "app.json") -Raw | ConvertFrom-Json
+$appJson = Get-Content (Join-Path $appDir "app.json") -Raw -Encoding UTF8 | ConvertFrom-Json
 $version = $appJson.expo.version
 $target = Join-Path $releasesDir "$apkPrefix-$version.apk"
 Copy-Item $apk $target -Force

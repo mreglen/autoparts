@@ -20,6 +20,12 @@
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "appleId": "TODO-apple-id@example.com",
+        "ascAppId": "TODO-asc-app-id",
+        "appleTeamId": "TODO-apple-team-id"
+      }
+    }
   }
 }
