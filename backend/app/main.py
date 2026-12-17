@@ -174,12 +174,14 @@ from app.db.schema_patches import (
     ensure_autoservice_invoice_shares_table,
     ensure_site_settings_messenger_bot_columns,
     ensure_expo_push_tokens_table,
+    ensure_mcp_task_tables,
 )
 from fastapi.middleware.cors import CORSMiddleware
 from app.middleware.rate_limit_middleware import RateLimitMiddleware
 from app.middleware.app_version_middleware import AppVersionLoggingMiddleware
 from app.middleware.slow_request_middleware import SlowRequestLoggingMiddleware
 from app.routers import api_router
+from app.mcp_server.server import mcp as svoygarage_mcp, mcp_app as svoygarage_mcp_app, mcp_public_url as svoygarage_mcp_public_url
 from app.routers import chats as chats_router
 from app.routers import websocket as websocket_router
 from app.routers import notifications as notifications_router
@@ -241,8 +243,9 @@ import app.models.autoservice_invoice_email  # noqa: F401 — журнал от�
 import app.models.autoservice_invoice_share  # noqa: F401 — отправка счетов через мессенджеры/SMS
 import app.models.organization_employee  # noqa: F401 — unified org employee cards
 import app.models.payment_method  # noqa: F401 — org payment methods
+import app.models.mcp_tasks  # noqa: F401 — MCP dev tasks
 from fastapi.requests import Request
-from fastapi.responses import JSONResponse, FileResponse
+from fastapi.responses import JSONResponse, FileResponse, RedirectResponse
 from app.core.config import settings
 import uvicorn
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -474,6 +477,7 @@ try:
     ensure_autoservice_invoice_shares_table()
     ensure_site_settings_messenger_bot_columns()
     ensure_expo_push_tokens_table()
+    ensure_mcp_task_tables()
 except Exception as e:
     logger.error(f"Error applying schema patches: {e}")
     raise
@@ -563,6 +567,10 @@ async def startup_event():
     from app.services.printer_agent_hub import printer_hub
 
     await printer_hub.start()
+
+    mcp_cm = svoygarage_mcp.session_manager.run()
+    await mcp_cm.__aenter__()
+    app.state.svoygarage_mcp_cm = mcp_cm
 
     _scheduler_leader = try_acquire_scheduler_lock()
     if not _scheduler_leader:
@@ -787,6 +795,11 @@ async def startup_event():
 @app.on_event("shutdown")
 async def shutdown_event():
     global scheduler, _scheduler_leader, _scheduler_renew_task
+
+    mcp_cm = getattr(app.state, "svoygarage_mcp_cm", None)
+    if mcp_cm is not None:
+        await mcp_cm.__aexit__(None, None, None)
+        app.state.svoygarage_mcp_cm = None
 
     await websocket_router.manager.stop_pubsub_bridge()
     from app.services.printer_agent_hub import printer_hub
@@ -1075,6 +1088,19 @@ async def run_yandex_feed_scheduler_tick():
 
 
 app.include_router(api_router)
+
+
+async def redirect_mcp_without_trailing_slash():
+    return RedirectResponse(url=svoygarage_mcp_public_url(), status_code=307)
+
+
+app.add_api_route(
+    "/api/mcp",
+    redirect_mcp_without_trailing_slash,
+    methods=["GET", "POST", "DELETE", "HEAD", "OPTIONS"],
+    include_in_schema=False,
+)
+app.mount("/api/mcp", svoygarage_mcp_app, name="svoygarage_mcp")
 app.include_router(chats_router.router)
 app.include_router(websocket_router.router)
 app.include_router(notifications_router.router)

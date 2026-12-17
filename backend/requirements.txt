@@ -92,3 +92,4 @@ websockets==16.0
 zeep==4.3.2
 zope.event==6.1
 zope.interface==8.2
+mcp==2.3.0

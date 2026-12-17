@@ -277,6 +277,22 @@ def create_uploads_backup(*, trigger: BackupTrigger = "manual") -> BackupItem:
                 except (OSError, tarfile.TarError) as exc:
                     skipped += 1
                     logger.warning("Skip uploads path %s: %s", item, exc)
+            protected_dir = BACKEND_ROOT / "var" / "mcp_task_attachments"
+            if protected_dir.exists():
+                for item in sorted(protected_dir.rglob("*")):
+                    if item.is_symlink() or (not item.is_file() and not item.is_dir()):
+                        skipped += 1
+                        continue
+                    try:
+                        archive.add(
+                            item,
+                            arcname=str(Path("protected/mcp_task_attachments") / item.relative_to(protected_dir)),
+                            recursive=False,
+                        )
+                        added += 1
+                    except (OSError, tarfile.TarError) as exc:
+                        skipped += 1
+                        logger.warning("Skip protected attachment path %s: %s", item, exc)
         partial_path.replace(output_path)
     except Exception:
         partial_path.unlink(missing_ok=True)

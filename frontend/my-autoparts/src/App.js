@@ -170,6 +170,7 @@ const AdminPanelPage = lazyWithRetry(() => import('./pages/Admin/AdminPanelPage'
 const AuditLogPage = lazyWithRetry(() => import('./pages/Admin/AuditLogPage'));
 const AdminUsersPage = lazyWithRetry(() => import('./pages/Admin/AdminUsersPage'));
 const AdminVpnPage = lazyWithRetry(() => import('./pages/Admin/AdminVpnPage'));
+const AdminMcpPage = lazyWithRetry(() => import('./pages/Admin/AdminMcpPage'));
 const AdminSmsPage = lazyWithRetry(() => import('./pages/Admin/AdminSmsPage'));
 const RosskoSettingsPage = lazyWithRetry(() => import('./pages/Admin/RosskoSettingsPage'));
 const SitePaymentsPage = lazyWithRetry(() => import('./pages/Admin/SitePaymentsPage'));
@@ -1199,6 +1200,14 @@ function App() {
             element={(
               <LazyRoute>
                 <AdminVpnPage />
+              </LazyRoute>
+            )}
+          />
+          <Route
+            path="/admin/mcp"
+            element={(
+              <LazyRoute>
+                <AdminMcpPage />
               </LazyRoute>
             )}
           />

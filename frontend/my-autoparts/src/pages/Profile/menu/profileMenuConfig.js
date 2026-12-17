@@ -46,6 +46,7 @@ export const TAB_PATH_MAP = {
     'audit-log': '/admin/audit-log',
     'admin-users': '/admin/users',
     'admin-vpn': '/admin/vpn',
+    'admin-mcp': '/admin/mcp',
     'admin-sms': '/admin/sms',
     'admin-rossko': '/admin/rossko',
     'site-payments': '/admin/site-payments',
@@ -317,6 +318,7 @@ const buildAdminTabs = (user, hasPermission) => {
         { id: 'design-system', label: 'Дизайн-система' },
         { id: 'admin-users', label: 'Пользователи' },
         { id: 'admin-vpn', label: 'VPN' },
+        { id: 'admin-mcp', label: 'MCP задачи' },
         { id: 'admin-sms', label: 'SMS' },
         { id: 'admin-rossko', label: 'Rossko' },
         { id: 'site-payments', label: 'Оплата сайта' },
@@ -357,6 +359,7 @@ export const getActiveTabFromPath = (path, user, cabinetMode) => {
     if (path.startsWith('/admin/seo')) return 'seo';
     if (path.startsWith('/admin/users')) return 'admin-users';
     if (path.startsWith('/admin/vpn')) return 'admin-vpn';
+    if (path.startsWith('/admin/mcp')) return 'admin-mcp';
     if (path.startsWith('/admin/sms')) return 'admin-sms';
     if (path.startsWith('/admin/rossko')) return 'admin-rossko';
     if (path.startsWith('/admin/site-payments')) return 'site-payments';

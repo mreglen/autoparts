@@ -8200,3 +8200,103 @@ def ensure_expo_push_tokens_table() -> None:
         for stmt in indexes:
             conn.execute(text(stmt))
     logger.info("Applied expo_push_tokens table patch")
+
+
+def ensure_mcp_task_tables() -> None:
+    """Create MCP users, development tasks, attachments and upload session tables."""
+    inspector = inspect(engine)
+    existing = set(inspector.get_table_names())
+    pg = engine.dialect.name == "postgresql"
+    bool_default = "BOOLEAN NOT NULL DEFAULT TRUE" if pg else "BOOLEAN NOT NULL DEFAULT 1"
+    ts_now = "TIMESTAMPTZ NOT NULL DEFAULT NOW()" if pg else "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP"
+    ts_type = "TIMESTAMPTZ" if pg else "DATETIME"
+    serial = "SERIAL PRIMARY KEY" if pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    bigint = "BIGINT" if pg else "INTEGER"
+
+    ddls = []
+    if "mcp_users" not in existing:
+        ddls.append(f"""
+        CREATE TABLE mcp_users (
+            id {serial},
+            name VARCHAR(200) NOT NULL UNIQUE,
+            token_hash VARCHAR(64) NOT NULL UNIQUE,
+            token_prefix VARCHAR(24) NOT NULL,
+            is_active {bool_default},
+            created_by_admin_id INTEGER REFERENCES users(id),
+            last_used_at {ts_type},
+            created_at {ts_now},
+            updated_at {ts_now},
+            revoked_at {ts_type}
+        )
+        """)
+    if "dev_tasks" not in existing:
+        ddls.append(f"""
+        CREATE TABLE dev_tasks (
+            id {serial},
+            title VARCHAR(300) NOT NULL,
+            goals TEXT NOT NULL,
+            description TEXT NOT NULL,
+            expected_result TEXT NOT NULL,
+            status VARCHAR(20) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','in_progress','done','cancelled')),
+            created_by_type VARCHAR(10) NOT NULL,
+            created_by_admin_id INTEGER REFERENCES users(id),
+            created_by_mcp_user_id INTEGER REFERENCES mcp_users(id),
+            created_by_label VARCHAR(255) NOT NULL,
+            created_at {ts_now},
+            updated_at {ts_now},
+            status_changed_at {ts_now}
+        )
+        """)
+    if "dev_task_attachments" not in existing:
+        ddls.append(f"""
+        CREATE TABLE dev_task_attachments (
+            id {serial},
+            task_id INTEGER NOT NULL REFERENCES dev_tasks(id) ON DELETE CASCADE,
+            original_filename VARCHAR(255) NOT NULL,
+            stored_filename VARCHAR(128) NOT NULL,
+            content_type VARCHAR(120) NOT NULL,
+            size_bytes {bigint} NOT NULL,
+            sha256 VARCHAR(64) NOT NULL,
+            storage_path VARCHAR(512) NOT NULL,
+            uploaded_by_type VARCHAR(10) NOT NULL,
+            uploaded_by_admin_id INTEGER REFERENCES users(id),
+            uploaded_by_mcp_user_id INTEGER REFERENCES mcp_users(id),
+            uploaded_by_label VARCHAR(255) NOT NULL,
+            created_at {ts_now}
+        )
+        """)
+    if "mcp_task_upload_sessions" not in existing:
+        ddls.append(f"""
+        CREATE TABLE mcp_task_upload_sessions (
+            id VARCHAR(36) PRIMARY KEY,
+            task_id INTEGER NOT NULL REFERENCES dev_tasks(id) ON DELETE CASCADE,
+            mcp_user_id INTEGER NOT NULL REFERENCES mcp_users(id),
+            filename VARCHAR(255) NOT NULL,
+            content_type VARCHAR(120) NOT NULL,
+            size_bytes {bigint} NOT NULL,
+            chunk_size INTEGER NOT NULL,
+            total_chunks INTEGER NOT NULL,
+            received_chunks INTEGER NOT NULL DEFAULT 0,
+            sha256 VARCHAR(64),
+            status VARCHAR(20) NOT NULL DEFAULT 'active',
+            temp_dir VARCHAR(512) NOT NULL,
+            created_at {ts_now},
+            expires_at {ts_type} NOT NULL,
+            completed_at {ts_type}
+        )
+        """)
+    if not ddls:
+        return
+    indexes = [
+        "CREATE INDEX IF NOT EXISTS ix_dev_tasks_status ON dev_tasks (status)",
+        "CREATE INDEX IF NOT EXISTS ix_dev_tasks_created ON dev_tasks (created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_dev_task_attachments_task ON dev_task_attachments (task_id)",
+        "CREATE INDEX IF NOT EXISTS ix_mcp_upload_sessions_task ON mcp_task_upload_sessions (task_id)",
+        "CREATE INDEX IF NOT EXISTS ix_mcp_upload_sessions_expires ON mcp_task_upload_sessions (expires_at)",
+    ]
+    with engine.begin() as conn:
+        for ddl in ddls:
+            conn.execute(text(ddl))
+        for stmt in indexes:
+            conn.execute(text(stmt))
+    logger.info("Applied MCP dev task tables patch")

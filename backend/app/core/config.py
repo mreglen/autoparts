@@ -145,6 +145,9 @@ class Settings(BaseSettings):
     # Прайс-листы Drom: сверка с остатками по расписанию
     DROM_RECONCILE_INTERVAL_MINUTES: int = 15
 
+    # MCP server задач svoygarage. Если пусто — URL выводится из PUBLIC_BASE_URL.
+    MCP_PUBLIC_URL: Optional[str] = None
+
     # DDoS / rate limiting
     RATE_LIMIT_ENABLED: bool = True
     PRERENDER_INTERNAL_TOKEN: Optional[str] = None
