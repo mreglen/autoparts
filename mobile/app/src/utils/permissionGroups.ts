@@ -31,7 +31,7 @@ const GROUP_DEFS: {
     match: (code) =>
       ["my-parts", "vehicles", "stock-in", "stock-out", "qr-card"].includes(
         code,
-      ) || code.startsWith("inventory."),
+      ),
   },
   {
     id: "finance",

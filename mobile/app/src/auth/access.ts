@@ -9,7 +9,6 @@ export const PERM = {
   plannerEdit: "autoservice.planner.edit",
   plannerCaldav: "autoservice.planner.caldav",
   orders: "autoservice.orders",
-  ordersOwn: "autoservice.orders.own",
   warehouse: "autoservice.warehouse",
   finance: "autoservice.finance",
   reports: "autoservice.reports",
@@ -24,7 +23,7 @@ export const PERM = {
   markup: "autoservice.markup",
 } as const;
 
-export const ORDERS_CODES = [PERM.orders, PERM.ordersOwn] as const;
+export const ORDERS_CODES = [PERM.orders] as const;
 const DIRECTORY_CODES = [PERM.orders, PERM.planner, PERM.settings] as const;
 const EXPENSE_ARTICLE_CODES = [
   PERM.finance,
@@ -34,7 +33,7 @@ const EXPENSE_ARTICLE_CODES = [
 
 /** Разделы автосервиса → коды прав (как AUTOSERVICE_SECTION_PERMISSION на вебе).
  *  Отдельные «service-*» нужны потому, что справочники исполнителей/подрядчиков
- *  backend отдаёт только при полном orders/planner/settings, но не при orders.own. */
+ *  backend отдаёт только при полном orders/planner/settings. */
 export const SECTION_CODES: Record<string, readonly string[]> = {
   planner: [PERM.planner],
   orders: ORDERS_CODES,
@@ -43,14 +42,12 @@ export const SECTION_CODES: Record<string, readonly string[]> = {
   inspections: [PERM.inspections],
   finance: [PERM.finance],
   reports: [PERM.reports],
-  payroll: ORDERS_CODES,
   warehouse: [PERM.warehouse],
   settings: [PERM.settings],
   chat: [PERM.chat],
   search: [
     PERM.clients,
     PERM.orders,
-    PERM.ordersOwn,
     PERM.inspections,
     PERM.warehouse,
   ],
@@ -60,7 +57,6 @@ export const SECTION_CODES: Record<string, readonly string[]> = {
   dashboard: [
     PERM.planner,
     PERM.orders,
-    PERM.ordersOwn,
     PERM.warehouse,
     PERM.finance,
     PERM.reports,
@@ -104,9 +100,9 @@ export function canAccessSection(
   codes: readonly string[],
   section: string,
 ): boolean {
-  // Как на вебе: персональная зарплата — только для сотрудника-исполнителя,
-  // роли с полным bypass туда не пускаются (их зарплаты живут в отчётах).
-  if (section === "payroll" && hasBypass(user)) return false;
+  // Как на вебе: персональная зарплата — раздел любого сотрудника без bypass
+  // (backend ответит 403, если карточка не исполнитель; зарплаты bypass-ролей в отчётах).
+  if (section === "payroll") return Boolean(user?.isEmployee) && !hasBypass(user);
   const required = SECTION_CODES[section];
   if (!required) return hasAnyPermission(user, codes);
   return required.some((code) => hasPermission(user, codes, code));
