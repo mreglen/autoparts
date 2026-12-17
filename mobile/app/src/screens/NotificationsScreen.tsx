@@ -20,7 +20,10 @@ import {
   StaleDataBadge,
   useToast,
 } from "../components/ui";
-import type { RootStackParamList } from "../navigation/types";
+import type {
+  AppTabsParamList,
+  RootStackParamList,
+} from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import { plural } from "../utils/format";
 import { resolveMobileNotificationTarget } from "../utils/notificationTarget";
@@ -130,7 +133,9 @@ export function NotificationsScreen() {
     if (target) {
       const { screen, params } = target;
       if (screen === "Tab") {
-        navigation.navigate("Main", { screen: params.tab! });
+        navigation.navigate("Main", {
+          screen: params.tab! as keyof AppTabsParamList,
+        });
       } else if (screen === "ChatThread") {
         navigation.navigate("ChatThread", { chatId: params.chatId!, title: params.title });
       } else if (screen === "BookingDetail") {

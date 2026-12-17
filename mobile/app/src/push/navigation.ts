@@ -48,5 +48,42 @@ export function navigateFromPush(
     return;
   }
 
+  if (mapWebUrl(typeof data.url === "string" ? data.url : "", role)) return;
+
   navigationRef.navigate("Notifications");
+}
+
+/** Fallback: веб-путь из push_data.url → мобильный экран.
+ *  Покрывает события без явных id-полей в data. */
+function mapWebUrl(url: string, role: AppRole): boolean {
+  if (!url || !navigationRef.isReady()) return false;
+
+  const chatId = toId(url.match(/[?&]chatId=(\d+)/)?.[1]);
+  if (chatId) {
+    navigationRef.navigate("ChatThread", { chatId });
+    return true;
+  }
+  const booking = toId(url.match(/[?&]booking=(\d+)/)?.[1]);
+  if (booking && url.includes("/autoservice/inspections")) {
+    navigationRef.navigate("BookingDetail", { id: booking });
+    return true;
+  }
+  const order = toId(url.match(/[?&]order=(\d+)/)?.[1]);
+  if (order && url.includes("/autoservice/orders")) {
+    navigationRef.navigate("OrderDetail", { id: order });
+    return true;
+  }
+  if (order && url.includes("/garage/repairs")) {
+    navigationRef.navigate("ClientOrder", { orderId: order });
+    return true;
+  }
+  if (url.startsWith("/autoservice/planner")) {
+    navigationRef.navigate("Main", { screen: "Planner" });
+    return true;
+  }
+  if (url.startsWith("/settings")) {
+    navigationRef.navigate("Settings");
+    return true;
+  }
+  return false;
 }

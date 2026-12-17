@@ -11,7 +11,7 @@ import {
   MessageCircle,
   MoreHorizontal,
 } from "lucide-react-native";
-import { ActivityIndicator, AppState, View } from "react-native";
+import { ActivityIndicator, AppState, Linking, View } from "react-native";
 
 import { canAccessSection } from "../auth/access";
 import { canUseApp } from "@sg/shared/auth/appKind";
@@ -76,6 +76,11 @@ import {
   reconnectIfNeeded as reconnectChatSocket,
 } from "../realtime/chatSocket";
 import { navigationRef } from "./navigationRef";
+import {
+  applyPendingDeepLink,
+  linking,
+  stashPendingDeepLink,
+} from "./linking";
 import { navigateFromPush } from "../push/navigation";
 import { registerPushToken, unregisterPushToken } from "../push/expoPush";
 import { ClientTabs } from "./ClientTabs";
@@ -364,6 +369,22 @@ export function RootNavigator() {
   const { status, user } = useSession();
   const { colors } = useTheme();
 
+  // Deep link до входа в аккаунт: стек без сессии не может принять URL —
+  // запоминаем его и применяем, когда дерево экранов появится после логина.
+  useEffect(() => {
+    if (status === "signedIn" && !user?.mustChangePassword) {
+      applyPendingDeepLink();
+      return undefined;
+    }
+    void Linking.getInitialURL().then((url) => {
+      if (url) stashPendingDeepLink(url);
+    });
+    const sub = Linking.addEventListener("url", ({ url }) =>
+      stashPendingDeepLink(url),
+    );
+    return () => sub.remove();
+  }, [status, user?.mustChangePassword]);
+
   if (status === "loading") {
     return (
       <View
@@ -376,7 +397,7 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} linking={linking}>
       <Stack.Navigator
         screenOptions={{
           headerShown: true,

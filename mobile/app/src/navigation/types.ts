@@ -1,3 +1,5 @@
+import type { NavigatorScreenParams } from "@react-navigation/native";
+
 import type { GarageVehicle } from "../api/clientAccount";
 import type { ClientPageRow } from "../api/directory";
 import type { ShopPart, UsedPartListItem } from "../api/partsShop";
@@ -5,11 +7,26 @@ import type { LaximoCategory, VinVehicle } from "../api/laximo";
 import type { PublicOrg } from "../api/publicOrgs";
 import type { SectionRouteParams } from "../screens/SectionScreen";
 
+/** Экраны таб-навигаторов внутри Main (staff + client). */
+export type AppTabsParamList = {
+  Today: undefined;
+  Bookings: undefined;
+  Orders: undefined;
+  Planner: undefined;
+  Chats: { focusChatId?: number } | undefined;
+  More: undefined;
+  ClientGarage: undefined;
+  ClientBookings: undefined;
+  ClientSearch: undefined;
+  ClientCart: undefined;
+  ClientMore: undefined;
+};
+
 export type RootStackParamList = {
   Login: undefined;
   ChangePassword: undefined;
   WrongApp: undefined;
-  Main: { screen?: string } | undefined;
+  Main: NavigatorScreenParams<AppTabsParamList> | undefined;
   Section: SectionRouteParams;
   Search: undefined;
   BookingDetail: { id: number };
