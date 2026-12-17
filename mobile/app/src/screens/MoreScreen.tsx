@@ -8,6 +8,9 @@ import {
   IdCard,
   LogOut,
   MessageSquare,
+  Moon,
+  Sun,
+  SunMoon,
   PackageCheck,
   Search,
   Settings,
@@ -35,8 +38,10 @@ import {
 } from "../components/ui";
 import { NotificationsBell } from "../components/NotificationsBell";
 import type { RootStackParamList } from "../navigation/types";
-import { useTheme } from "../theme/useTheme";
+import { useTheme, type ThemeMode } from "../theme/useTheme";
 import { AppText as Text } from "@sg/shared/components/ui";
+
+type SectionGroup = "operations" | "management" | "system";
 
 interface SectionLink {
   title: string;
@@ -45,7 +50,14 @@ interface SectionLink {
   section: string;
   route: keyof RootStackParamList;
   directorOnly?: boolean;
+  group: SectionGroup;
 }
+
+const GROUP_META: Record<SectionGroup, string> = {
+  operations: "Операции",
+  management: "Управление",
+  system: "Система",
+};
 
 const SECTIONS: SectionLink[] = [
   {
@@ -54,6 +66,7 @@ const SECTIONS: SectionLink[] = [
     icon: (c) => <Boxes size={20} color={c} />,
     section: "warehouse",
     route: "Warehouse",
+    group: "operations",
   },
   {
     title: "Финансы",
@@ -61,6 +74,7 @@ const SECTIONS: SectionLink[] = [
     icon: (c) => <Wallet size={20} color={c} />,
     section: "finance",
     route: "Finance",
+    group: "management",
   },
   {
     title: "Отчёты",
@@ -68,6 +82,7 @@ const SECTIONS: SectionLink[] = [
     icon: (c) => <BarChart3 size={20} color={c} />,
     section: "reports",
     route: "Reports",
+    group: "management",
   },
   {
     title: "Клиенты",
@@ -75,6 +90,7 @@ const SECTIONS: SectionLink[] = [
     icon: (c) => <Users size={20} color={c} />,
     section: "clients",
     route: "Clients",
+    group: "operations",
   },
   {
     title: "Сотрудники",
@@ -83,6 +99,7 @@ const SECTIONS: SectionLink[] = [
     section: "service-employees",
     route: "Employees",
     directorOnly: true,
+    group: "management",
   },
   {
     title: "Подрядчики",
@@ -90,6 +107,7 @@ const SECTIONS: SectionLink[] = [
     icon: (c) => <Wrench size={20} color={c} />,
     section: "service-contractors",
     route: "Contractors",
+    group: "operations",
   },
   {
     title: "Статьи расходов",
@@ -97,6 +115,7 @@ const SECTIONS: SectionLink[] = [
     icon: (c) => <Tag size={20} color={c} />,
     section: "expense-articles",
     route: "ExpenseArticles",
+    group: "management",
   },
   {
     title: "Выдача заказов",
@@ -104,6 +123,7 @@ const SECTIONS: SectionLink[] = [
     icon: (c) => <PackageCheck size={20} color={c} />,
     section: "orders",
     route: "PickupVerify",
+    group: "operations",
   },
   {
     title: "Настройки",
@@ -111,6 +131,7 @@ const SECTIONS: SectionLink[] = [
     icon: (c) => <Settings size={20} color={c} />,
     section: "settings",
     route: "Settings",
+    group: "system",
   },
 ];
 
@@ -137,8 +158,20 @@ function initials(user: {
   return name.slice(0, 2).toUpperCase() || "—";
 }
 
+const THEME_LABEL: Record<ThemeMode, string> = {
+  system: "Как в системе",
+  light: "Светлая",
+  dark: "Тёмная",
+};
+
+const THEME_NEXT: Record<ThemeMode, ThemeMode> = {
+  system: "light",
+  light: "dark",
+  dark: "system",
+};
+
 export function MoreScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark, mode, setMode } = useTheme();
   const { user, signOut } = useSession();
   const { canUseClient, setActiveRole } = useAppRole();
   const navigation =
@@ -155,6 +188,12 @@ export function MoreScreen() {
         user?.isDirector ||
         user?.isAdmin),
   );
+  const groupedSections = (["operations", "management", "system"] as const)
+    .map((group) => ({
+      group,
+      items: visibleSections.filter((s) => s.group === group),
+    }))
+    .filter(({ items }) => items.length > 0);
   const canSearch = ["clients", "orders", "inspections", "warehouse"].some(
     (section) => canAccessSection(user, codes, section),
   );
@@ -252,19 +291,58 @@ export function MoreScreen() {
             onPress={() => navigation.navigate("Chats")}
           />
         ) : null}
-        {visibleSections.map((s) => (
-          <ListRow
-            key={s.route}
-            title={s.title}
-            subtitle={s.subtitle}
-            icon={<IconBubble size={40}>{s.icon(colors.brand)}</IconBubble>}
-            onPress={() => navigation.navigate(s.route as never)}
-          />
+        {groupedSections.map(({ group, items }) => (
+          <View key={group} className="gap-2">
+            <Text
+              className="ml-1 mt-3"
+              style={{
+                color: colors.inkMuted,
+                fontSize: 11.5,
+                fontWeight: "700",
+                letterSpacing: 0.8,
+                textTransform: "uppercase",
+              }}
+            >
+              {GROUP_META[group]}
+            </Text>
+            {items.map((s) => (
+              <ListRow
+                key={s.route}
+                title={s.title}
+                subtitle={s.subtitle}
+                icon={<IconBubble size={40}>{s.icon(colors.brand)}</IconBubble>}
+                onPress={() => navigation.navigate(s.route as never)}
+              />
+            ))}
+          </View>
         ))}
       </View>
 
       <SectionHeader title="Аккаунт" />
       <View className="gap-2">
+        <ListRow
+          title="Тема оформления"
+          subtitle={
+            mode === "system"
+              ? "Следует за темой телефона"
+              : isDark
+                ? "Сейчас тёмная"
+                : "Сейчас светлая"
+          }
+          icon={
+            <IconBubble size={40} tone="neutral">
+              {mode === "system" ? (
+                <SunMoon size={20} color={colors.inkSoft} />
+              ) : isDark ? (
+                <Moon size={20} color={colors.inkSoft} />
+              ) : (
+                <Sun size={20} color={colors.inkSoft} />
+              )}
+            </IconBubble>
+          }
+          right={THEME_LABEL[mode]}
+          onPress={() => setMode(THEME_NEXT[mode])}
+        />
         {canUseClient ? (
           <ListRow
             title="Режим клиента"

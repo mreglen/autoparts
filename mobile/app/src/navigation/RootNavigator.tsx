@@ -1,6 +1,10 @@
 import { useEffect } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { NavigationContainer } from "@react-navigation/native";
+import {
+  DarkTheme,
+  DefaultTheme,
+  NavigationContainer,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import * as Notifications from "expo-notifications";
 import {
@@ -82,7 +86,7 @@ import {
   stashPendingDeepLink,
 } from "./linking";
 import { navigateFromPush } from "../push/navigation";
-import { registerPushToken, unregisterPushToken } from "../push/expoPush";
+import { registerPushToken, subscribePushTaps, unregisterPushToken } from "../push/expoPush";
 import { ClientTabs } from "./ClientTabs";
 import type { RootStackParamList } from "./types";
 
@@ -331,6 +335,14 @@ function AppShell() {
   // Снять push-токен с backend до очистки auth-токена при выходе.
   useEffect(() => onBeforeSignOut(unregisterPushToken), []);
 
+  useEffect(() => {
+    // Тапы по push: навигация доступна только когда контейнер смонтирован.
+    return subscribePushTaps((route, params) => {
+      if (!navigationRef.isReady()) return;
+      (navigationRef.navigate as (r: string, p?: object) => void)(route, params);
+    });
+  }, []);
+
   // Тап по push-уведомлению → нужный экран (+ холодный старт из уведомления).
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener(
@@ -367,7 +379,7 @@ function AppShell() {
 
 export function RootNavigator() {
   const { status, user } = useSession();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   // Deep link до входа в аккаунт: стек без сессии не может принять URL —
   // запоминаем его и применяем, когда дерево экранов появится после логина.
@@ -396,8 +408,22 @@ export function RootNavigator() {
     );
   }
 
+  // Тема навигации: фон контейнера/переходов + шапки штабеля.
+  const baseNavTheme = isDark ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...baseNavTheme,
+    colors: {
+      ...baseNavTheme.colors,
+      primary: colors.brand,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.ink,
+      border: colors.line,
+    },
+  };
+
   return (
-    <NavigationContainer ref={navigationRef} linking={linking}>
+    <NavigationContainer ref={navigationRef} linking={linking} theme={navTheme}>
       <Stack.Navigator
         screenOptions={{
           headerShown: true,

@@ -21,10 +21,10 @@ export function IconBubble({
 }: IconBubbleProps) {
   const { colors } = useTheme();
   const tones: Record<string, string> = {
-    brand: "#eaf3ff",
-    success: "#ecfdf5",
-    warning: "#fffbeb",
-    danger: "#fef2f2",
+    brand: colors.brandSoft,
+    success: colors.successSoft,
+    warning: colors.warningSoft,
+    danger: colors.dangerSoft,
     neutral: colors.surfaceSubtle,
   };
   return (

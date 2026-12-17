@@ -6,7 +6,10 @@ import {
   History,
   LogOut,
   MessageCircle,
+  Moon,
   Package,
+  Sun,
+  SunMoon,
   User,
 } from "lucide-react-native";
 import { Pressable, View } from "react-native";
@@ -27,10 +30,22 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
-import { useTheme } from "../theme/useTheme";
+import { useTheme, type ThemeMode } from "../theme/useTheme";
+
+const THEME_LABEL: Record<ThemeMode, string> = {
+  system: "Как в системе",
+  light: "Светлая",
+  dark: "Тёмная",
+};
+
+const THEME_NEXT: Record<ThemeMode, ThemeMode> = {
+  system: "light",
+  light: "dark",
+  dark: "system",
+};
 
 export function ClientMoreScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark, mode, setMode } = useTheme();
   const { user, signOut } = useSession();
   const { canUseStaff, clientOrgs, setActiveRole } = useAppRole();
   const navigation =
@@ -153,6 +168,27 @@ export function ClientMoreScreen() {
       />
 
       <SectionHeader title="Приложение" />
+      <ListRow
+        icon={
+          mode === "system" ? (
+            <SunMoon size={18} color={colors.inkSoft} />
+          ) : isDark ? (
+            <Moon size={18} color={colors.inkSoft} />
+          ) : (
+            <Sun size={18} color={colors.inkSoft} />
+          )
+        }
+        title="Тема оформления"
+        subtitle={
+          mode === "system"
+            ? "Следует за темой телефона"
+            : isDark
+              ? "Сейчас тёмная"
+              : "Сейчас светлая"
+        }
+        right={THEME_LABEL[mode]}
+        onPress={() => setMode(THEME_NEXT[mode])}
+      />
       <ListRow
         icon={<LogOut size={18} color={colors.danger} />}
         title="Выйти из аккаунта"
