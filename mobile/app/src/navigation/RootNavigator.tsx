@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import * as Notifications from "expo-notifications";
 import {
   Calendar,
   ClipboardList,
@@ -16,7 +17,7 @@ import { canAccessSection } from "../auth/access";
 import { canUseApp } from "@sg/shared/auth/appKind";
 import { usePermissionCodes } from "../auth/permissions";
 import { useAppRole } from "../auth/roles";
-import { useSession } from "../auth/session";
+import { onBeforeSignOut, useSession } from "../auth/session";
 import { WrongAppScreen } from "@sg/shared/screens/WrongAppScreen";
 import { withSectionAccess } from "../components/SectionAccessGate";
 import { OrderDetailScreen } from "../screens/OrderDetailScreen";
@@ -74,6 +75,9 @@ import {
   disconnect as disconnectChatSocket,
   reconnectIfNeeded as reconnectChatSocket,
 } from "../realtime/chatSocket";
+import { navigationRef } from "./navigationRef";
+import { navigateFromPush } from "../push/navigation";
+import { registerPushToken, unregisterPushToken } from "../push/expoPush";
 import { ClientTabs } from "./ClientTabs";
 import type { RootStackParamList } from "./types";
 
@@ -309,6 +313,7 @@ function AppShell() {
   useEffect(() => {
     if (!sessionUser?.id) return undefined;
     void connectChatSocket(sessionUser.id);
+    void registerPushToken();
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") reconnectChatSocket();
     });
@@ -317,6 +322,30 @@ function AppShell() {
       disconnectChatSocket();
     };
   }, [sessionUser?.id]);
+
+  // Снять push-токен с backend до очистки auth-токена при выходе.
+  useEffect(() => onBeforeSignOut(unregisterPushToken), []);
+
+  // Тап по push-уведомлению → нужный экран (+ холодный старт из уведомления).
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        navigateFromPush(
+          response.notification.request.content.data as Record<string, unknown>,
+          activeRole,
+        );
+      },
+    );
+    void Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response) {
+        navigateFromPush(
+          response.notification.request.content.data as Record<string, unknown>,
+          activeRole,
+        );
+      }
+    });
+    return () => sub.remove();
+  }, [activeRole]);
 
   if (!rolesReady && !canUseStaff) {
     return (
@@ -347,7 +376,7 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
         screenOptions={{
           headerShown: true,

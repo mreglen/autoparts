@@ -67,6 +67,16 @@ interface SessionContextValue {
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
+/** Колбэки перед выходом из аккаунта (снять push-подписку и т.п.), пока auth-токен ещё валиден. */
+const beforeSignOutListeners = new Set<() => void | Promise<void>>();
+
+export function onBeforeSignOut(listener: () => void | Promise<void>): () => void {
+  beforeSignOutListeners.add(listener);
+  return () => {
+    beforeSignOutListeners.delete(listener);
+  };
+}
+
 /** Стираем локальные данные прошлой сессии: React Query и офлайн-кэш SQLite.
  *  Без этого на общем устройстве следующий пользователь/организация в офлайне
  *  увидел бы кэшированные заказы, клиентов и финансы чужого аккаунта. */
@@ -228,6 +238,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    await Promise.allSettled(
+      [...beforeSignOutListeners].map((listener) => listener()),
+    );
     try {
       await apiSend("POST", "/auth/logout", {
         auth: true,

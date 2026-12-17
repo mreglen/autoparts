@@ -45,12 +45,31 @@
       "expo-secure-store",
       "expo-sqlite",
       "expo-sharing",
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "@sentry/react-native",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#2563eb",
+          "defaultChannel": "default"
+        }
+      ]
     ],
     "extra": {
+      "sentryDsn": "",
       "eas": {
         "projectId": "28b0c566-2cf1-471a-9261-4fb55531ef9d"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/28b0c566-2cf1-471a-9261-4fb55531ef9d"
     }
   }
 }
