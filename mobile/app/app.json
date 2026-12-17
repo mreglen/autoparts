@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Свой Гараж - Автосервис",
+    "name": "SvoiGarazh Autoservice",
     "slug": "sg-autoservice",
     "version": "1.0.15",
     "orientation": "portrait",
@@ -19,7 +19,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "ru.svoygarage.autoservice",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "Свой Гараж - Автосервис"
       }
     },
     "android": {
