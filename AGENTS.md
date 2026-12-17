@@ -197,9 +197,10 @@ sudo update
 - **Bundle ID:** `ru.svoygarage.autoservice` (уже создан в Apple Developer → Identifiers)
 - **SKU:** `svoygarage-autoservice-001` (записан для учёта)
 - **Сборка:** EAS Build для iOS → `eas build --platform ios` → загрузи `.ipa` в App Store Connect
-- **Submit:** `mobile/app/eas.json → submit.production.ios` — заполнить `appleId` (email Apple ID), `ascAppId` (numeric id карточки в App Store Connect → App Information) и `appleTeamId` (Apple Developer → Membership). Без них `eas submit` не сработает; альтернатива — загрузка `.ipa` через Transporter.
-- **App Store Connect форма:** privacy policy URL — `https://svoygarage.ru/privacy` (страница есть на сайте); в App Review нужен **демо-аккаунт** (логин+пароль сотрудника с правами, завести заранее); age rating 4+; категория Business.
-- **Обновления на iOS:** APK-флоу погашен — `APK_UPDATE_SUPPORTED` в `mobile/app/shared/app/appUpdate.ts`; force-update по `mobile_min_app_version` открывает `APP_STORE_URL` (там же константа — **подставить реальный `https://apps.apple.com/app/id<ASC_ID>` после публикации**). Опциональных «скачай новую версию» на iOS нет.
+- **Apple ID приложения (ascAppId):** `6838751049` — карточка создана (App Information: русский, категория Бизнес)
+- **Team ID:** `VZY44M5L4F`; **Submit-аккаунт:** `khramtsov.ilia.a@gmail.com` — всё прописано в `mobile/app/eas.json → submit.production.ios`, `eas submit --platform ios` работает из коробки.
+- **App Store Connect форма:** privacy policy URL — `https://svoygarage.ru/privacy` (страница есть на сайте); в App Review нужен **демо-аккаунт** (логин+пароль сотрудника с правами, завести заранее и не менять пароль — при реджекте попросят снова); age rating 4+.
+- **Обновления на iOS:** APK-флоу погашен — `APK_UPDATE_SUPPORTED` в `mobile/app/shared/app/appUpdate.ts`; force-update по `mobile_min_app_version` открывает `APP_STORE_URL = https://apps.apple.com/app/id6838751049`. Опциональных «скачай новую версию» на iOS нет.
 - **app.json iOS:** `userInterfaceStyle: "light"` (тёмной темы нет), `infoPlist.ITSAppUsesNonExemptEncryption: false` (не спрашивать про шифрование при каждом upload).
 - **Кодировка app.json:** `mobile/build-apk.ps1 -Bump` читает файлы с `-Encoding UTF8` — НЕ убирать: без этого PowerShell 5.1 читает UTF-8 как CP1251 и каждый бамп наращивает mojibake в поле `name` (было испорчено 3 раза подряд до фикса 17.12.2026).
 - **Настройки автообновления:** таблица `site_settings` (`mobile_min_app_version`, `mobile_apk_version`, `mobile_apk_url`, `mobile_apk_notes`) → `/api/mobile/meta` (публичный)

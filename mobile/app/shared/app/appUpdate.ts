@@ -11,9 +11,8 @@ import { readJson, writeJson } from "../storage/kv";
 export const APK_UPDATE_SUPPORTED = Platform.OS === "android";
 
 /** Страница приложения в App Store — точка входа для force-обновления на iOS.
- *  TODO: подставить реальный numeric id после создания карточки
- *  в App Store Connect (формат "https://apps.apple.com/app/idXXXXXXXXXX"). */
-export const APP_STORE_URL = "https://apps.apple.com/";
+ *  Apple ID приложения из App Store Connect → App Information (6838751049). */
+export const APP_STORE_URL = "https://apps.apple.com/app/id6838751049";
 
 export type UpdateKind = "none" | "optional" | "force";
 
