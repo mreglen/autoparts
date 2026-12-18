@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Check, ChevronRight, Plus, Trash2 } from "lucide-react-native";
 import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
@@ -40,7 +40,7 @@ import {
 import type { RootStackParamList } from "../navigation/types";
 import { repairOrderDraftKey } from "../storage/keys";
 import { useTheme } from "../theme/useTheme";
-import { formatMoney, formatTime, parseServerDate } from "../utils/format";
+import { formatMoney, formatTime } from "../utils/format";
 import {
   AppText as Text,
   AppTextInput as TextInput,
@@ -402,6 +402,7 @@ export function OrderFormScreen() {
 
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [hydrated, setHydrated] = useState(false);
+  const baseUpdatedAtRef = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [conflicts, setConflicts] = useState<PlannerItem[] | null>(null);
 
@@ -554,12 +555,18 @@ export function OrderFormScreen() {
               price: String(d.price),
             })),
           };
-          // Черновик применяем только если он свежее серверного updated_at —
-          // устаревший черновик не должен перекрывать актуальные данные
-          // заказа (иначе просмотр и редактирование расходятся).
-          const serverUpdatedAt =
-            parseServerDate(o.updated_at)?.getTime() ?? 0;
-          if (draftForm && (draft?.savedAt ?? 0) > serverUpdatedAt) {
+          // Черновик применяем только если он основан на той же версии
+          // заказа (updated_at совпадает) — иначе серверные данные важнее,
+          // иначе просмотр и редактирование расходятся.
+          const serverUpdatedAt = o.updated_at ?? null;
+          baseUpdatedAtRef.current = serverUpdatedAt;
+          const draftBase =
+            (draft?.form as Record<string, unknown> | undefined)?.__orderUpdatedAt;
+          if (
+            draftForm &&
+            serverUpdatedAt != null &&
+            draftBase === serverUpdatedAt
+          ) {
             setForm(draftForm);
           } else {
             if (draft) void clearOrderDraft(draftKey);
@@ -567,8 +574,12 @@ export function OrderFormScreen() {
           }
         } catch (e) {
           if (!alive) return;
-          if (draftForm) setForm(draftForm);
-          else show(describeError(e), "error");
+          if (draftForm) {
+            baseUpdatedAtRef.current =
+              ((draft?.form as Record<string, unknown> | undefined)
+                ?.__orderUpdatedAt as string | null) ?? null;
+            setForm(draftForm);
+          } else show(describeError(e), "error");
         }
       } else {
         if (draftForm) {
@@ -597,10 +608,12 @@ export function OrderFormScreen() {
   useEffect(() => {
     if (!hydrated) return;
     const timer = setTimeout(() => {
-      void writeOrderDraft(
-        draftKey,
-        form as unknown as Record<string, unknown>,
-      );
+      void writeOrderDraft(draftKey, {
+        ...(form as unknown as Record<string, unknown>),
+        // Версия заказа, на которой основан черновик — при загрузке
+        // сравниваем с серверным updated_at и отбрасываем устаревшие.
+        __orderUpdatedAt: orderId != null ? baseUpdatedAtRef.current : undefined,
+      });
     }, 600);
     return () => clearTimeout(timer);
   }, [form, hydrated, draftKey]);
