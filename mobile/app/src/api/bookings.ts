@@ -88,6 +88,7 @@ export interface BookingCreatePayload {
   preferred_time?: string;
   vehicle_make?: string;
   vehicle_model?: string;
+  work_zone_id?: number | null;
   notes?: string;
 }
 

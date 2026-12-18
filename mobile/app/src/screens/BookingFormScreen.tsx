@@ -1,11 +1,13 @@
-import { useState } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { ScrollView, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { createBooking } from "../api/bookings";
 import { describeError } from "../api/errors";
+import { fetchWorkZones } from "../api/orders";
 import {
   Button,
+  Chip,
   DatePickerField,
   DetailHeader,
   Screen,
@@ -21,18 +23,30 @@ type Props = NativeStackScreenProps<RootStackParamList, "BookingNew">;
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function BookingFormScreen({ navigation }: Props) {
+export function BookingFormScreen({ navigation, route }: Props) {
   const { colors } = useTheme();
   const { show } = useToast();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(
+    () => route.params?.date ?? new Date().toISOString().slice(0, 10),
+  );
   const [time, setTime] = useState("");
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
+  const [zoneId, setZoneId] = useState<number | null>(
+    route.params?.zoneId ?? null,
+  );
+  const [zones, setZones] = useState<{ id: number; name: string }[]>([]);
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void fetchWorkZones()
+      .then((r) => setZones(r.data.work_zones ?? []))
+      .catch(() => {});
+  }, []);
 
   const submit = async () => {
     setError("");
@@ -57,6 +71,7 @@ export function BookingFormScreen({ navigation }: Props) {
         preferred_time: time || undefined,
         vehicle_make: make.trim() || undefined,
         vehicle_model: model.trim() || undefined,
+        work_zone_id: zoneId,
         notes: notes.trim() || undefined,
       });
       show("Запись создана", "success");
@@ -122,6 +137,33 @@ export function BookingFormScreen({ navigation }: Props) {
               placeholder="Rio"
             />
           </View>
+        </View>
+        <View>
+          <Text
+            className="mb-1.5"
+            style={{ color: colors.inkMuted, fontSize: 12, fontWeight: "600" }}
+          >
+            Рабочая зона
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
+          >
+            <Chip
+              title="Не назначено"
+              active={zoneId === null}
+              onPress={() => setZoneId(null)}
+            />
+            {zones.map((z) => (
+              <Chip
+                key={z.id}
+                title={z.name}
+                active={zoneId === z.id}
+                onPress={() => setZoneId(z.id)}
+              />
+            ))}
+          </ScrollView>
         </View>
         <TextField
           label="Комментарий"

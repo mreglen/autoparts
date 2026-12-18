@@ -133,6 +133,7 @@ export function PlannerScreen() {
   const [stale, setStale] = useState<{ fetchedAt: number } | null>(null);
   const [query, setQuery] = useState("");
   const [zoneSheet, setZoneSheet] = useState<{
+    id: number | null;
     name: string;
     items: PlannerItem[];
   } | null>(null);
@@ -176,7 +177,8 @@ export function PlannerScreen() {
 
   const zonesForDay = useMemo(() => {
     if (!weekData) return [];
-    const result: { name: string; items: PlannerItem[] }[] = [];
+    const result: { id: number | null; name: string; items: PlannerItem[] }[] =
+      [];
     let hasUnassigned = false;
     for (const zone of weekData.zones) {
       const items: PlannerItem[] = [];
@@ -187,10 +189,10 @@ export function PlannerScreen() {
       }
       const filtered = items.filter((i) => itemMatches(i, q));
       if (zone.name === "Без рабочей зоны") hasUnassigned = true;
-      result.push({ name: zone.name, items: filtered });
+      result.push({ id: zone.id, name: zone.name, items: filtered });
     }
     if (!hasUnassigned) {
-      result.push({ name: "Без рабочей зоны", items: [] });
+      result.push({ id: null, name: "Без рабочей зоны", items: [] });
     }
     return result;
   }, [weekData, selectedDateIso, q]);
@@ -586,11 +588,24 @@ export function PlannerScreen() {
                       .join(" · ")}
                   </Text>
                 </View>
-                <ChevronRight size={16} color={colors.inkFaint} />
               </PressableScale>
             ))}
           </View>
         )}
+        <View className="pt-2">
+          <Button
+            title="Создать запись"
+            variant="secondary"
+            onPress={() => {
+              const zoneId = zoneSheet?.id ?? undefined;
+              setZoneSheet(null);
+              navigation.navigate("BookingNew", {
+                zoneId,
+                date: selectedDateIso,
+              });
+            }}
+          />
+        </View>
       </Sheet>
     </Screen>
   );

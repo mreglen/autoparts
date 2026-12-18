@@ -30,7 +30,7 @@ export type RootStackParamList = {
   Section: SectionRouteParams;
   Search: undefined;
   BookingDetail: { id: number };
-  BookingNew: undefined;
+  BookingNew: { zoneId?: number; date?: string } | undefined;
   OrderDetail: { id: number };
   OrderForm:
     | { orderId?: number; draftToken?: string; bookingId?: number }
