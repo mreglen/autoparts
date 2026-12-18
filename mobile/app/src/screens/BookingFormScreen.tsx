@@ -6,10 +6,11 @@ import { createBooking } from "../api/bookings";
 import { describeError } from "../api/errors";
 import {
   Button,
-  DateField,
+  DatePickerField,
   DetailHeader,
   Screen,
   TextField,
+  TimePickerField,
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
@@ -89,19 +90,18 @@ export function BookingFormScreen({ navigation }: Props) {
         />
         <View className="flex-row gap-3">
           <View className="flex-1">
-            <DateField
+            <DatePickerField
               value={date}
-              onChangeText={setDate}
+              onChange={setDate}
               label="Дата записи"
             />
           </View>
           <View className="flex-1">
-            <TextField
+            <TimePickerField
               label="Время"
               value={time}
-              onChangeText={setTime}
-              placeholder="ЧЧ:ММ"
-              keyboardType="numbers-and-punctuation"
+              onChange={setTime}
+              clearable
             />
           </View>
         </View>
@@ -130,7 +130,11 @@ export function BookingFormScreen({ navigation }: Props) {
           placeholder="Пожелания клиента"
           multiline
           numberOfLines={3}
-          style={{ minHeight: 80, textAlignVertical: "top", paddingVertical: 12 }}
+          style={{
+            minHeight: 80,
+            textAlignVertical: "top",
+            paddingVertical: 12,
+          }}
         />
 
         {error ? (

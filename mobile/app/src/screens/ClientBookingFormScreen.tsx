@@ -14,23 +14,30 @@ import { describeError } from "../api/errors";
 import {
   Button,
   Chip,
-  DateField,
+  DatePickerField,
   ListRow,
   Screen,
+  TimePickerField,
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { invalidateEntities } from "../offline";
 import { toIsoDate } from "../utils/format";
 import { useTheme } from "../theme/useTheme";
-import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
+import {
+  AppText as Text,
+  AppTextInput as TextInput,
+} from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ClientBookingNew">;
 
 function FieldLabel({ children }: { children: string }) {
   const { colors } = useTheme();
   return (
-    <Text className="mb-1.5 text-xs font-medium" style={{ color: colors.inkMuted }}>
+    <Text
+      className="mb-1.5 text-xs font-medium"
+      style={{ color: colors.inkMuted }}
+    >
       {children}
     </Text>
   );
@@ -273,22 +280,18 @@ export function ClientBookingFormScreen({ route, navigation }: Props) {
 
         <View className="flex-row gap-3">
           <View className="flex-1">
-            <DateField
+            <DatePickerField
               value={date}
-              onChangeText={setDate}
+              onChange={setDate}
               label="Желаемая дата"
             />
           </View>
           <View className="flex-1">
-            <FieldLabel>Время</FieldLabel>
-            <TextInput
+            <TimePickerField
+              label="Время"
               value={time}
-              onChangeText={setTime}
-              placeholder="ЧЧ:ММ"
-              placeholderTextColor={colors.inkFaint}
-              keyboardType="numbers-and-punctuation"
-              className="px-3.5 text-sm"
-              style={inputStyle}
+              onChange={setTime}
+              clearable
             />
           </View>
         </View>

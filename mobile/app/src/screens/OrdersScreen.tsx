@@ -30,7 +30,7 @@ import {
   Badge,
   Button,
   Chip,
-  DateField,
+  DatePickerField,
   EmptyState,
   IconBubble,
   Screen,
@@ -67,11 +67,10 @@ const STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: "pending", label: "Ожидание" },
   { value: "in_progress", label: "В работе" },
   { value: "done", label: "Выполнен" },
-  { value: "review", label: "На проверке" },
   { value: "completed", label: "Закрыт" },
   { value: "cancelled", label: "Отменён" },
 ];
-const DEFAULT_STATUSES = ["pending", "in_progress", "done", "review"];
+const DEFAULT_STATUSES = ["pending", "in_progress", "done"];
 
 const PAYMENT_OPTIONS: PaymentFilter[] = ["unpaid", "partial", "paid"];
 interface OrdersFilters {
@@ -314,10 +313,7 @@ export function OrdersScreen() {
           />
         ))}
         {filtersDirty ? (
-          <Chip
-            title="Сбросить"
-            onPress={() => setFilters(DEFAULT_FILTERS)}
-          />
+          <Chip title="Сбросить" onPress={() => setFilters(DEFAULT_FILTERS)} />
         ) : null}
       </ScrollView>
 
@@ -545,7 +541,9 @@ export function OrdersScreen() {
                       title={
                         ORDER_STATUS_LABELS[
                           normalizeOrderStatus(order.status)
-                        ] ?? order.status ?? "—"
+                        ] ??
+                        order.status ??
+                        "—"
                       }
                       variant={statusBadgeVariant(order.status)}
                     />
@@ -560,9 +558,7 @@ export function OrdersScreen() {
                     numberOfLines={1}
                   >
                     {vehicleLabel(order.vehicle) || "—"}
-                    {order.work_zone?.name
-                      ? ` · ${order.work_zone.name}`
-                      : ""}
+                    {order.work_zone?.name ? ` · ${order.work_zone.name}` : ""}
                   </Text>
                   <View className="mt-0.5 flex-row items-center gap-2">
                     <Text
@@ -657,17 +653,23 @@ export function OrdersScreen() {
           </View>
 
           <SectionHeader title="Период" style={{ marginTop: 0 }} />
-          <View className="mb-4 gap-3">
-            <DateField
-              label="С"
-              value={filters.dateFrom}
-              onChangeText={(v) => patchFilters({ dateFrom: v })}
-            />
-            <DateField
-              label="По"
-              value={filters.dateTo}
-              onChangeText={(v) => patchFilters({ dateTo: v })}
-            />
+          <View className="mb-4 flex-row gap-3">
+            <View className="flex-1">
+              <DatePickerField
+                label="С"
+                value={filters.dateFrom}
+                onChange={(v) => patchFilters({ dateFrom: v })}
+                clearable
+              />
+            </View>
+            <View className="flex-1">
+              <DatePickerField
+                label="По"
+                value={filters.dateTo}
+                onChange={(v) => patchFilters({ dateTo: v })}
+                clearable
+              />
+            </View>
           </View>
 
           <Button

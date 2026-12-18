@@ -10,23 +10,29 @@ import { AppText as Text } from "./index";
 interface NativeDatePickerProps {
   visible: boolean;
   value: Date;
+  mode?: "date" | "time";
   title?: string;
   minimumDate?: Date;
   maximumDate?: Date;
+  minuteInterval?: number;
   onChange: (date: Date) => void;
   onClose: () => void;
 }
 
 function IosDatePickerSheet({
   initialValue,
+  mode,
   minimumDate,
   maximumDate,
+  minuteInterval,
   onConfirm,
   onCancel,
 }: {
   initialValue: Date;
+  mode: "date" | "time";
   minimumDate?: Date;
   maximumDate?: Date;
+  minuteInterval?: number;
   onConfirm: (date: Date) => void;
   onCancel: () => void;
 }) {
@@ -46,13 +52,14 @@ function IosDatePickerSheet({
         />
         <DateTimePicker
           value={draft}
-          mode="date"
+          mode={mode}
           display="spinner"
           themeVariant="light"
           locale="ru-RU"
           style={{ width: "100%", height: 180 }}
           minimumDate={minimumDate}
           maximumDate={maximumDate}
+          minuteInterval={minuteInterval}
           onChange={(_event: DateTimePickerEvent, date?: Date) => {
             if (date) setDraft(date);
           }}
@@ -84,9 +91,11 @@ function IosDatePickerSheet({
 export function NativeDatePicker({
   visible,
   value,
+  mode = "date",
   title,
   minimumDate,
   maximumDate,
+  minuteInterval,
   onChange,
   onClose,
 }: NativeDatePickerProps) {
@@ -96,8 +105,10 @@ export function NativeDatePicker({
     return (
       <IosDatePickerSheet
         initialValue={value}
+        mode={mode}
         minimumDate={minimumDate}
         maximumDate={maximumDate}
+        minuteInterval={minuteInterval}
         onConfirm={(date) => {
           onChange(date);
           onClose();
@@ -110,11 +121,12 @@ export function NativeDatePicker({
   return (
     <DateTimePicker
       value={value}
-      mode="date"
+      mode={mode}
       display="default"
       title={title}
       minimumDate={minimumDate}
       maximumDate={maximumDate}
+      minuteInterval={minuteInterval}
       onChange={(event: DateTimePickerEvent, date?: Date) => {
         if (event.type === "set" && date) onChange(date);
         onClose();

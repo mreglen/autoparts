@@ -31,16 +31,20 @@ import { describeError } from "../api/errors";
 import { fetchShopSiteConfig } from "../api/partsShop";
 import {
   ConfirmDialog,
-  DateField,
+  DatePickerField,
   Screen,
   Sheet,
+  TimePickerField,
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { repairOrderDraftKey } from "../storage/keys";
 import { useTheme } from "../theme/useTheme";
 import { formatMoney, formatTime } from "../utils/format";
-import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
+import {
+  AppText as Text,
+  AppTextInput as TextInput,
+} from "@sg/shared/components/ui";
 import {
   clearOrderDraft,
   readOrderDraft,
@@ -1008,85 +1012,54 @@ export function OrderFormScreen() {
         <View className="mb-3 gap-3">
           <View className="flex-row gap-2">
             <View className="flex-1">
-              <DateField
+              <DatePickerField
                 label="Дата начала"
                 value={form.scheduledDate}
-                onChangeText={(v) => patch({ scheduledDate: v })}
+                onChange={(v) => patch({ scheduledDate: v })}
               />
             </View>
             <View className="w-28">
-              <FieldLabel>Время</FieldLabel>
-              <TextInput
+              <TimePickerField
+                label="Время"
                 value={form.scheduledTime}
-                onChangeText={(v) => patch({ scheduledTime: v })}
-                placeholder="09:00"
-                placeholderTextColor={colors.inkFaint}
-                keyboardType="numbers-and-punctuation"
-                className="px-3 text-sm"
-                style={{
-                  backgroundColor: colors.surface,
-                  borderWidth: 1,
-                  borderColor: colors.line,
-                  borderRadius: 14,
-                  color: colors.ink,
-                  minHeight: 48,
-                }}
+                onChange={(v) => patch({ scheduledTime: v })}
+                clearable
               />
             </View>
           </View>
           <View className="flex-row gap-2">
             <View className="flex-1">
-              <DateField
+              <DatePickerField
                 label="Дата конца (необяз.)"
                 value={form.endDate}
-                onChangeText={(v) => patch({ endDate: v })}
+                onChange={(v) => patch({ endDate: v })}
+                clearable
               />
             </View>
             <View className="w-28">
-              <FieldLabel>Время</FieldLabel>
-              <TextInput
+              <TimePickerField
+                label="Время"
                 value={form.endTime}
-                onChangeText={(v) => patch({ endTime: v })}
-                placeholder="18:00"
-                placeholderTextColor={colors.inkFaint}
-                keyboardType="numbers-and-punctuation"
-                className="px-3 text-sm"
-                style={{
-                  backgroundColor: colors.surface,
-                  borderWidth: 1,
-                  borderColor: colors.line,
-                  borderRadius: 14,
-                  color: colors.ink,
-                  minHeight: 48,
-                }}
+                onChange={(v) => patch({ endTime: v })}
+                clearable
               />
             </View>
           </View>
           <View className="flex-row gap-2">
             <View className="flex-1">
-              <DateField
+              <DatePickerField
                 label="Дата записи на осмотр (необяз.)"
                 value={form.inspectionDate}
-                onChangeText={(v) => patch({ inspectionDate: v })}
+                onChange={(v) => patch({ inspectionDate: v })}
+                clearable
               />
             </View>
             <View className="w-28">
-              <FieldLabel>Время</FieldLabel>
-              <TextInput
+              <TimePickerField
+                label="Время"
                 value={form.inspectionTime}
-                onChangeText={(v) => patch({ inspectionTime: v })}
-                placeholder="14:00"
-                placeholderTextColor={colors.inkFaint}
-                keyboardType="numbers-and-punctuation"
-                className="px-3 text-sm"
-                style={{
-                  backgroundColor: colors.surface,
-                  borderWidth: 1,
-                  borderColor: colors.line,
-                  borderRadius: 14,
-                  color: colors.ink,
-                  minHeight: 48,
-                }}
+                onChange={(v) => patch({ inspectionTime: v })}
+                clearable
               />
             </View>
           </View>
@@ -1625,9 +1598,7 @@ export function OrderFormScreen() {
                         borderColor: colors.line,
                       }}
                     >
-                      {ex ? (
-                        <Check size={14} color="#fff" />
-                      ) : null}
+                      {ex ? <Check size={14} color="#fff" /> : null}
                     </Pressable>
                     <Text
                       className="flex-1 text-sm"
@@ -1704,9 +1675,7 @@ export function OrderFormScreen() {
                         borderColor: colors.line,
                       }}
                     >
-                      {ct ? (
-                        <Check size={14} color="#fff" />
-                      ) : null}
+                      {ct ? <Check size={14} color="#fff" /> : null}
                     </Pressable>
                     <Text
                       className="flex-1 text-sm"

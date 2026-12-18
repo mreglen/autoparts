@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { CalendarDays } from "lucide-react-native";
+import { CalendarDays, X } from "lucide-react-native";
 
 import { toIsoDate } from "../../utils/format";
 import { useTheme } from "../../theme/useTheme";
@@ -14,6 +14,7 @@ interface DatePickerFieldProps {
   placeholder?: string;
   minimumDate?: Date;
   maximumDate?: Date;
+  clearable?: boolean;
 }
 
 function parseIsoDate(value: string): Date | null {
@@ -39,6 +40,7 @@ export function DatePickerField({
   placeholder = "Выберите дату",
   minimumDate,
   maximumDate,
+  clearable,
 }: DatePickerFieldProps) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -46,6 +48,14 @@ export function DatePickerField({
 
   return (
     <View>
+      {label ? (
+        <Text
+          className="mb-1.5"
+          style={{ color: colors.inkMuted, fontSize: 12, fontWeight: "500" }}
+        >
+          {label}
+        </Text>
+      ) : null}
       <Pressable
         onPress={() => setOpen(true)}
         className="flex-row items-center justify-between rounded-xl px-4"
@@ -57,14 +67,6 @@ export function DatePickerField({
         }}
       >
         <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
-          {label ? (
-            <Text
-              className="text-xs font-medium"
-              style={{ color: colors.inkMuted }}
-            >
-              {label}
-            </Text>
-          ) : null}
           <Text
             className="flex-1 text-base"
             style={{ color: selected ? colors.ink : colors.inkFaint }}
@@ -73,7 +75,21 @@ export function DatePickerField({
             {selected ? formatIsoDate(value) : placeholder}
           </Text>
         </View>
-        <CalendarDays size={18} color={colors.inkMuted} />
+        {clearable && selected ? (
+          <Pressable
+            onPress={() => onChange("")}
+            hitSlop={8}
+            className="ml-2 rounded-full p-1"
+            style={{ backgroundColor: colors.line }}
+          >
+            <X size={12} color={colors.inkMuted} />
+          </Pressable>
+        ) : null}
+        <CalendarDays
+          size={18}
+          color={colors.inkMuted}
+          style={{ marginLeft: 8 }}
+        />
       </Pressable>
       <NativeDatePicker
         visible={open}
