@@ -478,7 +478,6 @@ export function OrderDetailScreen({ route }: Props) {
   const allowedActions = canFullOrders
     ? ORDER_STATUS_ACTIONS.filter((a) => {
         if (closed) return false;
-        if (normalized === "review") return a.value === "cancelled";
         return a.value !== normalized;
       })
     : [];

@@ -5,6 +5,8 @@ import { toIsoDate } from "../utils/format";
 export interface PlannerItem {
   id: number;
   kind: "order" | "inspection";
+  /** id заказ-наряда для внутренних осмотров (kind=inspection) — открываем карточку заказа. */
+  order_id?: number | null;
   order_number?: string;
   client_name: string;
   client_phone?: string;

@@ -8300,3 +8300,23 @@ def ensure_mcp_task_tables() -> None:
         for stmt in indexes:
             conn.execute(text(stmt))
     logger.info("Applied MCP dev task tables patch")
+
+
+def ensure_repair_orders_review_status_cleared() -> None:
+    """Перенести заказ-наряды со статусом review в pending — статус «На проверке» упразднён."""
+    inspector = inspect(engine)
+    if "repair_orders" not in inspector.get_table_names():
+        return
+    with engine.begin() as conn:
+        result = conn.execute(
+            text(
+                """
+                UPDATE repair_orders
+                SET status = 'pending',
+                    status_pending_at = COALESCE(status_pending_at, NOW())
+                WHERE status = 'review'
+                """
+            )
+        )
+    if result.rowcount:
+        logger.info("Migrated %s repair_orders from review to pending", result.rowcount)

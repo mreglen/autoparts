@@ -175,6 +175,7 @@ from app.db.schema_patches import (
     ensure_site_settings_messenger_bot_columns,
     ensure_expo_push_tokens_table,
     ensure_mcp_task_tables,
+    ensure_repair_orders_review_status_cleared,
 )
 from fastapi.middleware.cors import CORSMiddleware
 from app.middleware.rate_limit_middleware import RateLimitMiddleware
@@ -478,6 +479,7 @@ try:
     ensure_site_settings_messenger_bot_columns()
     ensure_expo_push_tokens_table()
     ensure_mcp_task_tables()
+    ensure_repair_orders_review_status_cleared()
 except Exception as e:
     logger.error(f"Error applying schema patches: {e}")
     raise

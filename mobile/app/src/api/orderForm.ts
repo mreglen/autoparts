@@ -173,7 +173,7 @@ export async function createOrder(
   const row = await apiSend<OrderDetail>("POST", "/autoservice/repair-orders", {
     body: payload,
   });
-  await invalidateEntities(["repair-orders"]);
+  await invalidateEntities(["repair-orders", "planner", "dashboard"]);
   return row;
 }
 
@@ -186,6 +186,6 @@ export async function updateOrder(
     `/autoservice/repair-orders/${id}`,
     { body: payload },
   );
-  await invalidateEntities(["repair-orders"]);
+  await invalidateEntities(["repair-orders", "planner", "dashboard"]);
   return row;
 }

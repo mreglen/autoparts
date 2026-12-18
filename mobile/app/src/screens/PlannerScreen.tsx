@@ -56,7 +56,7 @@ const MONTH_GENITIVE = [
 
 function itemTime(item: PlannerItem): string {
   if (item.kind === "inspection") {
-    return item.preferred_time?.slice(0, 5) || "—";
+    return item.preferred_time?.slice(0, 5) || formatTime(item.scheduled_at) || "—";
   }
   return formatTime(item.scheduled_at);
 }
@@ -214,9 +214,13 @@ export function PlannerScreen() {
 
   const openItem = (item: PlannerItem) => {
     if (item.kind === "inspection") {
-      navigation.navigate("BookingDetail", { id: item.id });
+      if (item.order_id) {
+        navigation.navigate("OrderDetail", { id: item.order_id });
+      } else {
+        navigation.navigate("BookingDetail", { id: item.id });
+      }
     } else {
-      navigation.navigate("OrderDetail", { id: item.id });
+      navigation.navigate("OrderDetail", { id: item.order_id ?? item.id });
     }
   };
 

@@ -71,7 +71,7 @@ export async function patchBooking(
     `/autoservice/inspection-bookings/${id}`,
     { body },
   );
-  await invalidateEntities(["bookings"]);
+  await invalidateEntities(["bookings", "planner", "dashboard"]);
   return row;
 }
 
@@ -99,6 +99,6 @@ export async function createBooking(
     "/autoservice/inspection-bookings",
     { body: payload },
   );
-  await invalidateEntities(["bookings"]);
+  await invalidateEntities(["bookings", "planner", "dashboard"]);
   return row;
 }

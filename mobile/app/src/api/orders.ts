@@ -109,7 +109,7 @@ export const PAYMENT_LABELS: Record<PaymentFilter, string> = {
 };
 
 export async function invalidateOrders(): Promise<void> {
-  await invalidateEntities(["repair-orders"]);
+  await invalidateEntities(["repair-orders", "planner", "dashboard"]);
 }
 
 // --- Карточка заказ-наряда (этап 9) ---

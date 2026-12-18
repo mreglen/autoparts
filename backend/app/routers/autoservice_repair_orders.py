@@ -1956,14 +1956,14 @@ def create_repair_order(
     is_own = level == "own"
     if is_own:
         scheduled_at = _normalize_dt(payload.scheduled_at) or datetime.utcnow()
-        scheduled_end_at = None
-        inspection_scheduled_at = None
-        work_zone_id = None
+        scheduled_end_at = _validate_schedule_end(scheduled_at, payload.scheduled_end_at)
+        inspection_scheduled_at = _normalize_dt(payload.inspection_scheduled_at)
+        work_zone_id = _validate_work_zone_id(db, org_id, payload.work_zone_id)
         assignees = _own_assignees(db, org_id, current_user)
         works = _prepare_own_works(db, org_id, current_user, payload.works)
         shop_parts: list = []
-        order_number = None
-        initial_status = "review"
+        order_number = allocate_repair_order_number(db, org_id)
+        initial_status = "pending"
     else:
         if payload.scheduled_at is None:
             raise HTTPException(
@@ -2079,11 +2079,6 @@ def update_repair_order(
     org_id, level = require_orders_access(db, current_user)
     row = _get_visible_order_or_404(db, org_id, order_id, current_user, level)
     is_own = level == "own"
-    if is_own and row.status not in REVIEW_STATUSES:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="После одобрения заявку меняет приёмщик",
-        )
     if row.status in HISTORY_STATUSES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -2115,14 +2110,14 @@ def update_repair_order(
         row.client_id = client_id
         row.vehicle_id = vehicle_id
 
-    if not is_own and payload.scheduled_at is not None:
+    if payload.scheduled_at is not None:
         row.scheduled_at = _normalize_dt(payload.scheduled_at)
 
-    if not is_own and "scheduled_end_at" in payload.model_fields_set:
+    if "scheduled_end_at" in payload.model_fields_set:
         end_at = payload.scheduled_end_at
         row.scheduled_end_at = _validate_schedule_end(row.scheduled_at, end_at)
 
-    if not is_own and "inspection_scheduled_at" in payload.model_fields_set:
+    if "inspection_scheduled_at" in payload.model_fields_set:
         row.inspection_scheduled_at = _normalize_dt(payload.inspection_scheduled_at)
 
     if "mileage_km" in payload.model_fields_set:
@@ -2136,7 +2131,7 @@ def update_repair_order(
         staff_comment = payload.staff_comment
         row.staff_comment = (staff_comment or "").strip() or None
 
-    if not is_own and "work_zone_id" in payload.model_fields_set:
+    if "work_zone_id" in payload.model_fields_set:
         row.work_zone_id = _validate_work_zone_id(db, org_id, payload.work_zone_id)
 
     if not is_own and "discount_percent" in payload.model_fields_set:
@@ -2446,10 +2441,10 @@ def remove_repair_order(
 ):
     org_id, level = require_orders_access(db, current_user)
     row = _get_visible_order_or_404(db, org_id, order_id, current_user, level)
-    if level == "own" and row.status not in REVIEW_STATUSES:
+    if level == "own" and row.status in HISTORY_STATUSES:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="После одобрения заявку может удалить только приёмщик",
+            detail="Закрытый заказ-наряд может удалить только приёмщик",
         )
     label = repair_order_label(row)
     order_status = row.status

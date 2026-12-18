@@ -9,7 +9,8 @@ PlannerItemKind = Literal["order", "inspection"]
 class PlannerRepairOrder(BaseModel):
     id: int
     kind: PlannerItemKind = "order"
-    order_number: str
+    order_id: Optional[int] = None
+    order_number: Optional[str] = None
     client_id: Optional[int] = None
     garage_vehicle_id: Optional[int] = None
     client_name: str

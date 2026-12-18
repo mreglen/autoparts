@@ -32,6 +32,7 @@ from app.services.autoservice_inspection_duplicates import (
 )
 from app.services.autoservice_planner_items import (
     planner_inspection_item as _planner_inspection,
+    planner_order_inspection_item as _planner_order_inspection,
     planner_order_item as _planner_order,
 )
 from app.utils.autoservice_access import (
@@ -275,6 +276,11 @@ def search_planner_items(
 
     items = [_planner_order(row) for row in orders]
     items.extend(
+        _planner_order_inspection(row)
+        for row in orders
+        if row.inspection_scheduled_at is not None
+    )
+    items.extend(
         _planner_inspection(row)
         for row in filter_covered_bookings(
             bookings,
@@ -322,14 +328,22 @@ def _planner_zone_rows(
         )
         .filter(
             RepairOrder.organization_id == org_id,
-            RepairOrder.scheduled_at < range_end,
-            (
-                (RepairOrder.scheduled_end_at > range_start)
-                | RepairOrder.status.in_(("in_progress", "pending"))
-                | (
-                    RepairOrder.scheduled_end_at.is_(None)
-                    & (RepairOrder.scheduled_at >= range_start)
-                )
+            or_(
+                and_(
+                    RepairOrder.scheduled_at < range_end,
+                    (
+                        (RepairOrder.scheduled_end_at > range_start)
+                        | RepairOrder.status.in_(("in_progress", "pending"))
+                        | (
+                            RepairOrder.scheduled_end_at.is_(None)
+                            & (RepairOrder.scheduled_at >= range_start)
+                        )
+                    ),
+                ),
+                and_(
+                    RepairOrder.inspection_scheduled_at >= range_start,
+                    RepairOrder.inspection_scheduled_at < range_end,
+                ),
             ),
             RepairOrder.status.notin_(("cancelled", "review")),
         )
@@ -375,6 +389,16 @@ def _planner_zone_rows(
             active_zone_ids=active_zone_ids,
             known_zone_ids=known_zone_ids,
         )
+        if row.inspection_scheduled_at is not None:
+            inspection_day = row.inspection_scheduled_at.date()
+            _place_item(
+                _planner_order_inspection(row),
+                inspection_day if inspection_day >= day_dates[0] else day_dates[0],
+                zone_day_map=zone_day_map,
+                unassigned_days=unassigned_days,
+                active_zone_ids=active_zone_ids,
+                known_zone_ids=known_zone_ids,
+            )
     for row in inspections:
         _place_item(
             _planner_inspection(row),
