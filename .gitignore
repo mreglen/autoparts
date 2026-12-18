@@ -37,3 +37,6 @@ mobile/releases/*.apk
 
 # EAS-built APKs (big binaries, published at runtime)
 frontend/my-autoparts/public/downloads/*.apk
+
+# Windows reserved-name junk from "> nul" redirects (OneDrive resurrects them)
+nul

@@ -836,6 +836,7 @@ export function OrderFormScreen() {
         client_phone: form.clientId ? null : form.clientPhone.trim() || null,
         vehicle_make: form.vehicleId ? null : form.vehicleMake.trim() || null,
         vehicle_model: form.vehicleId ? null : form.vehicleModel.trim() || null,
+        inspection_booking_id: bookingId,
         scheduled_at: scheduledAt,
         scheduled_end_at: combineDateTime(form.endDate, form.endTime),
         inspection_scheduled_at: combineDateTime(
@@ -1018,7 +1019,7 @@ export function OrderFormScreen() {
                 onChange={(v) => patch({ scheduledDate: v })}
               />
             </View>
-            <View className="w-28">
+            <View className="w-36">
               <TimePickerField
                 label="Время"
                 value={form.scheduledTime}
@@ -1036,7 +1037,7 @@ export function OrderFormScreen() {
                 clearable
               />
             </View>
-            <View className="w-28">
+            <View className="w-36">
               <TimePickerField
                 label="Время"
                 value={form.endTime}
@@ -1054,7 +1055,7 @@ export function OrderFormScreen() {
                 clearable
               />
             </View>
-            <View className="w-28">
+            <View className="w-36">
               <TimePickerField
                 label="Время"
                 value={form.inspectionTime}
@@ -1267,25 +1268,6 @@ export function OrderFormScreen() {
             {formatMoney(totals.sum)}
           </Text>
         </View>
-        <Pressable
-          onPress={() => void submit()}
-          disabled={saving}
-          className="mt-3 items-center py-4"
-          style={{
-            backgroundColor: colors.brand,
-            borderRadius: 26,
-            opacity: saving ? 0.6 : 1,
-          }}
-        >
-          <Text className="text-base font-semibold text-white">
-            {saving
-              ? "Сохранение…"
-              : isEdit
-                ? "Сохранить изменения"
-                : "Создать заказ-наряд"}
-          </Text>
-        </Pressable>
-        <View className="h-8" />
 
         {/* Шторка: клиент */}
         <PickerSheet
@@ -1862,6 +1844,33 @@ export function OrderFormScreen() {
           onCancel={() => setConflicts(null)}
         />
       </NestableScrollContainer>
+      <View
+        className="pt-3"
+        style={{
+          backgroundColor: colors.background,
+          borderTopWidth: 1,
+          borderColor: colors.line,
+        }}
+      >
+        <Pressable
+          onPress={() => void submit()}
+          disabled={saving}
+          className="items-center py-4"
+          style={{
+            backgroundColor: colors.brand,
+            borderRadius: 26,
+            opacity: saving ? 0.6 : 1,
+          }}
+        >
+          <Text className="text-base font-semibold text-white">
+            {saving
+              ? "Сохранение…"
+              : isEdit
+                ? "Сохранить изменения"
+                : "Создать заказ-наряд"}
+          </Text>
+        </Pressable>
+      </View>
     </Screen>
   );
 }

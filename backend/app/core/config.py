@@ -172,6 +172,8 @@ class Settings(BaseSettings):
 
     # Autoservice planner daily digest (12:00 MSK = 09:00 UTC)
     AUTOSERVICE_PLANNER_DIGEST_HOUR_UTC: int = 9
+    # Autoservice booking reminders "завтра запись" (18:00 MSK = 15:00 UTC)
+    AUTOSERVICE_BOOKING_REMINDER_HOUR_UTC: int = 15
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra='ignore')
 

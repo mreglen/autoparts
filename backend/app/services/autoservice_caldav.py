@@ -8,14 +8,23 @@ owner_only на стороне Radicale.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import logging
 import secrets
 import shutil
 import threading
+import time
+import uuid
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import urlparse
+from xml.sax.saxutils import escape
 from zoneinfo import ZoneInfo
+
+from cryptography.fernet import Fernet, InvalidToken
 
 from fastapi import HTTPException, status
 from passlib.hash import apr_md5_crypt
@@ -415,6 +424,113 @@ def _remove_htpasswd_user(username: str, htuser_file: str | None = None) -> None
         _write_htpasswd(path, entries)
 
 
+def _fernet() -> Fernet:
+    digest = hashlib.sha256(settings.SECRET_KEY.encode("utf-8")).digest()
+    return Fernet(urlsafe_b64encode(digest))
+
+
+def _encrypt_password(password: str) -> str:
+    return _fernet().encrypt(password.encode("utf-8")).decode("utf-8")
+
+
+def decrypt_password(cipher: str | None) -> str | None:
+    if not cipher:
+        return None
+    try:
+        return _fernet().decrypt(cipher.encode("utf-8")).decode("utf-8")
+    except (InvalidToken, ValueError):
+        return None
+
+
+PROFILE_TOKEN_TTL_SECONDS = 900
+
+
+def make_profile_token(user_id: int, organization_id: str) -> str:
+    """Одноразовая подписанная ссылка на .mobileconfig — Safari открывает её
+    без Bearer-заголовка, поэтому auth проверяется через HMAC-токен."""
+    payload = f"{user_id}:{organization_id}:{int(time.time()) + PROFILE_TOKEN_TTL_SECONDS}"
+    sig = hmac.new(
+        settings.SECRET_KEY.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256
+    ).hexdigest()
+    return f"{urlsafe_b64encode(payload.encode('utf-8')).decode('utf-8')}.{sig}"
+
+
+def verify_profile_token(token: str) -> tuple[int, str] | None:
+    try:
+        raw, sig = token.rsplit(".", 1)
+        payload = urlsafe_b64decode(raw.encode("utf-8")).decode("utf-8")
+        expected = hmac.new(
+            settings.SECRET_KEY.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
+        if not hmac.compare_digest(sig, expected):
+            return None
+        user_id, org_id, exp = payload.split(":", 2)
+        if int(exp) < int(time.time()):
+            return None
+        return int(user_id), org_id
+    except (ValueError, IndexError, TypeError):
+        return None
+
+
+def build_ios_profile(account: CaldavAccount, password: str) -> str:
+    """Apple Configuration Profile с учёткой CalDAV — iOS ставит её как
+    «Подписанный профиль» и создаёт учётную запись календаря сам."""
+    public = urlparse(settings.CALDAV_PUBLIC_URL)
+    host = public.hostname or "svoygarage.ru"
+    use_ssl = public.scheme == "https"
+    port = public.port or (443 if use_ssl else 80)
+    principal = f"{public.path.rstrip('/')}/{account.caldav_username}/"
+    plist = f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>PayloadContent</key>
+    <array>
+        <dict>
+            <key>PayloadType</key>
+            <string>com.apple.caldav.account</string>
+            <key>PayloadVersion</key>
+            <integer>1</integer>
+            <key>PayloadIdentifier</key>
+            <string>ru.svoygarage.caldav.{escape(account.caldav_username)}</string>
+            <key>PayloadUUID</key>
+            <string>{uuid.uuid4()}</string>
+            <key>PayloadDisplayName</key>
+            <string>Свой Гараж — записи на осмотр</string>
+            <key>CalDAVAccountDescription</key>
+            <string>Свой Гараж — записи на осмотр</string>
+            <key>CalDAVHostName</key>
+            <string>{escape(host)}</string>
+            <key>CalDAVPort</key>
+            <integer>{port}</integer>
+            <key>CalDAVUseSSL</key>
+            <{"true" if use_ssl else "false"}/>
+            <key>CalDAVPrincipalURL</key>
+            <string>{escape(principal)}</string>
+            <key>CalDAVUsername</key>
+            <string>{escape(account.caldav_username)}</string>
+            <key>CalDAVPassword</key>
+            <string>{escape(password)}</string>
+        </dict>
+    </array>
+    <key>PayloadType</key>
+    <string>Configuration</string>
+    <key>PayloadVersion</key>
+    <integer>1</integer>
+    <key>PayloadIdentifier</key>
+    <string>ru.svoygarage.caldav.profile.{escape(account.caldav_username)}</string>
+    <key>PayloadUUID</key>
+    <string>{uuid.uuid4()}</string>
+    <key>PayloadDisplayName</key>
+    <string>Свой Гараж — Календарь осмотров</string>
+    <key>PayloadDescription</key>
+    <string>Подключает календарь записей на осмотр (CalDAV)</string>
+</dict>
+</plist>
+"""
+    return plist
+
+
 def provision_account(
     db: Session,
     user: User,
@@ -441,6 +557,7 @@ def provision_account(
         user_id=user.id,
         organization_id=organization_id,
         caldav_username=username,
+        caldav_password_cipher=_encrypt_password(password),
     )
     db.add(account)
     db.flush()
@@ -459,6 +576,7 @@ def regenerate_password(
 ) -> str:
     password = secrets.token_urlsafe(9)
     _set_htpasswd_user(account.caldav_username, password, htuser_file)
+    account.caldav_password_cipher = _encrypt_password(password)
     return password
 
 

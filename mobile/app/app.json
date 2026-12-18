@@ -2,7 +2,7 @@
   "expo": {
     "name": "SvoiGarazh Autoservice",
     "slug": "sg-autoservice",
-    "version": "1.0.16",
+    "version": "1.0.17",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "sgautoservice",
@@ -56,6 +56,12 @@
     },
     "plugins": [
       "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Разрешите $(PRODUCT_NAME) доступ к камере для сканирования QR-кода выдачи заказа."
+        }
+      ],
       "expo-sqlite",
       "expo-sharing",
       "@react-native-community/datetimepicker",

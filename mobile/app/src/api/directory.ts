@@ -317,6 +317,19 @@ export async function disconnectCaldav() {
   await invalidateEntities(["calendar-sync"]);
 }
 
+/** Действующие логин/пароль CalDAV — для подключения прямо из приложения (DAVx⁵). */
+export function fetchCaldavCredentials() {
+  return apiGet<CaldavCredentials>("/autoservice/calendar-sync/credentials");
+}
+
+/** Подписанная ссылка на iOS .mobileconfig — открывается в Safari для установки профиля. */
+export function fetchCaldavProfileLink() {
+  return apiSend<{ profile_url: string }>(
+    "POST",
+    "/autoservice/calendar-sync/profile-link",
+  );
+}
+
 export interface InnLookupResult {
   found: boolean;
   kind?: string;

@@ -7599,6 +7599,25 @@ def ensure_caldav_accounts_table() -> None:
     logger.info("Applied caldav_accounts table patch")
 
 
+def ensure_caldav_password_cipher() -> None:
+    """caldav_accounts.caldav_password_cipher — Fernet-шифр пароля CalDAV.
+    Пароль нужен в открытом виде для выдачи iOS .mobileconfig и данных
+    DAVx⁵ без сброса пароля на уже настроенных устройствах."""
+    inspector = inspect(engine)
+    if "caldav_accounts" not in inspector.get_table_names():
+        return
+    columns = {c["name"] for c in inspector.get_columns("caldav_accounts")}
+    if "caldav_password_cipher" in columns:
+        return
+
+    with engine.begin() as conn:
+        conn.execute(text(
+            "ALTER TABLE caldav_accounts ADD COLUMN caldav_password_cipher TEXT"
+        ))
+
+    logger.info("Applied caldav_password_cipher patch")
+
+
 def ensure_employee_work_zones_table() -> None:
     """employee_work_zones — связь сотрудников с рабочими зонами."""
     inspector = inspect(engine)

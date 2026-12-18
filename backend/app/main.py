@@ -90,6 +90,7 @@ from app.db.schema_patches import (
     ensure_repair_orders_markup_column,
     ensure_autoservice_clients_discount_column,
     ensure_caldav_accounts_table,
+    ensure_caldav_password_cipher,
     ensure_employee_work_zones_mode_columns,
     ensure_employee_work_zones_unassigned_zone,
     ensure_autoservice_contractors_table,
@@ -377,6 +378,7 @@ try:
     ensure_sms_messages_table()
     ensure_sms_messages_provider_column()
     ensure_caldav_accounts_table()
+    ensure_caldav_password_cipher()
     ensure_employee_work_zones_table()
     ensure_employee_work_zones_mode_columns()
     ensure_employee_work_zones_unassigned_zone()
@@ -682,6 +684,13 @@ async def startup_event():
         replace_existing=True,
     )
     scheduler.add_job(
+        func=run_autoservice_booking_reminders_tick,
+        trigger=CronTrigger(hour=settings.AUTOSERVICE_BOOKING_REMINDER_HOUR_UTC, minute=0),
+        id="autoservice_booking_reminders",
+        name="Autoservice booking reminders for tomorrow (18:00 MSK)",
+        replace_existing=True,
+    )
+    scheduler.add_job(
         func=run_storage_location_geocode_backfill,
         trigger=IntervalTrigger(minutes=15),
         id="storage_location_geocode_backfill",
@@ -942,6 +951,16 @@ async def run_autoservice_planner_digest_tick():
         logger.info("Autoservice planner daily digest dispatched to Celery")
     except Exception as e:
         logger.error("Ошибка постановки autoservice planner digest в Celery: %s", e)
+
+
+async def run_autoservice_booking_reminders_tick():
+    try:
+        from app.tasks.autoservice_notification_tasks import send_booking_reminders
+
+        await enqueue_celery_task(send_booking_reminders)
+        logger.info("Autoservice booking reminders dispatched to Celery")
+    except Exception as e:
+        logger.error("Ошибка постановки autoservice booking reminders в Celery: %s", e)
 
 
 async def run_caldav_sync_tick():

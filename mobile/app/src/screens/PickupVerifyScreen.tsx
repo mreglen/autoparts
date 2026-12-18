@@ -1,6 +1,7 @@
-import { useState } from "react";
-import { View } from "react-native";
-import { CircleAlert, PackageCheck } from "lucide-react-native";
+import { useRef, useState } from "react";
+import { Modal, Pressable, View } from "react-native";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import { CircleAlert, PackageCheck, QrCode, X } from "lucide-react-native";
 
 import { apiSend } from "../api/client";
 import { describeError } from "../api/errors";
@@ -99,6 +100,9 @@ export function PickupVerifyScreen() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<PickupFailure | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const scannedRef = useRef(false);
+  const [camPermission, requestCamPermission] = useCameraPermissions();
 
   const inputStyle = {
     backgroundColor: colors.surface,
@@ -109,9 +113,9 @@ export function PickupVerifyScreen() {
     minHeight: 52,
   } as const;
 
-  const submit = async () => {
+  const submit = async (orderNum = orderNumber, codeVal = code, kindHint = "") => {
     setError(null);
-    const orderId = parseInt(orderNumber.trim(), 10);
+    const orderId = parseInt(String(orderNum).trim(), 10);
     if (!Number.isFinite(orderId) || orderId <= 0) {
       setError({
         title: "Укажите номер заказа",
@@ -119,7 +123,7 @@ export function PickupVerifyScreen() {
       });
       return;
     }
-    const normalizedCode = code.replace(/\D/g, "");
+    const normalizedCode = String(codeVal).replace(/\D/g, "");
     if (normalizedCode.length !== 6) {
       setError({
         title: "Код получения — 6 цифр",
@@ -136,13 +140,16 @@ export function PickupVerifyScreen() {
         apiSend<PickupActionResponse>("POST", base, {
           body: { code: normalizedCode },
         });
+      const usedPath = `/sales/used-parts-orders/${orderId}/verify-pickup`;
+      const newPath = `/sales/new-parts-orders/${orderId}/verify-pickup`;
+      const [first, second] = kindHint === "new" ? [newPath, usedPath] : [usedPath, newPath];
       try {
-        await tryVerify(`/sales/used-parts-orders/${orderId}/verify-pickup`);
+        await tryVerify(first);
       } catch (e) {
         const notFound =
           e instanceof Object && "status" in e && (e as { status?: number }).status === 404;
         if (!notFound) throw e;
-        await tryVerify(`/sales/new-parts-orders/${orderId}/verify-pickup`);
+        await tryVerify(second);
       }
       show(`Заказ №${orderId} выдан`, "success");
       setOrderNumber("");
@@ -152,6 +159,44 @@ export function PickupVerifyScreen() {
     } finally {
       setBusy(false);
     }
+  };
+
+  const openScanner = async () => {
+    if (!camPermission?.granted) {
+      const res = await requestCamPermission();
+      if (!res?.granted) {
+        setError({
+          title: "Нужен доступ к камере",
+          hint: "Разрешите доступ к камере в настройках приложения, чтобы сканировать QR-код выдачи.",
+        });
+        return;
+      }
+    }
+    scannedRef.current = false;
+    setScanning(true);
+  };
+
+  const handleScanned = ({ data }: { data?: string }) => {
+    if (scannedRef.current) return;
+    scannedRef.current = true;
+    setScanning(false);
+    try {
+      const p = JSON.parse(String(data ?? ""));
+      if (p && p.k === "pickup" && p.o && p.c) {
+        const num = String(p.o);
+        const pin = String(p.c).replace(/\D/g, "").slice(0, 6);
+        setOrderNumber(num);
+        setCode(pin);
+        void submit(num, pin, p.kind === "new" ? "new" : "used");
+        return;
+      }
+    } catch {
+      /* не JSON — ниже ошибка */
+    }
+    setError({
+      title: "Это не QR-код выдачи",
+      hint: "Этот QR не является кодом выдачи заказа. Попросите покупателя открыть «Мои заказы» и показать QR-код выдачи.",
+    });
   };
 
   return (
@@ -166,12 +211,35 @@ export function PickupVerifyScreen() {
       >
         <PackageCheck size={20} color={colors.brand} />
         <Text className="flex-1 text-sm" style={{ color: colors.inkMuted }}>
-          Покупатель показывает код из приложения в разделе «Мои заказы» —
-          введите его здесь, чтобы отметить выдачу.
+          Покупатель показывает QR или код из приложения в разделе «Мои заказы» —
+          сканируйте QR или введите код здесь, чтобы отметить выдачу.
         </Text>
       </View>
 
-      <Text className="mb-1.5 mt-4 text-xs font-medium" style={{ color: colors.inkMuted }}>
+      <Pressable
+        onPress={() => void openScanner()}
+        className="mt-4 flex-row items-center justify-center gap-2 py-3"
+        style={{
+          backgroundColor: colors.surface,
+          borderWidth: 1.5,
+          borderColor: colors.brand,
+          borderStyle: "dashed",
+          borderRadius: 26,
+        }}
+      >
+        <QrCode size={18} color={colors.brand} />
+        <Text className="text-sm font-semibold" style={{ color: colors.brand }}>
+          Сканировать QR-код выдачи
+        </Text>
+      </Pressable>
+      <Text
+        className="my-3 text-center text-xs"
+        style={{ color: colors.inkFaint }}
+      >
+        — или введите вручную —
+      </Text>
+
+      <Text className="mb-1.5 text-xs font-medium" style={{ color: colors.inkMuted }}>
         Номер заказа
       </Text>
       <TextInput
@@ -227,6 +295,70 @@ export function PickupVerifyScreen() {
         onPress={() => void submit()}
         style={{ marginTop: 16 }}
       />
+
+      <Modal
+        visible={scanning}
+        animationType="slide"
+        onRequestClose={() => setScanning(false)}
+      >
+        <View style={{ flex: 1, backgroundColor: "#000000" }}>
+          {scanning ? (
+            <CameraView
+              style={{ flex: 1 }}
+              facing="back"
+              barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+              onBarcodeScanned={handleScanned}
+            />
+          ) : null}
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <View
+              style={{
+                width: 220,
+                height: 220,
+                borderWidth: 3,
+                borderColor: "#ffffff",
+                borderRadius: 18,
+              }}
+            />
+            <Text
+              style={{
+                color: "#ffffff",
+                marginTop: 14,
+                fontSize: 13,
+                textAlign: "center",
+                paddingHorizontal: 32,
+              }}
+            >
+              Наведите камеру на QR-код выдачи покупателя
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => setScanning(false)}
+            hitSlop={10}
+            style={{
+              position: "absolute",
+              top: 54,
+              right: 20,
+              backgroundColor: "rgba(0,0,0,0.55)",
+              borderRadius: 20,
+              padding: 8,
+            }}
+          >
+            <X size={22} color="#ffffff" />
+          </Pressable>
+        </View>
+      </Modal>
     </Screen>
   );
 }

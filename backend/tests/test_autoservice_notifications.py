@@ -133,8 +133,9 @@ class AutoserviceNotificationDispatchTests(unittest.TestCase):
         self.assertEqual(kwargs["push_data"]["type"], "autoservice_inspection")
 
     @patch("app.services.autoservice_notifications.dispatch_org_autoservice_notification")
-    def test_notify_new_inspection_booking_skips_staff(self, mock_dispatch):
+    def test_notify_new_inspection_booking_staff_excludes_actor(self, mock_dispatch):
         db = MagicMock()
+        db.query.return_value.filter.return_value.first.return_value = None
         booking = SimpleNamespace(
             id=6,
             organization_id="ORG1",
@@ -143,10 +144,14 @@ class AutoserviceNotificationDispatchTests(unittest.TestCase):
             preferred_date=date(2026, 8, 21),
             status="new",
             source="staff",
+            created_by_user_id=55,
             vehicle=None,
         )
-        notify_new_inspection_booking(db, booking)
-        mock_dispatch.assert_not_called()
+        notify_new_inspection_booking(db, booking, exclude_user_id=55)
+        mock_dispatch.assert_called_once()
+        kwargs = mock_dispatch.call_args.kwargs
+        self.assertEqual(kwargs["event_type"], EVENT_AUTOSERVICE_NEW_INSPECTION)
+        self.assertEqual(kwargs["exclude_user_ids"], {55})
 
     @patch("app.services.autoservice_notifications._mark_digest_sent")
     @patch("app.services.autoservice_notifications.dispatch_org_autoservice_notification")

@@ -525,6 +525,7 @@ def _create_staff_inspection_booking(
     db.refresh(row)
     if vehicle:
         row.vehicle = vehicle
+    notify_new_inspection_booking(db, row, exclude_user_id=current_user.id)
     if row.status == "confirmed":
         notify_inspection_booking_client(db, row, "confirmed")
     request_org_sync(row.organization_id)

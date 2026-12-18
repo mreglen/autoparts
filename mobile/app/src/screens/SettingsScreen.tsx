@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
-import { CalendarDays } from "lucide-react-native";
+import { Linking, Platform, ScrollView, View } from "react-native";
+import { CalendarDays, Smartphone } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
 
 import {
   connectCaldav,
   disconnectCaldav,
+  fetchCaldavCredentials,
+  fetchCaldavProfileLink,
   fetchCaldavStatus,
   fetchSettings,
   regenerateCaldav,
@@ -125,6 +127,41 @@ export function SettingsScreen() {
       `${credentials.server_url}\n${credentials.username}\n${credentials.password}`,
     );
     show("Данные скопированы", "success");
+  };
+
+  /** Подключить CalDAV прямо на этом устройстве:
+   *  iOS — .mobileconfig через Safari, Android — caldav:// ссылка в DAVx⁵. */
+  const openDeviceSetup = async () => {
+    setCaldavBusy(true);
+    try {
+      if (Platform.OS === "ios") {
+        const { profile_url } = await fetchCaldavProfileLink();
+        await Linking.openURL(profile_url);
+        show(
+          "Откроется Safari — подтвердите установку профиля в Настройках",
+          "success",
+        );
+      } else {
+        const creds = await fetchCaldavCredentials();
+        const m = creds.server_url.match(/^https?:\/\/([^/]+)(\/.*)?$/);
+        const host = m?.[1] ?? "";
+        const base = (m?.[2] ?? "/").replace(/\/+$/, "") + "/";
+        const link = `caldav://${creds.username}:${encodeURIComponent(creds.password)}@${host}${base}${creds.username}/`;
+        try {
+          await Linking.openURL(link);
+        } catch {
+          setCredentials(creds);
+          show(
+            "DAVx⁵ не найден — данные доступа открыты, введите их вручную",
+            "error",
+          );
+        }
+      }
+    } catch (e) {
+      show(describeError(e), "error");
+    } finally {
+      setCaldavBusy(false);
+    }
   };
 
   return (
@@ -260,6 +297,18 @@ export function SettingsScreen() {
                         />
                       </View>
                     </View>
+                    <Button
+                      title={
+                        Platform.OS === "ios"
+                          ? "Подключить на этом iPhone"
+                          : "Подключить в DAVx⁵"
+                      }
+                      variant="secondary"
+                      icon={<Smartphone size={16} color={colors.accent} />}
+                      onPress={() => void openDeviceSetup()}
+                      loading={caldavBusy}
+                      style={{ minHeight: 42 }}
+                    />
                   </View>
                 ) : (
                   <View className="gap-3">
@@ -331,7 +380,7 @@ export function SettingsScreen() {
         {credentials ? (
           <ScrollView>
             <Text style={{ color: colors.inkMuted, fontSize: 13.5 }}>
-              Сохраните данные — пароль показывается один раз.
+              Данные для подключения календаря на другом устройстве.
             </Text>
             <View className="mt-3 gap-2.5">
               {[

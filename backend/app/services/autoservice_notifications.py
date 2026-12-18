@@ -89,8 +89,11 @@ def dispatch_org_autoservice_notification(
     email_subject: str,
     email_body: str,
     permission: str | None = None,
+    exclude_user_ids: set[int] | None = None,
 ) -> None:
     for user_id in get_autoservice_staff_recipient_user_ids(db, organization_id, permission):
+        if exclude_user_ids and user_id in exclude_user_ids:
+            continue
         dispatch_user_notification(
             user_id,
             event_type=event_type,
@@ -266,11 +269,30 @@ def _format_preferred_date(value: date) -> str:
     return value.strftime("%d.%m.%Y")
 
 
-def notify_new_inspection_booking(db: Session, booking: InspectionBooking) -> None:
-    if booking.source not in ("site", "client"):
-        return
+def _staff_creator_label(db: Session, user_id: int | None) -> str | None:
+    if not user_id:
+        return None
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        return None
+    name = f"{user.first_name or ''} {user.last_name or ''}".strip()
+    return name or user.email or None
 
+
+def notify_new_inspection_booking(
+    db: Session,
+    booking: InspectionBooking,
+    *,
+    exclude_user_id: int | None = None,
+) -> None:
+    """Новая запись на осмотр → push/email сотрудникам с правом inspections.
+    Для записей, созданных сотрудником из приложения, автор исключается."""
+    exclude = {exclude_user_id} if exclude_user_id else None
     source_label = INSPECTION_SOURCE_LABELS.get(booking.source, booking.source)
+    if booking.source == "staff":
+        creator = _staff_creator_label(db, getattr(booking, "created_by_user_id", None))
+        if creator:
+            source_label = f"сотрудник {creator}"
     title = f"Новая запись на осмотр №{booking.id}"
     vehicle_label = _vehicle_label(booking.vehicle) if booking.vehicle else None
     body_parts = [
@@ -301,6 +323,7 @@ def notify_new_inspection_booking(db: Session, booking: InspectionBooking) -> No
         email_subject=title,
         email_body=email_body,
         permission=AUTOSERVICE_PERMISSION_INSPECTIONS,
+        exclude_user_ids=exclude,
     )
 
 

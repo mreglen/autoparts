@@ -11,6 +11,7 @@ import {
   type PlannerWeekResponse,
 } from "../api/planner";
 import { describeError } from "../api/errors";
+import { bookingStatusLabel } from "../api/bookings";
 import {
   Button,
   Chip,
@@ -19,6 +20,7 @@ import {
   Screen,
   ScreenHeader,
   SearchField,
+  Sheet,
   SkeletonRows,
   StaleDataBadge,
   PressableScale,
@@ -26,7 +28,12 @@ import {
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
-import { formatTime, normalizeOrderStatus, toIsoDate } from "../utils/format";
+import {
+  formatTime,
+  normalizeOrderStatus,
+  orderStatusLabel,
+  toIsoDate,
+} from "../utils/format";
 import { AppText as Text } from "@sg/shared/components/ui";
 
 const WEEKDAY_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
@@ -96,6 +103,13 @@ function blockTone(colors: ReturnType<typeof useTheme>["colors"], item: PlannerI
   }
 }
 
+function itemStatusLabel(item: PlannerItem): string {
+  if (item.kind === "inspection" && !item.order_id) {
+    return bookingStatusLabel(item.status);
+  }
+  return item.status ? orderStatusLabel(item.status) : "";
+}
+
 function itemLabel(item: PlannerItem): string {
   const who =
     item.client_name?.split(" ")[0] ||
@@ -118,6 +132,10 @@ export function PlannerScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [stale, setStale] = useState<{ fetchedAt: number } | null>(null);
   const [query, setQuery] = useState("");
+  const [zoneSheet, setZoneSheet] = useState<{
+    name: string;
+    items: PlannerItem[];
+  } | null>(null);
 
   const selectedDateIso = toIsoDate(selectedDate);
   const weekStart = weekStartOf(selectedDate);
@@ -417,8 +435,9 @@ export function PlannerScreen() {
           }
         >
           {zonesForDay.map((zone) => (
-            <View
+            <PressableScale
               key={zone.name}
+              onPress={() => setZoneSheet(zone)}
               className="px-3 py-3"
               style={{
                 backgroundColor: colors.surface,
@@ -475,7 +494,7 @@ export function PlannerScreen() {
                   ))}
                 </View>
               )}
-            </View>
+            </PressableScale>
           ))}
         </ScrollView>
       )}
@@ -486,6 +505,93 @@ export function PlannerScreen() {
           onPress={() => navigation.navigate("BookingNew")}
         />
       </View>
+
+      <Sheet
+        visible={zoneSheet != null}
+        title={
+          zoneSheet
+            ? `${zoneSheet.name} · ${WEEKDAY_SHORT[selectedDate.getDay()]} ${selectedDate.getDate()}.${String(selectedDate.getMonth() + 1).padStart(2, "0")}`
+            : undefined
+        }
+        onClose={() => setZoneSheet(null)}
+      >
+        {zoneSheet && zoneSheet.items.length === 0 ? (
+          <Text
+            className="py-2"
+            style={{ color: colors.inkMuted, fontSize: 13, lineHeight: 17 }}
+          >
+            На этот день в зоне ничего не назначено
+          </Text>
+        ) : (
+          <View className="gap-1.5 pb-1">
+            {zoneSheet?.items.map((item) => (
+              <PressableScale
+                key={`${item.kind}-${item.id}-${item.order_id ?? "b"}`}
+                onPress={() => {
+                  setZoneSheet(null);
+                  openItem(item);
+                }}
+                className="flex-row items-center gap-2.5 px-3 py-2.5"
+                style={{
+                  backgroundColor: colors.surfaceSubtle,
+                  borderRadius: 12,
+                }}
+              >
+                <View
+                  className="px-2 py-1"
+                  style={{
+                    backgroundColor: blockTone(colors, item),
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: "#ffffff",
+                      fontSize: 10,
+                      lineHeight: 13,
+                      fontWeight: "800",
+                    }}
+                  >
+                    {itemTime(item)}
+                  </Text>
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text
+                    style={{
+                      color: colors.ink,
+                      fontSize: 13,
+                      lineHeight: 17,
+                      fontWeight: "700",
+                    }}
+                    numberOfLines={1}
+                  >
+                    {itemLabel(item)}
+                  </Text>
+                  <Text
+                    className="mt-0.5"
+                    style={{
+                      color: colors.inkMuted,
+                      fontSize: 11,
+                      lineHeight: 14,
+                    }}
+                    numberOfLines={1}
+                  >
+                    {[
+                      item.client_name,
+                      item.vehicle,
+                      item.order_number ? `№${item.order_number}` : null,
+                      itemStatusLabel(item),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </Text>
+                </View>
+                <ChevronRight size={16} color={colors.inkFaint} />
+              </PressableScale>
+            ))}
+          </View>
+        )}
+      </Sheet>
     </Screen>
   );
 }

@@ -1958,6 +1958,11 @@ def create_repair_order(
         scheduled_at = _normalize_dt(payload.scheduled_at) or datetime.utcnow()
         scheduled_end_at = _validate_schedule_end(scheduled_at, payload.scheduled_end_at)
         inspection_scheduled_at = _normalize_dt(payload.inspection_scheduled_at)
+        if inspection_scheduled_at is None and booking is not None and booking.preferred_date:
+            inspection_scheduled_at = datetime.combine(
+                booking.preferred_date,
+                booking.preferred_time or datetime.min.time(),
+            )
         work_zone_id = _validate_work_zone_id(db, org_id, payload.work_zone_id)
         assignees = _own_assignees(db, org_id, current_user)
         works = _prepare_own_works(db, org_id, current_user, payload.works)
