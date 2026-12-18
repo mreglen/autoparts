@@ -40,7 +40,7 @@ import {
 import type { RootStackParamList } from "../navigation/types";
 import { repairOrderDraftKey } from "../storage/keys";
 import { useTheme } from "../theme/useTheme";
-import { formatMoney, formatTime } from "../utils/format";
+import { formatMoney, formatTime, parseServerDate } from "../utils/format";
 import {
   AppText as Text,
   AppTextInput as TextInput,
@@ -469,24 +469,23 @@ export function OrderFormScreen() {
     }));
   }, []);
 
-  // --- Загрузка: черновик → заказ → пустая форма ---
+  // --- Загрузка: заказ (edit) / черновик (create) → пустая форма ---
   useEffect(() => {
     let alive = true;
     void (async () => {
       const draft = await readOrderDraft(draftKey);
       if (!alive) return;
-      if (draft?.form && Object.keys(draft.form).length > 0) {
-        setForm({
-          ...EMPTY_FORM,
-          ...(draft.form as Partial<FormState>),
-          works: (draft.form.works as WorkLine[]) ?? [],
-          clientParts: (draft.form.clientParts as ClientPartLine[]) ?? [],
-          shopParts: (draft.form.shopParts as ShopPartLine[]) ?? [],
-          deliveries: (draft.form.deliveries as DeliveryLine[]) ?? [],
-        });
-        setHydrated(true);
-        return;
-      }
+      const draftForm =
+        draft?.form && Object.keys(draft.form).length > 0
+          ? {
+              ...EMPTY_FORM,
+              ...(draft.form as Partial<FormState>),
+              works: (draft.form.works as WorkLine[]) ?? [],
+              clientParts: (draft.form.clientParts as ClientPartLine[]) ?? [],
+              shopParts: (draft.form.shopParts as ShopPartLine[]) ?? [],
+              deliveries: (draft.form.deliveries as DeliveryLine[]) ?? [],
+            }
+          : null;
       if (orderId != null) {
         try {
           const result = await fetchOrder(orderId);
@@ -495,7 +494,7 @@ export function OrderFormScreen() {
           const sAt = splitDateTime(o.scheduled_at);
           const eAt = splitDateTime(o.scheduled_end_at);
           const iAt = splitDateTime(o.inspection_scheduled_at);
-          setForm({
+          const serverForm: FormState = {
             ...EMPTY_FORM,
             clientId: o.client?.id ?? o.client_id ?? null,
             clientLabel: o.client?.name ?? "",
@@ -554,18 +553,35 @@ export function OrderFormScreen() {
               title: d.title,
               price: String(d.price),
             })),
-          });
+          };
+          // Черновик применяем только если он свежее серверного updated_at —
+          // устаревший черновик не должен перекрывать актуальные данные
+          // заказа (иначе просмотр и редактирование расходятся).
+          const serverUpdatedAt =
+            parseServerDate(o.updated_at)?.getTime() ?? 0;
+          if (draftForm && (draft?.savedAt ?? 0) > serverUpdatedAt) {
+            setForm(draftForm);
+          } else {
+            if (draft) void clearOrderDraft(draftKey);
+            setForm(serverForm);
+          }
         } catch (e) {
-          if (alive) show(describeError(e), "error");
-        }
-      } else if (bookingId != null) {
-        try {
-          const result = await fetchBookings();
           if (!alive) return;
-          const b = result.data.find((x) => x.id === bookingId);
-          if (b) applyBookingPrefill(b);
-        } catch {
-          /* prefill — best effort */
+          if (draftForm) setForm(draftForm);
+          else show(describeError(e), "error");
+        }
+      } else {
+        if (draftForm) {
+          setForm(draftForm);
+        } else if (bookingId != null) {
+          try {
+            const result = await fetchBookings();
+            if (!alive) return;
+            const b = result.data.find((x) => x.id === bookingId);
+            if (b) applyBookingPrefill(b);
+          } catch {
+            /* prefill — best effort */
+          }
         }
       }
       if (alive) setHydrated(true);
