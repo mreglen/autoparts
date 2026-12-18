@@ -646,7 +646,7 @@ export function OrderDetailScreen({ route }: Props) {
             label="Пробег, км"
             value={order.mileage_km != null ? String(order.mileage_km) : null}
           />
-          <InfoRow label="Рабочая зона" value={order.work_zone?.name} />
+          <InfoRow label="Рабочая зона" value={order.work_zone?.name || "—"} />
           <InfoRow
             label="Дата начала"
             value={formatDateTime(order.scheduled_at)}
