@@ -29,6 +29,22 @@ export function formatTime(value: string | null | undefined): string {
   return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 }
 
+/** Даты заказ-нарядов — «настенные» часы сервиса (как на вебе): показываем
+ * цифры как записано, без конвертации в таймзону устройства. */
+export function formatWallClockTime(value: string | null | undefined): string {
+  const d = parseWallClockDate(value);
+  if (!d) return "";
+  return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+}
+
+export function formatWallClockDayMonth(
+  value: string | null | undefined,
+): string {
+  const d = parseWallClockDate(value);
+  if (!d) return "";
+  return d.toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+}
+
 export function formatDayMonth(value: string | null | undefined): string {
   if (!value) return "";
   const d = new Date(value);

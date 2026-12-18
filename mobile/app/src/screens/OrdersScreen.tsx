@@ -47,9 +47,9 @@ import { usePersistedState } from "../storage/usePersistedState";
 import { pageFiltersKey } from "../storage/keys";
 import { useTheme } from "../theme/useTheme";
 import {
-  formatDayMonth,
   formatMoney,
-  formatTime,
+  formatWallClockDayMonth,
+  formatWallClockTime,
   normalizeOrderStatus,
   ORDER_STATUS_LABELS,
 } from "../utils/format";
@@ -114,8 +114,8 @@ function statusBadgeVariant(
 
 function formatDateTime(value?: string | null): string {
   if (!value) return "—";
-  const d = formatDayMonth(value);
-  const t = formatTime(value);
+  const d = formatWallClockDayMonth(value);
+  const t = formatWallClockTime(value);
   return t ? `${d} ${t}` : d || "—";
 }
 

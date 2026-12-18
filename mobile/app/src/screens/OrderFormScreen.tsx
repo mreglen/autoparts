@@ -40,7 +40,7 @@ import {
 import type { RootStackParamList } from "../navigation/types";
 import { repairOrderDraftKey } from "../storage/keys";
 import { useTheme } from "../theme/useTheme";
-import { formatMoney, formatTime } from "../utils/format";
+import { formatMoney, formatWallClockTime } from "../utils/format";
 import {
   AppText as Text,
   AppTextInput as TextInput,
@@ -1860,7 +1860,7 @@ export function OrderFormScreen() {
                   .slice(0, 5)
                   .map(
                     (c) =>
-                      `• ${c.client_name}${c.order_number ? ` (№${c.order_number})` : ""} — ${formatTime(c.scheduled_at)}`,
+                      `• ${c.client_name}${c.order_number ? ` (№${c.order_number})` : ""} — ${formatWallClockTime(c.scheduled_at)}`,
                   )
                   .join("\n")}\n\nСохранить всё равно?`
               : ""

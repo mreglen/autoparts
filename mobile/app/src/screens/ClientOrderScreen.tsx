@@ -20,9 +20,9 @@ import { useTheme } from "../theme/useTheme";
 import { AppText as Text } from "@sg/shared/components/ui";
 import {
   clientOrderStatusLabel,
-  formatDayMonth,
   formatMoney,
-  formatTime,
+  formatWallClockDayMonth,
+  formatWallClockTime,
   normalizeOrderStatus,
 } from "../utils/format";
 
@@ -171,10 +171,10 @@ export function ClientOrderScreen({ route }: Props) {
   const shopParts = order.shop_parts ?? [];
   const deliveries = order.deliveries ?? [];
   const discount = Number(order.discount_percent ?? 0);
-  const scheduledDate = formatDayMonth(order.scheduled_at);
-  const scheduledTime = formatTime(order.scheduled_at);
+  const scheduledDate = formatWallClockDayMonth(order.scheduled_at);
+  const scheduledTime = formatWallClockTime(order.scheduled_at);
   const endDate = order.scheduled_end_at
-    ? `${formatDayMonth(order.scheduled_end_at)} ${formatTime(order.scheduled_end_at)}`.trim()
+    ? `${formatWallClockDayMonth(order.scheduled_end_at)} ${formatWallClockTime(order.scheduled_end_at)}`.trim()
     : "";
 
   return (

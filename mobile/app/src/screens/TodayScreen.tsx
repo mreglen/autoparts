@@ -30,7 +30,7 @@ import {
 import { NotificationsBell } from "../components/NotificationsBell";
 import {
   formatMoney,
-  formatTime,
+  formatWallClockTime,
   greetingByHour,
   orderStatusLabel,
   plural,
@@ -158,11 +158,13 @@ function initials(user: {
 function itemTimeLabel(item: TodayItem): string {
   if (item.kind === "inspection") {
     return (
-      item.preferred_time?.slice(0, 5) || formatTime(item.scheduled_at) || "—"
+      item.preferred_time?.slice(0, 5) ||
+      formatWallClockTime(item.scheduled_at) ||
+      "—"
     );
   }
-  const start = formatTime(item.scheduled_at);
-  const end = formatTime(item.scheduled_end_at);
+  const start = formatWallClockTime(item.scheduled_at);
+  const end = formatWallClockTime(item.scheduled_end_at);
   if (start && end) return `${start}–${end}`;
   return start || "—";
 }

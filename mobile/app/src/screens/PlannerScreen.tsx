@@ -29,7 +29,7 @@ import {
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import {
-  formatTime,
+  formatWallClockTime,
   normalizeOrderStatus,
   orderStatusLabel,
   toIsoDate,
@@ -63,9 +63,13 @@ const MONTH_GENITIVE = [
 
 function itemTime(item: PlannerItem): string {
   if (item.kind === "inspection") {
-    return item.preferred_time?.slice(0, 5) || formatTime(item.scheduled_at) || "—";
+    return (
+      item.preferred_time?.slice(0, 5) ||
+      formatWallClockTime(item.scheduled_at) ||
+      "—"
+    );
   }
-  return formatTime(item.scheduled_at);
+  return formatWallClockTime(item.scheduled_at);
 }
 
 function itemMatches(item: PlannerItem, q: string): boolean {

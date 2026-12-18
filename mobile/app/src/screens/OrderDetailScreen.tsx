@@ -59,9 +59,9 @@ import { useTheme } from "../theme/useTheme";
 import { radius } from "../theme/tokens";
 import {
   formatClientPhone,
-  formatDayMonth,
   formatMoney,
-  formatTime,
+  formatWallClockDayMonth,
+  formatWallClockTime,
   normalizeOrderStatus,
   ORDER_STATUS_LABELS,
   toIsoDate,
@@ -72,8 +72,8 @@ type Props = NativeStackScreenProps<RootStackParamList, "OrderDetail">;
 
 function formatDateTime(value?: string | null): string {
   if (!value) return "—";
-  const d = formatDayMonth(value);
-  const t = formatTime(value);
+  const d = formatWallClockDayMonth(value);
+  const t = formatWallClockTime(value);
   return t ? `${d} ${t}` : d || "—";
 }
 
