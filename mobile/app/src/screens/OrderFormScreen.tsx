@@ -931,6 +931,16 @@ export function OrderFormScreen() {
     }
   };
 
+  const saveDraftAndClose = async () => {
+    await writeOrderDraft(draftKey, {
+      ...(form as unknown as Record<string, unknown>),
+      __orderUpdatedAt:
+        orderId != null ? baseUpdatedAtRef.current : undefined,
+    });
+    show("Черновик сохранён", "success");
+    navigation.goBack();
+  };
+
   if (!hydrated) {
     return (
       <Screen underHeader>
@@ -1881,6 +1891,27 @@ export function OrderFormScreen() {
           borderColor: colors.line,
         }}
       >
+        {!isEdit ? (
+          <Pressable
+            onPress={() => void saveDraftAndClose()}
+            disabled={saving}
+            className="mb-2 items-center py-4"
+            style={{
+              backgroundColor: colors.surfaceSubtle,
+              borderWidth: 1,
+              borderColor: colors.line,
+              borderRadius: 26,
+              opacity: saving ? 0.6 : 1,
+            }}
+          >
+            <Text
+              className="text-base font-semibold"
+              style={{ color: colors.ink }}
+            >
+              Сохранить черновик
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           onPress={() => void submit()}
           disabled={saving}

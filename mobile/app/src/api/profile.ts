@@ -35,6 +35,8 @@ export async function updateMyProfile(
 export interface NotificationChannelPrefs {
   push: boolean;
   email: boolean;
+  /** Запас на будущее: флаг хранится, отправка SMS не реализована. */
+  sms?: boolean;
 }
 
 export interface NotificationPrefs {

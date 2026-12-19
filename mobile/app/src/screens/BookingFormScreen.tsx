@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { Check, ChevronDown } from "lucide-react-native";
 
 import { createBooking } from "../api/bookings";
 import { describeError } from "../api/errors";
 import { fetchWorkZones } from "../api/orders";
 import {
   Button,
-  Chip,
   DatePickerField,
   DetailHeader,
   Screen,
+  Sheet,
   TextField,
   TimePickerField,
   useToast,
@@ -41,6 +42,12 @@ export function BookingFormScreen({ navigation, route }: Props) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [zoneSheet, setZoneSheet] = useState(false);
+
+  const zoneTitle =
+    zoneId == null
+      ? "Не назначено"
+      : (zones.find((z) => z.id === zoneId)?.name ?? "Не назначено");
 
   useEffect(() => {
     void fetchWorkZones()
@@ -145,25 +152,29 @@ export function BookingFormScreen({ navigation, route }: Props) {
           >
             Рабочая зона
           </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6, paddingBottom: 4 }}
+          <Pressable
+            onPress={() => setZoneSheet(true)}
+            className="flex-row items-center justify-between rounded-xl px-4"
+            style={{
+              backgroundColor: colors.surfaceSubtle,
+              minHeight: 48,
+              borderWidth: 1,
+              borderColor: colors.line,
+            }}
           >
-            <Chip
-              title="Не назначено"
-              active={zoneId === null}
-              onPress={() => setZoneId(null)}
+            <Text
+              className="flex-1 text-base"
+              style={{ color: colors.ink }}
+              numberOfLines={1}
+            >
+              {zoneTitle}
+            </Text>
+            <ChevronDown
+              size={18}
+              color={colors.inkMuted}
+              style={{ marginLeft: 8 }}
             />
-            {zones.map((z) => (
-              <Chip
-                key={z.id}
-                title={z.name}
-                active={zoneId === z.id}
-                onPress={() => setZoneId(z.id)}
-              />
-            ))}
-          </ScrollView>
+          </Pressable>
         </View>
         <TextField
           label="Комментарий"
@@ -196,6 +207,36 @@ export function BookingFormScreen({ navigation, route }: Props) {
           />
         </View>
       </View>
+
+      <Sheet
+        visible={zoneSheet}
+        title="Рабочая зона"
+        onClose={() => setZoneSheet(false)}
+      >
+        {[{ id: null as number | null, name: "Не назначено" }, ...zones].map(
+          (z) => (
+            <Pressable
+              key={z.id ?? "none"}
+              onPress={() => {
+                setZoneId(z.id);
+                setZoneSheet(false);
+              }}
+              className="mb-2 flex-row items-center justify-between rounded-xl px-4 py-3"
+              style={{ backgroundColor: colors.surfaceSubtle }}
+            >
+              <Text
+                className="text-sm font-medium"
+                style={{ color: colors.ink }}
+              >
+                {z.name}
+              </Text>
+              {zoneId === z.id ? (
+                <Check size={16} color={colors.brand} />
+              ) : null}
+            </Pressable>
+          ),
+        )}
+      </Sheet>
     </Screen>
   );
 }

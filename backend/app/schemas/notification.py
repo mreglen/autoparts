@@ -35,6 +35,7 @@ class ExpoPushTokenUnregister(BaseModel):
 class NotificationChannelPrefs(BaseModel):
     push: bool = True
     email: bool = True
+    sms: bool = False
 
 
 class NotificationPrefs(BaseModel):

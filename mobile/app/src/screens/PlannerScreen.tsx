@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  PanResponder,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  View,
+} from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { CalendarOff, ChevronLeft, ChevronRight, CloudOff } from "lucide-react-native";
@@ -236,6 +242,24 @@ export function PlannerScreen() {
     setSelectedDate(d);
   };
 
+  // Свайпы влево/вправо по области дня — предыдущий/следующий день;
+  // на границах недели selectedDate сам переносит weekStart на соседнюю.
+  const swipeResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, gs) =>
+        Math.abs(gs.dx) > 24 && Math.abs(gs.dx) > Math.abs(gs.dy) * 1.5,
+      onPanResponderRelease: (_, gs) => {
+        if (Math.abs(gs.dx) < 60) return;
+        const delta = gs.dx < 0 ? 1 : -1;
+        setSelectedDate((prev) => {
+          const d = new Date(prev);
+          d.setDate(d.getDate() + delta);
+          return d;
+        });
+      },
+    }),
+  ).current;
+
   const openItem = (item: PlannerItem) => {
     if (item.kind === "inspection") {
       if (item.order_id) {
@@ -409,6 +433,7 @@ export function PlannerScreen() {
         ) : null}
       </View>
 
+      <View className="flex-1" {...swipeResponder.panHandlers}>
       {loading ? (
         <View className="mt-4">
           <SkeletonRows count={8} />
@@ -504,6 +529,7 @@ export function PlannerScreen() {
           ))}
         </ScrollView>
       )}
+      </View>
 
       <View className="pb-2 pt-2">
         <Button

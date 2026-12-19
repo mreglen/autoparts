@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Linking, Platform, ScrollView, View } from "react-native";
+import { Linking, Platform, ScrollView, Switch, View } from "react-native";
 import { CalendarDays, Smartphone } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
 
@@ -16,6 +16,11 @@ import {
   type CaldavStatus,
 } from "../api/directory";
 import { describeError } from "../api/errors";
+import {
+  fetchNotificationPreferences,
+  updateNotificationPreferences,
+  type NotificationPrefs,
+} from "../api/profile";
 import { APP_VERSION } from "../app/appIdentity";
 import { APK_UPDATE_SUPPORTED, requestUpdateCheck } from "../app/appUpdate";
 import { canAccessSection } from "../auth/access";
@@ -60,14 +65,17 @@ export function SettingsScreen() {
   const [caldavBusy, setCaldavBusy] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
 
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs | null>(null);
+
   const load = useCallback(
     async (isRefresh = false) => {
       if (isRefresh) setRefreshing(true);
       else setLoading(true);
       try {
-        const [s, c] = await Promise.all([
+        const [s, c, n] = await Promise.all([
           canSettings ? fetchSettings() : Promise.resolve(null),
           canPlanner ? fetchCaldavStatus() : Promise.resolve(null),
+          fetchNotificationPreferences().catch(() => null),
         ]);
         if (s) {
           setPublicName(s.data.public_name ?? "");
@@ -75,6 +83,7 @@ export function SettingsScreen() {
           setVatRate(String(s.data.vat_rate ?? ""));
         }
         if (c) setCaldav(c);
+        if (n) setNotifPrefs(n.notification_prefs);
       } catch (e) {
         show(describeError(e), "error");
       } finally {
@@ -104,6 +113,30 @@ export function SettingsScreen() {
       show(describeError(e), "error");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const channelEnabled = (channel: "push" | "email" | "sms") =>
+    Object.values(notifPrefs ?? {}).some((c) => c[channel] ?? false);
+
+  const toggleChannel = async (
+    channel: "push" | "email" | "sms",
+    value: boolean,
+  ) => {
+    if (!notifPrefs) return;
+    const prev = notifPrefs;
+    const next = Object.fromEntries(
+      Object.entries(prev).map(([key, p]) => [
+        key,
+        { ...p, [channel]: value },
+      ]),
+    ) as NotificationPrefs;
+    setNotifPrefs(next);
+    try {
+      await updateNotificationPreferences(next);
+    } catch (e) {
+      setNotifPrefs(prev);
+      show(describeError(e), "error");
     }
   };
 
@@ -176,6 +209,61 @@ export function SettingsScreen() {
         </View>
       ) : (
         <View className="mt-3 gap-5">
+          {notifPrefs ? (
+            <View>
+              <SectionHeader title="Уведомления" />
+              <View
+                className="px-4 py-1"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderWidth: 1,
+                  borderColor: colors.line,
+                  borderRadius: radius.card,
+                }}
+              >
+                {(
+                  [
+                    ["push", "Push"],
+                    ["email", "Почта"],
+                    ["sms", "СМС"],
+                  ] as const
+                ).map(([channel, label], index, rows) => (
+                  <View
+                    key={channel}
+                    className="flex-row items-center justify-between py-3"
+                    style={
+                      index < rows.length - 1
+                        ? { borderBottomWidth: 1, borderColor: colors.line }
+                        : undefined
+                    }
+                  >
+                    <View className="flex-row items-center gap-1.5">
+                      <Text style={{ color: colors.ink, fontSize: 14 }}>
+                        {label}
+                      </Text>
+                      {channel === "sms" ? (
+                        <Text
+                          style={{ color: colors.inkFaint, fontSize: 11 }}
+                        >
+                          скоро
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Switch
+                      value={channelEnabled(channel)}
+                      onValueChange={(v) => void toggleChannel(channel, v)}
+                      trackColor={{
+                        false: colors.surfaceSubtle,
+                        true: colors.brand,
+                      }}
+                      style={{ transform: [{ scale: 0.9 }] }}
+                    />
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
+
           {canSettings ? (
             <View>
               <SectionHeader title="Публичная карточка" />
