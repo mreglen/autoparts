@@ -9,6 +9,7 @@ from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 from starlette.applications import Starlette
 
@@ -89,7 +90,7 @@ def _err(exc: ValueError) -> ToolError:
     return ToolError(str(exc))
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
 def whoami() -> dict[str, str]:
     """Проверить подключение и вернуть имя текущего MCP-пользователя."""
     with _db() as db:
@@ -111,7 +112,7 @@ def create_task_tool(
         return serialize_task(row)
 
 
-@mcp.tool(name="list_tasks")
+@mcp.tool(name="list_tasks", annotations=ToolAnnotations(read_only_hint=True))
 def list_tasks_tool(
     status: Optional[TaskStatusLiteral] = None,
     query: Annotated[Optional[str], Field(description="Поиск по названию, целям, описанию и итогу")] = None,
@@ -124,7 +125,7 @@ def list_tasks_tool(
         return list_tasks(db, status=status, query=query, limit=limit, offset=offset)
 
 
-@mcp.tool(name="get_task")
+@mcp.tool(name="get_task", annotations=ToolAnnotations(read_only_hint=True))
 def get_task_tool(task_id: Annotated[str, Field(pattern=r"^svg-\d+$")]) -> DevTaskOut:
     """Получить задачу по публичному id вида svg-N."""
     with _db() as db:
@@ -135,7 +136,7 @@ def get_task_tool(task_id: Annotated[str, Field(pattern=r"^svg-\d+$")]) -> DevTa
             raise _err(exc) from exc
 
 
-@mcp.tool(name="update_task")
+@mcp.tool(name="update_task", annotations=ToolAnnotations(idempotent_hint=True))
 def update_task_tool(
     task_id: Annotated[str, Field(pattern=r"^svg-\d+$")],
     title: Optional[str] = None,
@@ -153,7 +154,7 @@ def update_task_tool(
             raise _err(exc) from exc
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(idempotent_hint=True))
 def set_task_status(task_id: Annotated[str, Field(pattern=r"^svg-\d+$")], status: Annotated[TaskStatusLiteral, Field(description="pending, in_progress, done или cancelled")]) -> DevTaskOut:
     """Изменить статус задачи."""
     with _db() as db:
@@ -164,7 +165,7 @@ def set_task_status(task_id: Annotated[str, Field(pattern=r"^svg-\d+$")], status
             raise _err(exc) from exc
 
 
-@mcp.tool(name="delete_task")
+@mcp.tool(name="delete_task", annotations=ToolAnnotations(destructive_hint=True))
 def delete_task_tool(task_id: Annotated[str, Field(pattern=r"^svg-\d+$")]) -> dict[str, bool]:
     """Удалить задачу вместе со вложениями."""
     with _db() as db:
@@ -191,7 +192,7 @@ def report_agent_event_tool(
         return {"ok": True, "event_id": row.id}
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
 def list_task_attachments(task_id: Annotated[str, Field(pattern=r"^svg-\d+$")]) -> list[DevTaskAttachmentOut]:
     """Список вложений задачи."""
     with _db() as db:
@@ -244,7 +245,7 @@ def finish_attachment_upload(upload_id: str) -> DevTaskAttachmentOut:
             raise _err(exc) from exc
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(destructive_hint=True))
 def cancel_attachment_upload(upload_id: str) -> dict[str, bool]:
     """Отменить незавершённую загрузку вложения."""
     with _db() as db:
@@ -260,7 +261,7 @@ def _attachment_or_error(db, attachment_id: int) -> DevTaskAttachment:
     return row
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
 def start_attachment_download(attachment_id: Annotated[int, Field(gt=0)]) -> DownloadStartOut:
     """Получить метаданные для скачивания вложения чанками."""
     with _db() as db:
@@ -278,7 +279,7 @@ def start_attachment_download(attachment_id: Annotated[int, Field(gt=0)]) -> Dow
         )
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
 def download_attachment_chunk(attachment_id: Annotated[int, Field(gt=0)], chunk_index: Annotated[int, Field(ge=0)]) -> DownloadChunkOut:
     """Скачать один base64-чанк вложения."""
     with _db() as db:
@@ -296,7 +297,7 @@ def download_attachment_chunk(attachment_id: Annotated[int, Field(gt=0)], chunk_
         )
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(destructive_hint=True))
 def delete_attachment(attachment_id: Annotated[int, Field(gt=0)]) -> dict[str, bool]:
     """Удалить вложение задачи."""
     with _db() as db:
