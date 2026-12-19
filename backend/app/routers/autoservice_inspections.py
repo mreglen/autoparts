@@ -181,6 +181,47 @@ def create_public_inspection_booking(
     return _booking_to_view(row)
 
 
+def _my_inspection_booking_or_404(
+    db: Session, current_user: User, booking_id: int
+) -> InspectionBooking:
+    """Запись, видимая клиенту: его client_id из активных карточек
+    (с родственными) или заявка, созданная им самим — как в /me-списке."""
+    my_clients = (
+        db.query(AutoserviceClient)
+        .filter(
+            AutoserviceClient.user_id == current_user.id,
+            AutoserviceClient.status == "active",
+        )
+        .all()
+    )
+    related_ids: set[int] = set()
+    for client in my_clients:
+        related_ids.update(
+            related_autoservice_client_ids(db, client, include_phone_matches=False)
+        )
+    row = (
+        db.query(InspectionBooking)
+        .options(
+            joinedload(InspectionBooking.vehicle),
+            joinedload(InspectionBooking.organization),
+        )
+        .filter(
+            InspectionBooking.id == booking_id,
+            or_(
+                InspectionBooking.client_id.in_(related_ids),
+                InspectionBooking.created_by_user_id == current_user.id,
+            ),
+        )
+        .first()
+    )
+    if not row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Заявка не найдена",
+        )
+    return row
+
+
 @router.get(
     "/autoservice/inspection-bookings/me",
     response_model=list[InspectionBookingView],
@@ -713,6 +754,18 @@ def patch_inspection_booking(
     return _booking_to_view(row)
 
 
+@router.get(
+    "/autoservice/inspection-bookings/me/{booking_id}",
+    response_model=InspectionBookingView,
+)
+def get_my_inspection_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return _booking_to_view(_my_inspection_booking_or_404(db, current_user, booking_id))
+
+
 @router.post(
     "/autoservice/inspection-bookings/me/{booking_id}/cancel",
     response_model=InspectionBookingView,
@@ -722,39 +775,7 @@ def cancel_my_inspection_booking(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    my_clients = (
-        db.query(AutoserviceClient)
-        .filter(
-            AutoserviceClient.user_id == current_user.id,
-            AutoserviceClient.status == "active",
-        )
-        .all()
-    )
-    related_ids: set[int] = set()
-    for client in my_clients:
-        related_ids.update(
-            related_autoservice_client_ids(db, client, include_phone_matches=False)
-        )
-    row = (
-        db.query(InspectionBooking)
-        .options(
-            joinedload(InspectionBooking.vehicle),
-            joinedload(InspectionBooking.organization),
-        )
-        .filter(
-            InspectionBooking.id == booking_id,
-            or_(
-                InspectionBooking.client_id.in_(related_ids),
-                InspectionBooking.created_by_user_id == current_user.id,
-            ),
-        )
-        .first()
-    )
-    if not row:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Заявка не найдена",
-        )
+    row = _my_inspection_booking_or_404(db, current_user, booking_id)
     if row.status not in ("new", "confirmed"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -776,6 +797,41 @@ def cancel_my_inspection_booking(
         details={"status": row.status, "by": "client"},
     )
     return _booking_to_view(row)
+
+
+@router.delete(
+    "/autoservice/inspection-bookings/me/{booking_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_my_inspection_booking(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Клиент удаляет свою заявку — только пока сервис её не подтвердил.
+    Подтверждённая запись удаляться не может: для неё есть отмена."""
+    row = _my_inspection_booking_or_404(db, current_user, booking_id)
+    if row.status != "new":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Удалить можно только неподтверждённую заявку — подтверждённую запись можно отменить",
+        )
+    org_id = row.organization_id
+    label = inspection_booking_label(row)
+    notify_booking_cancelled_by_client(db, row)
+    db.delete(row)
+    db.commit()
+    request_org_sync(org_id)
+    log_autoservice(
+        db,
+        event_type="inspection_booking_deleted",
+        summary=f"Клиент удалил заявку на осмотр: {label}",
+        user=current_user,
+        organization_id=org_id,
+        entity_type="inspection_booking",
+        entity_id=booking_id,
+        details={"status": "new", "by": "client"},
+    )
 
 
 @router.delete(

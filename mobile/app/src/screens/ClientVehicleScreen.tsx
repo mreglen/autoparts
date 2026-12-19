@@ -1,8 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { useAppRole } from "../auth/roles";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { CalendarPlus, CalendarDays, ClipboardList, Wrench } from "lucide-react-native";
+import {
+  CalendarPlus,
+  CalendarDays,
+  ClipboardList,
+  Wrench,
+} from "lucide-react-native";
 
 import {
   deleteGarageVehicle,
@@ -87,43 +93,47 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.allSettled([
-      fetchMyRepairOrders("all", vehicle.organization_id),
-      fetchMyClientBookings(),
-    ]).then(([ordersRes, bookingsRes]) => {
-      if (cancelled) return;
-      const items: HistoryItem[] = [];
-      if (ordersRes.status === "fulfilled") {
-        for (const o of ordersRes.value.data ?? []) {
-          const vid = o.vehicle?.id ?? o.vehicle_id ?? null;
-          if (vid !== vehicle.id) continue;
-          items.push({
-            kind: "order",
-            sortKey: o.scheduled_at || o.created_at || "",
-            order: o,
-          });
+  // Перечитываем историю при каждом возврате на экран — после удаления
+  // или отмены записи список должен показать актуальное состояние.
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      void Promise.allSettled([
+        fetchMyRepairOrders("all", vehicle.organization_id),
+        fetchMyClientBookings(),
+      ]).then(([ordersRes, bookingsRes]) => {
+        if (cancelled) return;
+        const items: HistoryItem[] = [];
+        if (ordersRes.status === "fulfilled") {
+          for (const o of ordersRes.value.data ?? []) {
+            const vid = o.vehicle?.id ?? o.vehicle_id ?? null;
+            if (vid !== vehicle.id) continue;
+            items.push({
+              kind: "order",
+              sortKey: o.scheduled_at || o.created_at || "",
+              order: o,
+            });
+          }
         }
-      }
-      if (bookingsRes.status === "fulfilled") {
-        for (const b of bookingsRes.value.data ?? []) {
-          if (b.garage_vehicle_id !== vehicle.id) continue;
-          items.push({
-            kind: "booking",
-            sortKey: b.preferred_date || b.created_at || "",
-            booking: b,
-          });
+        if (bookingsRes.status === "fulfilled") {
+          for (const b of bookingsRes.value.data ?? []) {
+            if (b.garage_vehicle_id !== vehicle.id) continue;
+            items.push({
+              kind: "booking",
+              sortKey: b.preferred_date || b.created_at || "",
+              booking: b,
+            });
+          }
         }
-      }
-      items.sort((a, b) => (a.sortKey < b.sortKey ? 1 : -1));
-      setHistory(items);
-      setHistoryLoading(false);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [vehicle.id, vehicle.organization_id]);
+        items.sort((a, b) => (a.sortKey < b.sortKey ? 1 : -1));
+        setHistory(items);
+        setHistoryLoading(false);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [vehicle.id, vehicle.organization_id]),
+  );
 
   const title =
     [vehicle.make, vehicle.model].filter(Boolean).join(" ") || "Авто";
@@ -173,22 +183,29 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
         {lookupVin && activeRole === "staff" ? (
           <Button
             title="Подобрать запчасти по VIN"
-            onPress={() =>
-              navigation.navigate("ClientVin", { vin: lookupVin })
-            }
+            onPress={() => navigation.navigate("ClientVin", { vin: lookupVin })}
             icon={<Wrench size={18} color="#fff" />}
           />
         ) : null}
         <Button
           title="Записаться на осмотр"
-          variant={lookupVin && activeRole === "staff" ? "secondary" : "primary"}
+          variant={
+            lookupVin && activeRole === "staff" ? "secondary" : "primary"
+          }
           onPress={() =>
             navigation.navigate("ClientBookingNew", {
               organizationId: vehicle.organization_id,
               vehicleId: vehicle.id,
             })
           }
-          icon={<CalendarPlus size={18} color={lookupVin && activeRole === "staff" ? colors.brand : "#fff"} />}
+          icon={
+            <CalendarPlus
+              size={18}
+              color={
+                lookupVin && activeRole === "staff" ? colors.brand : "#fff"
+              }
+            />
+          }
         />
         <Button
           title="Редактировать"
@@ -231,9 +248,13 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
                         ? `Заказ-наряд №${item.order.order_number}`
                         : "Заказ-наряд"
                     }
-                    subtitle={formatDayMonth(item.order.scheduled_at) || undefined}
+                    subtitle={
+                      formatDayMonth(item.order.scheduled_at) || undefined
+                    }
                     trailing={
-                      <Badge title={clientOrderStatusLabel(item.order.status)} />
+                      <Badge
+                        title={clientOrderStatusLabel(item.order.status)}
+                      />
                     }
                     onPress={() =>
                       navigation.navigate("ClientOrder", {
@@ -256,6 +277,12 @@ export function ClientVehicleScreen({ route, navigation }: Props) {
                         title={clientBookingStatusLabel(item.booking.status)}
                         variant={bookingBadgeVariant(item.booking.status)}
                       />
+                    }
+                    onPress={() =>
+                      navigation.navigate("ClientBookingDetail", {
+                        bookingId: item.booking.id,
+                        preview: item.booking,
+                      })
                     }
                   />
                 ),

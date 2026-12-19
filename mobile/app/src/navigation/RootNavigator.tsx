@@ -32,6 +32,7 @@ import { BookingsScreen } from "../screens/BookingsScreen";
 import { BookingDetailScreen } from "../screens/BookingDetailScreen";
 import { BookingFormScreen } from "../screens/BookingFormScreen";
 import { ClientHistoryScreen } from "../screens/ClientHistoryScreen";
+import { ClientBookingDetailScreen } from "../screens/ClientBookingDetailScreen";
 import { ClientBookingFormScreen } from "../screens/ClientBookingFormScreen";
 import { NotificationsScreen } from "../screens/NotificationsScreen";
 import { ChatsScreen } from "../screens/ChatsScreen";
@@ -80,14 +81,14 @@ import {
   reconnectIfNeeded as reconnectChatSocket,
 } from "../realtime/chatSocket";
 import { navigationRef } from "./navigationRef";
-import {
-  applyPendingDeepLink,
-  linking,
-  stashPendingDeepLink,
-} from "./linking";
+import { applyPendingDeepLink, linking, stashPendingDeepLink } from "./linking";
 import { navigateFromPush } from "../push/navigation";
 import { useWidgetSync } from "../widgets/useWidgetSync";
-import { registerPushToken, subscribePushTaps, unregisterPushToken } from "../push/expoPush";
+import {
+  registerPushToken,
+  subscribePushTaps,
+  unregisterPushToken,
+} from "../push/expoPush";
 import { ClientTabs } from "./ClientTabs";
 import type { RootStackParamList } from "./types";
 
@@ -240,7 +241,9 @@ function Tabs() {
   return (
     <Tab.Navigator
       initialRouteName={initial}
-      tabBar={(props) => (isTablet ? <SideBar {...props} /> : <TabBar {...props} />)}
+      tabBar={(props) =>
+        isTablet ? <SideBar {...props} /> : <TabBar {...props} />
+      }
       screenOptions={{
         headerShown: false,
         sceneStyle: isTablet ? { marginLeft: SIDEBAR_WIDTH } : undefined,
@@ -342,7 +345,10 @@ function AppShell() {
     // Тапы по push: навигация доступна только когда контейнер смонтирован.
     return subscribePushTaps((route, params) => {
       if (!navigationRef.isReady()) return;
-      (navigationRef.navigate as (r: string, p?: object) => void)(route, params);
+      (navigationRef.navigate as (r: string, p?: object) => void)(
+        route,
+        params,
+      );
     });
   }, []);
 
@@ -561,6 +567,11 @@ export function RootNavigator() {
               <Stack.Screen
                 name="ClientBookingNew"
                 component={ClientBookingFormScreen}
+                options={{ title: "Запись на осмотр" }}
+              />
+              <Stack.Screen
+                name="ClientBookingDetail"
+                component={ClientBookingDetailScreen}
                 options={{ title: "Запись на осмотр" }}
               />
               <Stack.Screen

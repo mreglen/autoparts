@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import { useNavigation } from "@react-navigation/native";
+import { useCallback, useState } from "react";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { CalendarDays, Plus } from "lucide-react-native";
 
 import {
-  cancelClientInspectionBooking,
   fetchMyClientBookings,
   vehicleLabel,
   type ClientBooking,
@@ -13,7 +12,6 @@ import { describeError } from "../api/errors";
 import {
   Badge,
   Button,
-  ConfirmDialog,
   EmptyState,
   FadeSlideIn,
   IconBubble,
@@ -26,7 +24,6 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
-import { invalidateEntities } from "../offline";
 import { useTheme } from "../theme/useTheme";
 import { clientBookingStatusLabel, formatDayMonth } from "../utils/format";
 
@@ -55,10 +52,6 @@ function statusVariant(
   return "neutral";
 }
 
-function isCancellable(b: ClientBooking): boolean {
-  return b.status === "new" || b.status === "confirmed";
-}
-
 export function ClientBookingsScreen() {
   const { colors } = useTheme();
   const { show } = useToast();
@@ -68,20 +61,18 @@ export function ClientBookingsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [stale, setStale] = useState<number | null>(null);
-  const [cancelTarget, setCancelTarget] = useState<ClientBooking | null>(null);
-  const [cancelling, setCancelling] = useState(false);
   const [query, setQuery] = useState("");
 
   const load = useCallback(
-    async (isRefresh = false) => {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
+    async (isRefresh = false, silent = false) => {
+      if (isRefresh && !silent) setRefreshing(true);
+      else if (!silent) setLoading(true);
       try {
         const r = await fetchMyClientBookings();
         setRows(r.data ?? []);
         setStale(r.stale ? r.fetchedAt : null);
       } catch (e) {
-        show(describeError(e), "error");
+        if (!silent) show(describeError(e), "error");
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -90,34 +81,18 @@ export function ClientBookingsScreen() {
     [show],
   );
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- первичная загрузка
-    void load();
-  }, [load]);
-
-  const doCancel = async () => {
-    if (!cancelTarget) return;
-    setCancelling(true);
-    try {
-      await cancelClientInspectionBooking(cancelTarget.id);
-      await invalidateEntities(["bookings"]);
-      show("Запись отменена", "success");
-      setCancelTarget(null);
-      await load(true);
-    } catch (e) {
-      show(describeError(e), "error");
-      setCancelTarget(null);
-    } finally {
-      setCancelling(false);
-    }
-  };
+  // Перечитываем список при каждом возврате на экран — после удаления
+  // или отмены записи в деталях статусы должны быть актуальными.
+  useFocusEffect(
+    useCallback(() => {
+      void load(true, true);
+    }, [load]),
+  );
 
   const q = query.trim().toLowerCase();
   const visible = q
     ? rows.filter((b) =>
-        `${bookingTitle(b)} ${bookingSubtitle(b)}`
-          .toLowerCase()
-          .includes(q),
+        `${bookingTitle(b)} ${bookingSubtitle(b)}`.toLowerCase().includes(q),
       )
     : rows;
 
@@ -131,9 +106,7 @@ export function ClientBookingsScreen() {
 
   return (
     <Screen onRefresh={() => void load(true)} refreshing={refreshing}>
-      <ScreenHeader
-        title="Мои записи"
-      />
+      <ScreenHeader title="Мои записи" />
       {stale != null ? <StaleDataBadge fetchedAt={stale} /> : null}
       {rows.length > 0 ? (
         <SearchField
@@ -170,7 +143,12 @@ export function ClientBookingsScreen() {
                   variant={statusVariant(b.status)}
                 />
               }
-              onPress={isCancellable(b) ? () => setCancelTarget(b) : undefined}
+              onPress={() =>
+                navigation.navigate("ClientBookingDetail", {
+                  bookingId: b.id,
+                  preview: b,
+                })
+              }
             />
           </FadeSlideIn>
         ))
@@ -181,20 +159,6 @@ export function ClientBookingsScreen() {
         onPress={() => navigation.navigate("ClientBookingNew")}
         icon={<Plus size={18} color="#fff" />}
         style={{ marginTop: 20 }}
-      />
-
-      <ConfirmDialog
-        visible={cancelTarget != null}
-        title="Отменить запись?"
-        message={
-          cancelTarget
-            ? `${bookingTitle(cancelTarget)} · ${bookingSubtitle(cancelTarget)}`
-            : undefined
-        }
-        confirmLabel={cancelling ? "Отмена…" : "Отменить запись"}
-        destructive
-        onConfirm={() => void doCancel()}
-        onCancel={() => setCancelTarget(null)}
       />
     </Screen>
   );

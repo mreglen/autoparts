@@ -56,6 +56,10 @@ const linkingConfig: LinkingConfig = {
       path: "client-order/:orderId",
       parse: { orderId: toId },
     },
+    ClientBookingDetail: {
+      path: "client-booking/:bookingId",
+      parse: { bookingId: toId },
+    },
     ClientPurchases: "purchases",
     ClientHistory: "repair-history",
     ClientOrgsList: "orgs",

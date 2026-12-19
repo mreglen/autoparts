@@ -176,11 +176,34 @@ export function createClientInspectionBooking(
   });
 }
 
+export function fetchMyClientBooking(bookingId: number) {
+  return cachedGet<ClientBooking>(
+    `/autoservice/inspection-bookings/me/${bookingId}`,
+  );
+}
+
 export function cancelClientInspectionBooking(bookingId: number) {
   return apiSend<ClientBooking>(
     "POST",
     `/autoservice/inspection-bookings/me/${bookingId}/cancel`,
   );
+}
+
+export function deleteClientInspectionBooking(bookingId: number) {
+  return apiSend<void>(
+    "DELETE",
+    `/autoservice/inspection-bookings/me/${bookingId}`,
+  );
+}
+
+/** Действие клиента по записи: «Отправлена» (new) → удаление заявки,
+ *  «Подтверждена» (confirmed) → отмена. Остальные статусы — только просмотр. */
+export function clientBookingAction(
+  status?: string | null,
+): "delete" | "cancel" | null {
+  if (status === "new") return "delete";
+  if (status === "confirmed") return "cancel";
+  return null;
 }
 
 export function fetchMyRepairOrders(

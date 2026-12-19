@@ -1,6 +1,6 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
 
-import type { GarageVehicle } from "../api/clientAccount";
+import type { ClientBooking, GarageVehicle } from "../api/clientAccount";
 import type { ClientPageRow } from "../api/directory";
 import type { ShopPart, UsedPartListItem } from "../api/partsShop";
 import type { LaximoCategory, VinVehicle } from "../api/laximo";
@@ -44,6 +44,7 @@ export type RootStackParamList = {
   ClientHistory: undefined;
   ClientOrder: { orderId: number };
   ClientBookingNew: { organizationId?: string; vehicleId?: number } | undefined;
+  ClientBookingDetail: { bookingId: number; preview?: ClientBooking };
   Notifications: undefined;
   Chats: undefined;
   ChatThread: { chatId: number; title?: string };
@@ -76,8 +77,12 @@ export type RootStackParamList = {
   ClientOrgsList: undefined;
   ClientOrgDetail: { orgId: string; org?: PublicOrg };
   Employees: undefined;
-  EmployeeDetail: { card?: import("../api/employees").EmployeeCard } | undefined;
-  ContractorDetail: { contractor?: import("../api/directory").Contractor } | undefined;
+  EmployeeDetail:
+    | { card?: import("../api/employees").EmployeeCard }
+    | undefined;
+  ContractorDetail:
+    | { contractor?: import("../api/directory").Contractor }
+    | undefined;
   Contractors: undefined;
   ExpenseArticles: undefined;
   Settings: undefined;
