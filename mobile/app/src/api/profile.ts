@@ -37,6 +37,8 @@ export interface NotificationChannelPrefs {
   email: boolean;
   /** Запас на будущее: флаг хранится, отправка SMS не реализована. */
   sms?: boolean;
+  /** Канал «Календарь»: записи на осмотр прилетают в календарь по CalDAV. */
+  caldav?: boolean;
 }
 
 export interface NotificationPrefs {

@@ -262,11 +262,16 @@ def _target_bookings(db: Session, organization_id: str) -> list[InspectionBookin
 def _caldav_visible_bookings(
     db: Session, account: CaldavAccount, bookings: list[InspectionBooking]
 ) -> list[InspectionBooking]:
-    """Записи из зон, на которые у сотрудника есть право can_caldav."""
+    """Записи из зон, на которые у сотрудника есть право can_caldav.
+    При выключенном канале «Календарь» в настройках уведомлений — пустой
+    набор: синк вычищает коллекции, календарь на устройстве очищается."""
+    from app.services.notification_service import should_sync_caldav_for_user
     from app.utils.autoservice_access import planner_zone_rights
 
     user = db.query(User).filter(User.id == account.user_id).first()
     if user is None:
+        return []
+    if not should_sync_caldav_for_user(user):
         return []
     full_access, rights = planner_zone_rights(db, user, account.organization_id)
     if full_access:

@@ -36,6 +36,7 @@ class NotificationChannelPrefs(BaseModel):
     push: bool = True
     email: bool = True
     sms: bool = False
+    caldav: bool = True
 
 
 class NotificationPrefs(BaseModel):

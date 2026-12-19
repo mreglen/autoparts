@@ -116,20 +116,24 @@ export function SettingsScreen() {
     }
   };
 
-  const channelEnabled = (channel: "push" | "email" | "sms") =>
-    Object.values(notifPrefs ?? {}).some((c) => c[channel] ?? false);
+  type NotifChannel = "push" | "email" | "sms" | "caldav";
+  const CHANNEL_DEFAULTS: Record<NotifChannel, boolean> = {
+    push: true,
+    email: true,
+    sms: false,
+    caldav: true,
+  };
 
-  const toggleChannel = async (
-    channel: "push" | "email" | "sms",
-    value: boolean,
-  ) => {
+  const channelEnabled = (channel: NotifChannel) =>
+    Object.values(notifPrefs ?? {}).some(
+      (c) => c[channel] ?? CHANNEL_DEFAULTS[channel],
+    );
+
+  const toggleChannel = async (channel: NotifChannel, value: boolean) => {
     if (!notifPrefs) return;
     const prev = notifPrefs;
     const next = Object.fromEntries(
-      Object.entries(prev).map(([key, p]) => [
-        key,
-        { ...p, [channel]: value },
-      ]),
+      Object.entries(prev).map(([key, p]) => [key, { ...p, [channel]: value }]),
     ) as NotificationPrefs;
     setNotifPrefs(next);
     try {
@@ -198,7 +202,8 @@ export function SettingsScreen() {
   };
 
   return (
-    <Screen underHeader
+    <Screen
+      underHeader
       onRefresh={() => void load(true)}
       refreshing={refreshing}
       contentContainerStyle={{ paddingTop: 8 }}
@@ -223,11 +228,14 @@ export function SettingsScreen() {
               >
                 {(
                   [
-                    ["push", "Push"],
-                    ["email", "Почта"],
-                    ["sms", "СМС"],
+                    ["push", "Push", null],
+                    ["email", "Почта", null],
+                    ["sms", "СМС", "скоро"],
+                    ...(canPlanner
+                      ? [["caldav", "Календарь", "CalDAV"] as const]
+                      : []),
                   ] as const
-                ).map(([channel, label], index, rows) => (
+                ).map(([channel, label, hint], index, rows) => (
                   <View
                     key={channel}
                     className="flex-row items-center justify-between py-3"
@@ -241,11 +249,9 @@ export function SettingsScreen() {
                       <Text style={{ color: colors.ink, fontSize: 14 }}>
                         {label}
                       </Text>
-                      {channel === "sms" ? (
-                        <Text
-                          style={{ color: colors.inkFaint, fontSize: 11 }}
-                        >
-                          скоро
+                      {hint ? (
+                        <Text style={{ color: colors.inkFaint, fontSize: 11 }}>
+                          {hint}
                         </Text>
                       ) : null}
                     </View>

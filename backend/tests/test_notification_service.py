@@ -27,6 +27,7 @@ from app.services.notification_service import (
     order_status_label,
     should_send_email_for_event,
     should_send_push_for_event,
+    should_sync_caldav_for_user,
 )
 
 try:
@@ -84,6 +85,33 @@ class NotificationServiceTests(unittest.TestCase):
         )
         self.assertFalse(merged["search"]["email"])
         self.assertTrue(merged["search"]["push"])
+
+    def test_normalize_notification_prefs_caldav_default_on(self):
+        prefs = normalize_notification_prefs(None)
+        for category in DEFAULT_NOTIFICATION_PREFS:
+            self.assertTrue(prefs[category]["caldav"])
+
+    def test_merge_notification_prefs_patch_caldav(self):
+        current = normalize_notification_prefs(DEFAULT_NOTIFICATION_PREFS)
+        merged = merge_notification_prefs_patch(
+            current,
+            {"autoservice": {"caldav": False}},
+        )
+        self.assertFalse(merged["autoservice"]["caldav"])
+        self.assertTrue(merged["orders"]["caldav"])
+        self.assertTrue(merged["autoservice"]["push"])
+
+    def test_should_sync_caldav_respects_autoservice_pref(self):
+        user = MagicMock()
+        user.notification_prefs = normalize_notification_prefs(
+            {"autoservice": {"caldav": False}}
+        )
+        self.assertFalse(should_sync_caldav_for_user(user))
+
+        user.notification_prefs = None
+        user.notify_push_enabled = True
+        user.notify_email_enabled = True
+        self.assertTrue(should_sync_caldav_for_user(user))
 
     def test_should_send_respects_category_prefs(self):
         user = MagicMock()

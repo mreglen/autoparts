@@ -41,11 +41,11 @@ CATEGORY_OTHER = "other"
 CATEGORY_AUTOSERVICE = "autoservice"
 
 DEFAULT_NOTIFICATION_PREFS: dict[str, dict[str, bool]] = {
-    CATEGORY_ORDERS: {"push": True, "email": True, "sms": False},
-    CATEGORY_MESSAGES: {"push": True, "email": True, "sms": False},
-    CATEGORY_SEARCH: {"push": True, "email": True, "sms": False},
-    CATEGORY_OTHER: {"push": True, "email": True, "sms": False},
-    CATEGORY_AUTOSERVICE: {"push": True, "email": True, "sms": False},
+    CATEGORY_ORDERS: {"push": True, "email": True, "sms": False, "caldav": True},
+    CATEGORY_MESSAGES: {"push": True, "email": True, "sms": False, "caldav": True},
+    CATEGORY_SEARCH: {"push": True, "email": True, "sms": False, "caldav": True},
+    CATEGORY_OTHER: {"push": True, "email": True, "sms": False, "caldav": True},
+    CATEGORY_AUTOSERVICE: {"push": True, "email": True, "sms": False, "caldav": True},
 }
 
 EVENT_TO_CATEGORY: dict[str, str] = {
@@ -99,7 +99,12 @@ def order_status_label(status_code: str | None) -> str:
 def notification_prefs_from_legacy(user: User) -> dict[str, dict[str, bool]]:
     push_enabled = user.notify_push_enabled if user.notify_push_enabled is not None else True
     email_enabled = user.notify_email_enabled if user.notify_email_enabled is not None else True
-    channel = {"push": push_enabled, "email": email_enabled, "sms": False}
+    channel = {
+        "push": push_enabled,
+        "email": email_enabled,
+        "sms": False,
+        "caldav": True,
+    }
     return {category: dict(channel) for category in DEFAULT_NOTIFICATION_PREFS}
 
 
@@ -119,6 +124,7 @@ def normalize_notification_prefs(
             "push": bool(DEFAULT_NOTIFICATION_PREFS[category]["push"]),
             "email": bool(DEFAULT_NOTIFICATION_PREFS[category]["email"]),
             "sms": bool(DEFAULT_NOTIFICATION_PREFS[category]["sms"]),
+            "caldav": bool(DEFAULT_NOTIFICATION_PREFS[category]["caldav"]),
         }
         for category in DEFAULT_NOTIFICATION_PREFS
     }
@@ -135,6 +141,8 @@ def normalize_notification_prefs(
             result[category]["email"] = bool(category_raw["email"])
         if "sms" in category_raw:
             result[category]["sms"] = bool(category_raw["sms"])
+        if "caldav" in category_raw:
+            result[category]["caldav"] = bool(category_raw["caldav"])
     return result
 
 
@@ -165,6 +173,12 @@ def should_send_sms_for_event(user: User, event_type: str) -> bool:
     return bool(prefs.get(category, {}).get("sms", False))
 
 
+def should_sync_caldav_for_user(user: User) -> bool:
+    """Канал CalDAV: выключен — записи на осмотр не попадают в календарь сотрудника."""
+    prefs = get_user_notification_prefs(user)
+    return bool(prefs.get(CATEGORY_AUTOSERVICE, {}).get("caldav", True))
+
+
 def user_has_any_push_category_enabled(user: User) -> bool:
     prefs = get_user_notification_prefs(user)
     return any(category_prefs.get("push") for category_prefs in prefs.values())
@@ -187,6 +201,8 @@ def merge_notification_prefs_patch(
             merged[category]["email"] = bool(category_patch["email"])
         if "sms" in category_patch:
             merged[category]["sms"] = bool(category_patch["sms"])
+        if "caldav" in category_patch:
+            merged[category]["caldav"] = bool(category_patch["caldav"])
     return merged
 
 

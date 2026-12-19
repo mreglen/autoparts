@@ -22,6 +22,7 @@ from app.schemas.notification import (
     UserNotificationView,
 )
 from app.services.notification_service import (
+    CATEGORY_AUTOSERVICE,
     DEFAULT_NOTIFICATION_PREFS,
     EVENT_AVITO_MESSENGER,
     EVENT_CHAT_MESSAGE,
@@ -194,13 +195,23 @@ def update_notification_preferences(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    caldav_changed = False
     if payload.notification_prefs is not None:
         current_prefs = get_user_notification_prefs(current_user)
         patch = payload.notification_prefs.model_dump(exclude_unset=True)
         merged = merge_notification_prefs_patch(current_prefs, patch)
+        caldav_changed = current_prefs.get(CATEGORY_AUTOSERVICE, {}).get(
+            "caldav"
+        ) != merged.get(CATEGORY_AUTOSERVICE, {}).get("caldav")
         current_user.notification_prefs = merged
     db.commit()
     db.refresh(current_user)
+    if caldav_changed and current_user.organization_id:
+        # Канал «Календарь» переключили — сразу пересобираем коллекции CalDAV,
+        # чтобы события появились/исчезли без ожидания фонового синка.
+        from app.services.autoservice_caldav import request_org_sync
+
+        request_org_sync(current_user.organization_id)
     return _prefs_response(current_user, db)
 
 
