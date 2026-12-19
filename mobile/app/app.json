@@ -2,7 +2,7 @@
   "expo": {
     "name": "SvoiGarazh Autoservice",
     "slug": "sg-autoservice",
-    "version": "1.0.17",
+    "version": "1.0.18",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "sgautoservice",
@@ -123,6 +123,12 @@
               "updatePeriodMillis": 1800000
             }
           ]
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["ru", "en"]
         }
       ]
     ],

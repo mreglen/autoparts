@@ -30,6 +30,7 @@ from app.services.notification_service import (
 )
 
 try:
+    import app.routers.notifications  # noqa: F401 — нужен patch("app.routers.notifications.send_push_notification")
     from app.tasks.notification_tasks import deliver_user_notification
 
     HAS_NOTIFICATION_TASKS = True
