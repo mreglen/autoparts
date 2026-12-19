@@ -65,6 +65,20 @@ class DevTaskAttachment(Base):
     task = relationship("DevTask", back_populates="attachments")
 
 
+class McpAgentEvent(Base):
+    __tablename__ = "mcp_agent_events"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    mcp_user_id = Column(Integer, ForeignKey("mcp_users.id"), nullable=False, index=True)
+    kind = Column(String(40), nullable=False, index=True)
+    message = Column(Text, nullable=False)
+    task_id = Column(Integer, ForeignKey("dev_tasks.id", ondelete="SET NULL"), nullable=True, index=True)
+    payload = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
+
+    mcp_user = relationship("McpUser", lazy="joined")
+
+
 class McpTaskUploadSession(Base):
     __tablename__ = "mcp_task_upload_sessions"
 

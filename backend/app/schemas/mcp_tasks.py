@@ -73,6 +73,16 @@ class DevTaskPatch(BaseModel):
     status: Optional[TaskStatus] = None
 
 
+class McpAgentEventOut(BaseModel):
+    id: int
+    mcp_user_name: str
+    kind: str
+    message: str
+    task_id: Optional[str] = None
+    payload: Optional[dict] = None
+    created_at: datetime
+
+
 class DevTaskListOut(BaseModel):
     total: int
     counts: dict[str, int]

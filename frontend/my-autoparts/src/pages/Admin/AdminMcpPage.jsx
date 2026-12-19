@@ -106,6 +106,36 @@ function TaskModal({ task, onClose, onSaved, onDeleted, onError }) {
   </div>;
 }
 
+const EVENT_STYLES = {
+  task_created: 'bg-emerald-50 text-emerald-700',
+  task_updated: 'bg-blue-50 text-blue-700',
+  job_fetched: 'bg-indigo-50 text-indigo-700',
+  error: 'bg-red-50 text-red-700',
+};
+
+function AgentEvents({ onError }) {
+  const [events, setEvents] = useState([]);
+  const load = useCallback(async () => {
+    try { const d = await apiRequest('/admin/mcp/agent-events?limit=50'); setEvents(d.events || []); } catch (e) { onError(e.message); }
+  }, [onError]);
+  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
+
+  return <section className="mt-8 rounded-2xl border border-gray-200 bg-white p-4">
+    <div className="flex items-center justify-between">
+      <h2 className="text-lg font-bold text-gray-900">События агента</h2>
+      <button type="button" onClick={load} className="rounded-lg bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600 hover:bg-gray-200">Обновить</button>
+    </div>
+    {events.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">Событий пока нет</p> :
+      <div className="mt-3 space-y-1.5">{events.map((ev) => <div key={ev.id} className="flex flex-wrap items-baseline gap-x-3 rounded-lg bg-gray-50 px-3 py-2 text-sm">
+        <span className="text-xs text-gray-400">{fmtDate(ev.created_at)}</span>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${EVENT_STYLES[ev.kind] || 'bg-gray-100 text-gray-600'}`}>{ev.kind}</span>
+        <span className="min-w-0 flex-1 text-gray-800">{ev.message}</span>
+        {ev.task_id && <span className="font-mono text-xs font-semibold text-indigo-600">{ev.task_id}</span>}
+        {ev.mcp_user_name && <span className="text-xs text-gray-400">{ev.mcp_user_name}</span>}
+      </div>)}</div>}
+  </section>;
+}
+
 function McpUsers({ onError }) {
   const [users, setUsers] = useState([]);
   const [name, setName] = useState('');
@@ -236,6 +266,7 @@ export default function AdminMcpPage() {
         </div>
       </section>)}
     </div>}
+    <AgentEvents onError={setError} />
     <McpUsers onError={setError} />
     {modalTask && <TaskModal task={modalTask.id ? modalTask : null} onClose={() => setModalTask(null)} onSaved={saved} onDeleted={() => { setModalTask(null); load(); }} onError={setError} />}
   </div>;

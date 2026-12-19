@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -9,9 +10,9 @@ from typing import Optional
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from app.models.mcp_tasks import DevTask, DevTaskAttachment, McpUser
+from app.models.mcp_tasks import DevTask, DevTaskAttachment, McpAgentEvent, McpUser
 from app.models.user import User
-from app.schemas.mcp_tasks import DevTaskAttachmentOut, DevTaskListOut, DevTaskOut, McpUserOut
+from app.schemas.mcp_tasks import DevTaskAttachmentOut, DevTaskListOut, DevTaskOut, McpAgentEventOut, McpUserOut
 
 STATUSES = ("pending", "in_progress", "done", "cancelled")
 
@@ -138,6 +139,53 @@ def delete_task(db: Session, public_id: str) -> DevTask:
     db.delete(row)
     db.commit()
     return row
+
+
+def serialize_agent_event(row: McpAgentEvent, task_public_id: Optional[str] = None) -> McpAgentEventOut:
+    payload = None
+    if row.payload:
+        try:
+            payload = json.loads(row.payload)
+        except Exception:
+            payload = {"raw": row.payload[:1000]}
+    return McpAgentEventOut(
+        id=row.id, mcp_user_name=row.mcp_user.name if row.mcp_user else "",
+        kind=row.kind, message=row.message, task_id=task_public_id,
+        payload=payload, created_at=row.created_at,
+    )
+
+
+def create_agent_event(db: Session, user: McpUser, *, kind: str, message: str,
+                       task_id: Optional[str] = None, payload: Optional[dict] = None) -> McpAgentEvent:
+    internal_task_id = None
+    task_public_id = None
+    if task_id:
+        try:
+            task = get_task(db, task_id)
+            internal_task_id = task.id
+            task_public_id = task.public_id
+        except ValueError:
+            pass  # событие всё равно пишем, просто без привязки
+    row = McpAgentEvent(
+        mcp_user_id=user.id, kind=kind.strip()[:40], message=message.strip()[:4000],
+        task_id=internal_task_id,
+        payload=json.dumps(payload, ensure_ascii=False)[:8000] if payload else None,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    row.mcp_user = user
+    return row
+
+
+def list_agent_events(db: Session, limit: int = 50, offset: int = 0) -> list[McpAgentEventOut]:
+    rows = (
+        db.query(McpAgentEvent)
+        .outerjoin(DevTask, McpAgentEvent.task_id == DevTask.id)
+        .order_by(McpAgentEvent.id.desc())
+        .offset(offset).limit(min(limit, 200)).all()
+    )
+    return [serialize_agent_event(r, f"svg-{r.task_id}" if r.task_id else None) for r in rows]
 
 
 def create_mcp_user(db: Session, name: str, admin_id: Optional[int]) -> tuple[McpUser, str]:

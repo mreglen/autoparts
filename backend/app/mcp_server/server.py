@@ -26,7 +26,7 @@ from app.services.mcp_task_attachment_service import (
     save_chunk,
     start_upload,
 )
-from app.services.mcp_task_service import create_task, delete_task, get_task, list_tasks, mcp_actor, serialize_attachment, serialize_task, update_task
+from app.services.mcp_task_service import create_agent_event, create_task, delete_task, get_task, list_tasks, mcp_actor, serialize_agent_event, serialize_attachment, serialize_task, update_task
 from app.mcp_server.auth import McpTokenVerifier
 
 TaskStatusLiteral = Literal["pending", "in_progress", "done", "cancelled"]
@@ -175,6 +175,20 @@ def delete_task_tool(task_id: Annotated[str, Field(pattern=r"^svg-\d+$")]) -> di
             return {"ok": True}
         except ValueError as exc:
             raise _err(exc) from exc
+
+
+@mcp.tool(name="report_agent_event")
+def report_agent_event_tool(
+    kind: Annotated[str, Field(min_length=1, max_length=40, description="Тип события: job_fetched, task_created, task_updated, error, ...")],
+    message: Annotated[str, Field(min_length=1, max_length=4000, description="Человекочитаемое описание события")],
+    task_id: Annotated[Optional[str], Field(pattern=r"^svg-\d+$", description="svg-N задачи, если событие про задачу")] = None,
+    payload: Annotated[Optional[dict], Field(description="Доп. JSON-данные")] = None,
+) -> dict:
+    """Записать событие агента — отображается в админке в блоке «События агента»."""
+    with _db() as db:
+        user = _current_user(db)
+        row = create_agent_event(db, user, kind=kind, message=message, task_id=task_id, payload=payload)
+        return {"ok": True, "event_id": row.id}
 
 
 @mcp.tool()

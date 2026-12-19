@@ -21,8 +21,8 @@ from app.services.mcp_task_attachment_service import (
     attachment_abs_path, create_attachment_from_bytes, delete_attachment_file, delete_task_files,
 )
 from app.services.mcp_task_service import (
-    admin_actor, create_mcp_user, create_task, delete_task, get_task, list_tasks,
-    rotate_mcp_token, serialize_mcp_user, serialize_task, update_task, utcnow,
+    admin_actor, create_mcp_user, create_task, delete_task, get_task, list_agent_events,
+    list_tasks, rotate_mcp_token, serialize_mcp_user, serialize_task, update_task, utcnow,
 )
 
 router = APIRouter(prefix="/admin/mcp", tags=["Admin MCP"])
@@ -103,6 +103,11 @@ def rotate_user_token(user_id: int, db: Session = Depends(get_db), admin: User =
     db.refresh(row)
     log_audit(db, event_type="mcp_user_token_rotated", category="admin", summary=f"Перевыпущен токен MCP-пользователя {row.name}", user=admin, entity_type="mcp_user", entity_id=row.id)
     return {"user": serialize_mcp_user(row), "token": token, "config_snippet": config_snippet(token)}
+
+
+@router.get("/agent-events")
+def admin_agent_events(limit: int = 50, offset: int = 0, db: Session = Depends(get_db), admin: User = Depends(get_current_admin_user)):
+    return {"events": list_agent_events(db, limit=limit, offset=offset)}
 
 
 @router.get("/tasks", response_model=DevTaskListOut)

@@ -8284,6 +8284,18 @@ def ensure_mcp_task_tables() -> None:
             created_at {ts_now}
         )
         """)
+    if "mcp_agent_events" not in existing:
+        ddls.append(f"""
+        CREATE TABLE mcp_agent_events (
+            id {serial},
+            mcp_user_id INTEGER NOT NULL REFERENCES mcp_users(id),
+            kind VARCHAR(40) NOT NULL,
+            message TEXT NOT NULL,
+            task_id INTEGER REFERENCES dev_tasks(id) ON DELETE SET NULL,
+            payload TEXT,
+            created_at {ts_now}
+        )
+        """)
     if "mcp_task_upload_sessions" not in existing:
         ddls.append(f"""
         CREATE TABLE mcp_task_upload_sessions (
@@ -8312,6 +8324,8 @@ def ensure_mcp_task_tables() -> None:
         "CREATE INDEX IF NOT EXISTS ix_dev_task_attachments_task ON dev_task_attachments (task_id)",
         "CREATE INDEX IF NOT EXISTS ix_mcp_upload_sessions_task ON mcp_task_upload_sessions (task_id)",
         "CREATE INDEX IF NOT EXISTS ix_mcp_upload_sessions_expires ON mcp_task_upload_sessions (expires_at)",
+        "CREATE INDEX IF NOT EXISTS ix_mcp_agent_events_created ON mcp_agent_events (created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_mcp_agent_events_kind ON mcp_agent_events (kind)",
     ]
     with engine.begin() as conn:
         for ddl in ddls:
