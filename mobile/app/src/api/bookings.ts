@@ -20,6 +20,25 @@ export function bookingStatusLabel(status?: string | null): string {
   return BOOKING_STATUS_LABELS[status ?? ""] ?? status ?? "—";
 }
 
+export function bookingVehicleLabel(booking: InspectionBooking): string {
+  const manual = [booking.vehicle_make, booking.vehicle_model]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  if (manual) return manual;
+  const vehicle = booking.vehicle;
+  if (vehicle) {
+    const fromVehicle = [vehicle.make, vehicle.model]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    if (fromVehicle) return fromVehicle;
+    if (vehicle.plate) return vehicle.plate;
+    if (vehicle.vin) return `VIN ${vehicle.vin}`;
+  }
+  return "—";
+}
+
 export interface InspectionBooking {
   id: number;
   client_id?: number | null;
@@ -29,6 +48,7 @@ export interface InspectionBooking {
     make?: string;
     model?: string;
     plate?: string;
+    vin?: string;
   } | null;
   name: string;
   phone?: string | null;

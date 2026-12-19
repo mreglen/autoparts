@@ -12,6 +12,7 @@ import {
 
 import {
   BOOKING_STATUS_LABELS,
+  bookingVehicleLabel,
   fetchBookings,
   type BookingStatus,
   type InspectionBooking,
@@ -167,9 +168,7 @@ export function BookingsScreen() {
             onPress={() => setFilter(f.key)}
           />
         ))}
-        {filter !== "all" ||
-        sortBy !== "created_at" ||
-        sortDir !== "desc" ? (
+        {filter !== "all" || sortBy !== "created_at" || sortDir !== "desc" ? (
           <Chip
             title="Сбросить"
             onPress={() => {
@@ -277,48 +276,43 @@ export function BookingsScreen() {
                 }}
               >
                 <View className="flex-row items-center">
-                <View className="min-w-0 flex-1">
-                  <Text
-                    style={{
-                      color: colors.ink,
-                      fontSize: 14.5,
-                      lineHeight: 18,
-                      fontWeight: "700",
-                    }}
-                    numberOfLines={1}
-                  >
-                    {item.name}
-                    {" · "}
-                    {formatDayMonth(item.preferred_date)}
-                    {item.preferred_time
-                      ? ` ${String(item.preferred_time).slice(0, 5)}`
-                      : ""}
-                  </Text>
-                  <Text
-                    className="mt-0.5"
-                    style={{
-                      color: colors.inkMuted,
-                      fontSize: 11.5,
-                      lineHeight: 14,
-                    }}
-                    numberOfLines={1}
-                  >
-                    {item.phone && !item.phone.startsWith("__no_phone_") ? `${item.phone} · ` : ""}
-                    {item.vehicle_make || item.vehicle_model
-                      ? [item.vehicle_make, item.vehicle_model]
-                          .filter(Boolean)
-                          .join(" ")
-                      : item.vehicle
-                        ? `${item.vehicle.make ?? ""} ${item.vehicle.model ?? ""}`.trim() ||
-                          "марка/модель вручную"
-                        : "марка/модель вручную"}
-                  </Text>
-                </View>
-                <Badge
-                  title={BOOKING_STATUS_LABELS[item.status] ?? item.status}
-                  variant={statusBadgeVariant(item.status)}
-                  style={{ marginLeft: 8 }}
-                />
+                  <View className="min-w-0 flex-1">
+                    <Text
+                      style={{
+                        color: colors.ink,
+                        fontSize: 14.5,
+                        lineHeight: 18,
+                        fontWeight: "700",
+                      }}
+                      numberOfLines={1}
+                    >
+                      {item.name}
+                      {" · "}
+                      {formatDayMonth(item.preferred_date)}
+                      {item.preferred_time
+                        ? ` ${String(item.preferred_time).slice(0, 5)}`
+                        : ""}
+                    </Text>
+                    <Text
+                      className="mt-0.5"
+                      style={{
+                        color: colors.inkMuted,
+                        fontSize: 11.5,
+                        lineHeight: 14,
+                      }}
+                      numberOfLines={1}
+                    >
+                      {item.phone && !item.phone.startsWith("__no_phone_")
+                        ? `${item.phone} · `
+                        : ""}
+                      {bookingVehicleLabel(item)}
+                    </Text>
+                  </View>
+                  <Badge
+                    title={BOOKING_STATUS_LABELS[item.status] ?? item.status}
+                    variant={statusBadgeVariant(item.status)}
+                    style={{ marginLeft: 8 }}
+                  />
                 </View>
               </PressableScale>
             ))}

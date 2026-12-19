@@ -13,6 +13,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import {
   BOOKING_SOURCE_LABELS,
   bookingStatusLabel,
+  bookingVehicleLabel,
   fetchBookings,
   patchBooking,
   sendBookingSms,
@@ -172,12 +173,7 @@ export function BookingDetailScreen({ route, navigation }: Props) {
     );
   }
 
-  const vehicleLabel =
-    [booking.vehicle_make, booking.vehicle_model].filter(Boolean).join(" ") ||
-    (booking.vehicle
-      ? [booking.vehicle.make, booking.vehicle.model].filter(Boolean).join(" ")
-      : "") ||
-    "—";
+  const vehicleLabel = bookingVehicleLabel(booking);
 
   const dateTimeLabel =
     formatDayMonth(booking.preferred_date) +
@@ -215,7 +211,11 @@ export function BookingDetailScreen({ route, navigation }: Props) {
     <Screen underHeader scroll={false}>
       <DetailHeader
         title={booking.name}
-        subtitle={`${dateTimeLabel} · ${vehicleLabel}`}
+        subtitle={
+          vehicleLabel === "—"
+            ? dateTimeLabel
+            : `${dateTimeLabel} · ${vehicleLabel}`
+        }
         right={
           <Badge
             title={bookingStatusLabel(booking.status)}
