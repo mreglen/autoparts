@@ -8231,6 +8231,8 @@ def ensure_mcp_task_tables() -> None:
     ts_type = "TIMESTAMPTZ" if pg else "DATETIME"
     serial = "SERIAL PRIMARY KEY" if pg else "INTEGER PRIMARY KEY AUTOINCREMENT"
     bigint = "BIGINT" if pg else "INTEGER"
+    jsonb = "JSONB" if pg else "TEXT"
+    empty_json = "'[]'::jsonb" if pg else "'[]'"
 
     ddls = []
     if "mcp_users" not in existing:
@@ -8261,6 +8263,11 @@ def ensure_mcp_task_tables() -> None:
             created_by_admin_id INTEGER REFERENCES users(id),
             created_by_mcp_user_id INTEGER REFERENCES mcp_users(id),
             created_by_label VARCHAR(255) NOT NULL,
+            due_date DATE,
+            priority VARCHAR(10) NOT NULL DEFAULT 'medium',
+            tags {jsonb} NOT NULL DEFAULT {empty_json},
+            assignee_label VARCHAR(255),
+            assignee_mcp_user_id INTEGER REFERENCES mcp_users(id),
             created_at {ts_now},
             updated_at {ts_now},
             status_changed_at {ts_now}
@@ -8321,6 +8328,7 @@ def ensure_mcp_task_tables() -> None:
     indexes = [
         "CREATE INDEX IF NOT EXISTS ix_dev_tasks_status ON dev_tasks (status)",
         "CREATE INDEX IF NOT EXISTS ix_dev_tasks_created ON dev_tasks (created_at)",
+        "CREATE INDEX IF NOT EXISTS ix_dev_tasks_due_date ON dev_tasks (due_date)",
         "CREATE INDEX IF NOT EXISTS ix_dev_task_attachments_task ON dev_task_attachments (task_id)",
         "CREATE INDEX IF NOT EXISTS ix_mcp_upload_sessions_task ON mcp_task_upload_sessions (task_id)",
         "CREATE INDEX IF NOT EXISTS ix_mcp_upload_sessions_expires ON mcp_task_upload_sessions (expires_at)",
@@ -8333,6 +8341,34 @@ def ensure_mcp_task_tables() -> None:
         for stmt in indexes:
             conn.execute(text(stmt))
     logger.info("Applied MCP dev task tables patch")
+
+
+def ensure_dev_task_board_columns() -> None:
+    """Add due_date/priority/tags/assignee columns to dev_tasks on existing installs."""
+    inspector = inspect(engine)
+    if "dev_tasks" not in inspector.get_table_names():
+        return
+    pg = engine.dialect.name == "postgresql"
+    columns = {col["name"] for col in inspector.get_columns("dev_tasks")}
+    patches: list[str] = []
+    if "due_date" not in columns:
+        patches.append("ALTER TABLE dev_tasks ADD COLUMN due_date DATE")
+    if "priority" not in columns:
+        patches.append("ALTER TABLE dev_tasks ADD COLUMN priority VARCHAR(10) NOT NULL DEFAULT 'medium'")
+    if "tags" not in columns:
+        json_type = "JSONB" if pg else "TEXT"
+        default = "'[]'::jsonb" if pg else "'[]'"
+        patches.append(f"ALTER TABLE dev_tasks ADD COLUMN tags {json_type} NOT NULL DEFAULT {default}")
+    if "assignee_label" not in columns:
+        patches.append("ALTER TABLE dev_tasks ADD COLUMN assignee_label VARCHAR(255)")
+    if "assignee_mcp_user_id" not in columns:
+        patches.append("ALTER TABLE dev_tasks ADD COLUMN assignee_mcp_user_id INTEGER REFERENCES mcp_users(id)")
+    patches.append("CREATE INDEX IF NOT EXISTS ix_dev_tasks_due_date ON dev_tasks (due_date)")
+
+    with engine.begin() as conn:
+        for stmt in patches:
+            conn.execute(text(stmt))
+    logger.info("Applied dev_tasks board columns patch")
 
 
 def ensure_repair_orders_review_status_cleared() -> None:

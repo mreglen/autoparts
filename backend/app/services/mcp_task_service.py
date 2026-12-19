@@ -4,10 +4,10 @@ import hashlib
 import json
 import secrets
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
-from sqlalchemy import func, or_
+from sqlalchemy import String, cast, func, or_
 from sqlalchemy.orm import Session
 
 from app.models.mcp_tasks import DevTask, DevTaskAttachment, McpAgentEvent, McpUser
@@ -15,6 +15,8 @@ from app.models.user import User
 from app.schemas.mcp_tasks import DevTaskAttachmentOut, DevTaskListOut, DevTaskOut, McpAgentEventOut, McpUserOut
 
 STATUSES = ("pending", "in_progress", "done", "cancelled")
+PRIORITIES = ("low", "medium", "high")
+CLOSED_STATUSES = ("done", "cancelled")
 
 
 @dataclass(frozen=True)
@@ -61,10 +63,32 @@ def serialize_attachment(row: DevTaskAttachment) -> DevTaskAttachmentOut:
     )
 
 
+def normalize_tags(tags) -> list[str]:
+    if not tags:
+        return []
+    seen: set[str] = set()
+    result: list[str] = []
+    for raw in tags:
+        tag = str(raw).strip().lower()
+        if tag and tag not in seen:
+            seen.add(tag)
+            result.append(tag)
+    return result[:20]
+
+
+def is_task_overdue(row: DevTask, today: Optional[date] = None) -> bool:
+    if row.due_date is None or row.status in CLOSED_STATUSES:
+        return False
+    return row.due_date < (today or date.today())
+
+
 def serialize_task(row: DevTask) -> DevTaskOut:
     return DevTaskOut(
         id=f"svg-{row.id}", title=row.title, goals=row.goals, description=row.description,
         expected_result=row.expected_result, status=row.status, created_by_label=row.created_by_label,
+        priority=row.priority or "medium", tags=list(row.tags or []),
+        assignee_label=row.assignee_label, due_date=row.due_date, is_overdue=is_task_overdue(row),
+        attachment_count=len(row.attachments or []),
         created_at=row.created_at, updated_at=row.updated_at, status_changed_at=row.status_changed_at,
         attachments=[serialize_attachment(a) for a in (row.attachments or [])],
     )
@@ -83,13 +107,43 @@ def get_task(db: Session, public_id: str) -> DevTask:
     return row
 
 
-def list_tasks(db: Session, status: Optional[str] = None, query: Optional[str] = None, limit: int = 100, offset: int = 0) -> DevTaskListOut:
+def list_tasks(
+    db: Session,
+    status: Optional[str] = None,
+    query: Optional[str] = None,
+    due: Optional[str] = None,
+    priority: Optional[str] = None,
+    tag: Optional[str] = None,
+    assignee: Optional[str] = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> DevTaskListOut:
     q = db.query(DevTask)
     if status:
         q = q.filter(DevTask.status == status)
     if query:
         needle = f"%{query.strip()}%"
-        q = q.filter(or_(DevTask.title.ilike(needle), DevTask.description.ilike(needle), DevTask.goals.ilike(needle), DevTask.expected_result.ilike(needle)))
+        q = q.filter(or_(
+            DevTask.title.ilike(needle), DevTask.description.ilike(needle),
+            DevTask.goals.ilike(needle), DevTask.expected_result.ilike(needle),
+            cast(DevTask.tags, String).ilike(needle),
+        ))
+    today = date.today()
+    if due == "overdue":
+        q = q.filter(DevTask.due_date < today, ~DevTask.status.in_(CLOSED_STATUSES))
+    elif due == "today":
+        q = q.filter(DevTask.due_date == today)
+    elif due == "week":
+        q = q.filter(DevTask.due_date >= today, DevTask.due_date <= today + timedelta(days=7))
+    if priority:
+        q = q.filter(DevTask.priority == priority)
+    if tag:
+        q = q.filter(cast(DevTask.tags, String).ilike(f'%"{tag.strip().lower()}"%'))
+    if assignee:
+        needle = assignee.strip()
+        q = q.outerjoin(McpUser, DevTask.assignee_mcp_user_id == McpUser.id).filter(
+            or_(DevTask.assignee_label.ilike(needle), func.lower(McpUser.name) == needle.lower())
+        )
     total = q.count()
     rows = q.order_by(DevTask.id.desc()).offset(offset).limit(min(limit, 200)).all()
     counts = {s: 0 for s in STATUSES}
@@ -99,11 +153,57 @@ def list_tasks(db: Session, status: Optional[str] = None, query: Optional[str] =
     return DevTaskListOut(total=total, counts=counts, tasks=[serialize_task(r) for r in rows])
 
 
-def create_task(db: Session, actor: TaskActor, *, title: str, goals: str, description: str, expected_result: str) -> DevTask:
+def resolve_assignee(db: Session, raw: Optional[str]) -> tuple[Optional[int], Optional[str]]:
+    """Match assignee input against MCP user names; fall back to a free-text label."""
+    if raw is None:
+        return None, None
+    label = raw.strip()
+    if not label:
+        return None, None
+    mcp = db.query(McpUser).filter(func.lower(McpUser.name) == label.lower()).first()
+    if mcp is not None:
+        return mcp.id, mcp.name
+    return None, label
+
+
+def parse_due_date(value) -> Optional[date]:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    cleaned = str(value).strip()
+    if not cleaned:
+        return None
+    try:
+        return date.fromisoformat(cleaned[:10])
+    except ValueError as exc:
+        raise ValueError("Некорректная дата дедлайна (ожидается ГГГГ-ММ-ДД)") from exc
+
+
+def create_task(
+    db: Session,
+    actor: TaskActor,
+    *,
+    title: str,
+    goals: str,
+    description: str,
+    expected_result: str,
+    priority: str = "medium",
+    tags=None,
+    assignee: Optional[str] = None,
+    due_date=None,
+) -> DevTask:
+    if priority not in PRIORITIES:
+        raise ValueError("Недопустимый приоритет задачи")
+    assignee_mcp_id, assignee_label = resolve_assignee(db, assignee)
     row = DevTask(
         title=title.strip(), goals=goals.strip(), description=description.strip(), expected_result=expected_result.strip(),
         status="pending", created_by_type=actor.actor_type, created_by_admin_id=actor.admin_id,
         created_by_mcp_user_id=actor.mcp_user_id, created_by_label=actor.label,
+        priority=priority, tags=normalize_tags(tags), due_date=parse_due_date(due_date),
+        assignee_mcp_user_id=assignee_mcp_id, assignee_label=assignee_label,
     )
     db.add(row)
     db.commit()
@@ -128,6 +228,17 @@ def update_task(db: Session, public_id: str, **fields) -> DevTask:
         if row.status != status:
             row.status = status
             row.status_changed_at = now
+    priority = fields.get("priority")
+    if priority is not None:
+        if priority not in PRIORITIES:
+            raise ValueError("Недопустимый приоритет задачи")
+        row.priority = priority
+    if "tags" in fields:
+        row.tags = normalize_tags(fields["tags"])
+    if "due_date" in fields:
+        row.due_date = parse_due_date(fields["due_date"])
+    if "assignee" in fields:
+        row.assignee_mcp_user_id, row.assignee_label = resolve_assignee(db, fields["assignee"])
     row.updated_at = now
     db.commit()
     db.refresh(row)

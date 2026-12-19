@@ -31,6 +31,8 @@ from app.services.mcp_task_service import create_agent_event, create_task, delet
 from app.mcp_server.auth import McpTokenVerifier
 
 TaskStatusLiteral = Literal["pending", "in_progress", "done", "cancelled"]
+TaskPriorityLiteral = Literal["low", "medium", "high"]
+TaskDueLiteral = Literal["overdue", "today", "week"]
 
 
 def mcp_public_url() -> str:
@@ -104,25 +106,40 @@ def create_task_tool(
     goals: Annotated[str, Field(min_length=1, description="Цели задачи")],
     description: Annotated[str, Field(min_length=1, description="Подробное описание")],
     expected_result: Annotated[str, Field(min_length=1, description="Ожидаемый итог/результат")],
+    priority: Annotated[TaskPriorityLiteral, Field(description="Приоритет: low, medium или high")] = "medium",
+    tags: Annotated[Optional[list[str]], Field(description="Метки задачи, например [\"bug\", \"mobile\"]")] = None,
+    assignee: Annotated[Optional[str], Field(description="Исполнитель: имя MCP-пользователя или свободный текст")] = None,
+    due_date: Annotated[Optional[str], Field(description="Дедлайн в формате ГГГГ-ММ-ДД")] = None,
 ) -> DevTaskOut:
     """Создать задачу svg-N со всеми обязательными полями."""
     with _db() as db:
         user = _current_user(db)
-        row = create_task(db, mcp_actor(user), title=title, goals=goals, description=description, expected_result=expected_result)
+        try:
+            row = create_task(
+                db, mcp_actor(user), title=title, goals=goals, description=description,
+                expected_result=expected_result, priority=priority, tags=tags,
+                assignee=assignee, due_date=due_date,
+            )
+        except ValueError as exc:
+            raise _err(exc) from exc
         return serialize_task(row)
 
 
 @mcp.tool(name="list_tasks", annotations=ToolAnnotations(read_only_hint=True))
 def list_tasks_tool(
     status: Optional[TaskStatusLiteral] = None,
-    query: Annotated[Optional[str], Field(description="Поиск по названию, целям, описанию и итогу")] = None,
+    query: Annotated[Optional[str], Field(description="Поиск по названию, целям, описанию, итогу и тегам")] = None,
+    due: Annotated[Optional[TaskDueLiteral], Field(description="Фильтр по сроку: overdue (просроченные), today (на сегодня), week (на неделю)")] = None,
+    priority: Annotated[Optional[TaskPriorityLiteral], Field(description="Фильтр по приоритету")] = None,
+    tag: Annotated[Optional[str], Field(description="Фильтр по тегу")] = None,
+    assignee: Annotated[Optional[str], Field(description="Фильтр по исполнителю (имя или текст метки)")] = None,
     limit: Annotated[int, Field(ge=1, le=100)] = 50,
     offset: Annotated[int, Field(ge=0)] = 0,
 ) -> DevTaskListOut:
     """Получить список задач и счётчики по четырём статусам."""
     with _db() as db:
         _current_user(db)
-        return list_tasks(db, status=status, query=query, limit=limit, offset=offset)
+        return list_tasks(db, status=status, query=query, due=due, priority=priority, tag=tag, assignee=assignee, limit=limit, offset=offset)
 
 
 @mcp.tool(name="get_task", annotations=ToolAnnotations(read_only_hint=True))
@@ -143,12 +160,17 @@ def update_task_tool(
     goals: Optional[str] = None,
     description: Optional[str] = None,
     expected_result: Optional[str] = None,
+    priority: Annotated[Optional[TaskPriorityLiteral], Field(description="Приоритет: low, medium или high")] = None,
+    tags: Annotated[Optional[list[str]], Field(description="Полная замена списка тегов; [] очищает")] = None,
+    assignee: Annotated[Optional[str], Field(description="Исполнитель: имя MCP-пользователя или текст; пустая строка снимает назначение")] = None,
+    due_date: Annotated[Optional[str], Field(description="Дедлайн ГГГГ-ММ-ДД; пустая строка снимает срок")] = None,
 ) -> DevTaskOut:
-    """Обновить текстовые поля задачи."""
+    """Обновить поля задачи: текст, приоритет, теги, исполнителя и дедлайн."""
     with _db() as db:
         _current_user(db)
+        fields = {"title": title, "goals": goals, "description": description, "expected_result": expected_result, "priority": priority, "tags": tags, "assignee": assignee, "due_date": due_date}
         try:
-            row = update_task(db, task_id, title=title, goals=goals, description=description, expected_result=expected_result)
+            row = update_task(db, task_id, **{k: v for k, v in fields.items() if v is not None})
             return serialize_task(row)
         except ValueError as exc:
             raise _err(exc) from exc

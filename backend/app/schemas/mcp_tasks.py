@@ -1,11 +1,13 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
 TaskStatus = Literal["pending", "in_progress", "done", "cancelled"]
+TaskPriority = Literal["low", "medium", "high"]
+TaskDueFilter = Literal["overdue", "today", "week"]
 
 
 class McpUserOut(BaseModel):
@@ -52,6 +54,12 @@ class DevTaskOut(BaseModel):
     expected_result: str
     status: TaskStatus
     created_by_label: str
+    priority: TaskPriority = "medium"
+    tags: list[str] = Field(default_factory=list)
+    assignee_label: Optional[str] = None
+    due_date: Optional[date] = None
+    is_overdue: bool = False
+    attachment_count: int = 0
     created_at: datetime
     updated_at: datetime
     status_changed_at: datetime
@@ -63,6 +71,10 @@ class DevTaskCreate(BaseModel):
     goals: str = Field(min_length=1, max_length=10000)
     description: str = Field(min_length=1, max_length=20000)
     expected_result: str = Field(min_length=1, max_length=10000)
+    priority: TaskPriority = "medium"
+    tags: list[str] = Field(default_factory=list, max_length=20)
+    assignee: Optional[str] = Field(default=None, max_length=255)
+    due_date: Optional[date] = None
 
 
 class DevTaskPatch(BaseModel):
@@ -71,6 +83,10 @@ class DevTaskPatch(BaseModel):
     description: Optional[str] = Field(default=None, min_length=1, max_length=20000)
     expected_result: Optional[str] = Field(default=None, min_length=1, max_length=10000)
     status: Optional[TaskStatus] = None
+    priority: Optional[TaskPriority] = None
+    tags: Optional[list[str]] = Field(default=None, max_length=20)
+    assignee: Optional[str] = Field(default=None, max_length=255)
+    due_date: Optional[date] = None
 
 
 class McpAgentEventOut(BaseModel):

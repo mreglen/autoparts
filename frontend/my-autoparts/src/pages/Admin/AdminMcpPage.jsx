@@ -20,9 +20,16 @@ const STATUSES = [
   ['done', 'Готово'],
   ['cancelled', 'Отменено'],
 ];
-const emptyForm = { title: '', goals: '', description: '', expected_result: '', status: 'pending' };
+const PRIORITIES = [['low', 'Низкий'], ['medium', 'Средний'], ['high', 'Высокий']];
+const PRIORITY_STYLE = { low: 'bg-gray-100 text-gray-500', medium: 'bg-sky-50 text-sky-700', high: 'bg-red-50 text-red-700' };
+const PRIORITY_LABEL = Object.fromEntries(PRIORITIES);
+const PRIORITY_WEIGHT = { high: 0, medium: 1, low: 2 };
+const DUE_FILTERS = [['', 'Все сроки'], ['overdue', 'Просроченные'], ['today', 'На сегодня'], ['week', 'На неделю']];
+const emptyForm = { title: '', goals: '', description: '', expected_result: '', status: 'pending', priority: 'medium', due_date: '', tags: '', assignee: '' };
 const fmtDate = (v) => v ? new Date(v).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const fmtDue = (v) => v ? new Date(`${v}T00:00:00`).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—';
 const fmtSize = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} МБ` : `${Math.ceil(n / 1024)} КБ`;
+const parseTags = (s) => (s || '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
 
 function CopyButton({ text, label = 'Копировать' }) {
   const [ok, setOk] = useState(false);
@@ -35,16 +42,34 @@ function Field({ label, children }) {
 
 function TaskModal({ task, onClose, onSaved, onDeleted, onError }) {
   const isNew = !task?.id;
-  const [form, setForm] = useState(() => task ? { title: task.title, goals: task.goals, description: task.description, expected_result: task.expected_result, status: task.status } : emptyForm);
+  const [form, setForm] = useState(() => task ? {
+    title: task.title, goals: task.goals, description: task.description, expected_result: task.expected_result,
+    status: task.status, priority: task.priority || 'medium', due_date: task.due_date || '',
+    tags: (task.tags || []).join(', '), assignee: task.assignee_label || '',
+  } : emptyForm);
   const [busy, setBusy] = useState(false);
+  const [mcpUsers, setMcpUsers] = useState([]);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const valid = form.title.trim() && form.goals.trim() && form.description.trim() && form.expected_result.trim();
+
+  useEffect(() => {
+    apiRequest('/admin/mcp/users').then(setMcpUsers).catch(() => {});
+  }, []);
 
   const save = async () => {
     if (!valid || busy) return;
     setBusy(true);
+    const tags = parseTags(form.tags);
+    const body = {
+      title: form.title, goals: form.goals, description: form.description,
+      expected_result: form.expected_result, status: form.status, priority: form.priority,
+      due_date: form.due_date || null, tags, assignee: form.assignee.trim() || '',
+    };
+    if (isNew) {
+      Object.keys(body).forEach((k) => { if (body[k] === null || body[k] === '' || (k === 'tags' && !tags.length)) delete body[k]; });
+    }
     try {
-      const data = await apiRequest(isNew ? '/admin/mcp/tasks' : `/admin/mcp/tasks/${task.id}`, { method: isNew ? 'POST' : 'PATCH', body: JSON.stringify(form) });
+      const data = await apiRequest(isNew ? '/admin/mcp/tasks' : `/admin/mcp/tasks/${task.id}`, { method: isNew ? 'POST' : 'PATCH', body: JSON.stringify(body) });
       onSaved(data);
     } catch (e) { onError(e.message); } finally { setBusy(false); }
   };
@@ -93,6 +118,14 @@ function TaskModal({ task, onClose, onSaved, onDeleted, onError }) {
         <Field label="Описание *"><textarea className="min-h-28 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" value={form.description} onChange={(e) => set('description', e.target.value)} /></Field>
         <Field label="Итог / ожидаемый результат *"><textarea className="min-h-20 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" value={form.expected_result} onChange={(e) => set('expected_result', e.target.value)} /></Field>
         <Field label="Статус"><select className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" value={form.status} onChange={(e) => set('status', e.target.value)}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Приоритет"><select className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" value={form.priority} onChange={(e) => set('priority', e.target.value)}>{PRIORITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+          <Field label="Дедлайн"><input type="date" className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" value={form.due_date} onChange={(e) => set('due_date', e.target.value)} /></Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Теги (через запятую)"><input className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" placeholder="bug, mobile" value={form.tags} onChange={(e) => set('tags', e.target.value)} /></Field>
+          <Field label="Исполнитель"><input list="mcp-assignees" className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" placeholder="Имя или свободный текст" value={form.assignee} onChange={(e) => set('assignee', e.target.value)} /><datalist id="mcp-assignees">{mcpUsers.map((u) => <option key={u.id} value={u.name} />)}</datalist></Field>
+        </div>
       </div>
       {!isNew && <div className="mt-5 rounded-xl border border-gray-100 bg-gray-50 p-3">
         <div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold text-gray-800">Вложения ({task.attachments?.length || 0})</h3><label className="cursor-pointer rounded-lg bg-indigo-50 px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-100">Прикрепить<input type="file" className="hidden" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} /></label></div>
@@ -193,6 +226,8 @@ export default function AdminMcpPage() {
   const [data, setData] = useState({ tasks: [], counts: {}, total: 0 });
   const [config, setConfig] = useState(null);
   const [query, setQuery] = useState('');
+  const [dueFilter, setDueFilter] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [modalTask, setModalTask] = useState(null);
@@ -202,22 +237,34 @@ export default function AdminMcpPage() {
     if (isReady && !user?.is_admin) navigate('/');
   }, [isReady, user, navigate]);
 
-  const load = useCallback(async (q = query) => {
+  const load = useCallback(async (q = query, due = dueFilter, prio = priorityFilter) => {
     setLoading(true);
     try {
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      if (due) params.set('due', due);
+      if (prio) params.set('priority', prio);
+      const qs = params.toString();
       const [tasks, cfg] = await Promise.all([
-        apiRequest(`/admin/mcp/tasks${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+        apiRequest(`/admin/mcp/tasks${qs ? `?${qs}` : ''}`),
         apiRequest('/admin/mcp/config'),
       ]);
       setData(tasks); setConfig(cfg); setError('');
     } catch (e) { setError(e.message); } finally { setLoading(false); }
-  }, [query]);
+  }, [query, dueFilter, priorityFilter]);
 
   useEffect(() => { if (isReady && user?.is_admin) load(''); }, [isReady, user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grouped = useMemo(() => {
     const result = Object.fromEntries(STATUSES.map(([s]) => [s, []]));
     (data.tasks || []).forEach((t) => { if (result[t.status]) result[t.status].push(t); });
+    const far = '9999-12-31';
+    Object.values(result).forEach((list) => list.sort((a, b) =>
+      (Number(b.is_overdue) - Number(a.is_overdue)) ||
+      (a.due_date || far).localeCompare(b.due_date || far) ||
+      (PRIORITY_WEIGHT[a.priority] ?? 1) - (PRIORITY_WEIGHT[b.priority] ?? 1) ||
+      String(b.updated_at || '').localeCompare(String(a.updated_at || ''))
+    ));
     return result;
   }, [data]);
 
@@ -247,19 +294,27 @@ export default function AdminMcpPage() {
       <button type="button" onClick={() => setModalTask({})} className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Новая задача</button>
     </div>
     {error && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
-    <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); load(query); }}>
-      <input className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm" placeholder="Поиск по задачам" value={query} onChange={(e) => setQuery(e.target.value)} />
+    <form className="mb-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); load(query); }}>
+      <input className="min-w-0 flex-1 rounded-xl border border-gray-200 px-3 py-2 text-sm" placeholder="Поиск по задачам и тегам" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <select className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" value={dueFilter} onChange={(e) => { setDueFilter(e.target.value); load(query, e.target.value, priorityFilter); }}>{DUE_FILTERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+      <select className="rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm" value={priorityFilter} onChange={(e) => { setPriorityFilter(e.target.value); load(query, dueFilter, e.target.value); }}><option value="">Любой приоритет</option>{PRIORITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
       <button className="rounded-xl bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700" type="submit">Найти</button>
     </form>
     {loading ? <div className="py-16 text-center text-sm text-gray-500">Загрузка…</div> : <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       {STATUSES.map(([status, label]) => <section key={status} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const task = data.tasks.find((x) => x.id === dragId); if (task) saveStatus(task, status); }} className="min-h-40 rounded-2xl border border-gray-200 bg-gray-50 p-3">
         <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-bold text-gray-800">{label}</h2><span className="rounded-full bg-white px-2 py-0.5 text-xs text-gray-500">{data.counts?.[status] || 0}</span></div>
         <div className="space-y-2">
-          {(grouped[status] || []).map((task) => <article key={task.id} draggable onDragStart={() => setDragId(task.id)} onClick={() => setModalTask(task)} className="cursor-pointer rounded-xl border border-gray-200 bg-white p-3 shadow-sm transition hover:border-indigo-200 hover:shadow">
+          {(grouped[status] || []).map((task) => <article key={task.id} draggable onDragStart={() => setDragId(task.id)} onClick={() => setModalTask(task)} className={`cursor-pointer rounded-xl border bg-white p-3 shadow-sm transition hover:border-indigo-200 hover:shadow ${task.is_overdue ? 'border-red-300' : 'border-gray-200'}`}>
             <div className="mb-1 flex items-center justify-between gap-2"><span className="font-mono text-xs font-semibold text-indigo-600">{task.id}</span><span className="text-xs text-gray-400">{fmtDate(task.updated_at)}</span></div>
             <h3 className="line-clamp-2 text-sm font-semibold text-gray-900">{task.title}</h3>
             <p className="mt-1 line-clamp-2 text-xs text-gray-500">{task.expected_result}</p>
-            <div className="mt-2 flex items-center justify-between text-xs text-gray-500"><span>{task.created_by_label}</span><span>Вложений: {task.attachments?.length || 0}</span></div>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${PRIORITY_STYLE[task.priority] || PRIORITY_STYLE.medium}`}>{PRIORITY_LABEL[task.priority] || 'Средний'}</span>
+              {task.due_date && <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${task.is_overdue ? 'bg-red-100 text-red-700' : 'bg-amber-50 text-amber-700'}`}>Срок: {fmtDue(task.due_date)}{task.is_overdue ? ' · просрочено' : ''}</span>}
+              {task.assignee_label && <span className="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-medium text-violet-700">{task.assignee_label}</span>}
+              {(task.tags || []).map((t) => <span key={t} className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">#{t}</span>)}
+            </div>
+            <div className="mt-2 flex items-center justify-between text-xs text-gray-500"><span>{task.created_by_label}</span><span>Вложений: {task.attachment_count ?? task.attachments?.length ?? 0}</span></div>
             <select onClick={(e) => e.stopPropagation()} value={task.status} onChange={(e) => saveStatus(task, e.target.value)} className="mt-2 w-full rounded-lg border border-gray-100 bg-gray-50 px-2 py-1 text-xs md:hidden">{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </article>)}
           {(grouped[status] || []).length === 0 && <div className="rounded-xl border border-dashed border-gray-200 px-3 py-8 text-center text-xs text-gray-400">Нет задач</div>}

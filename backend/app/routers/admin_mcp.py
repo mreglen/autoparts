@@ -14,7 +14,7 @@ from app.models.mcp_tasks import DevTaskAttachment, McpUser
 from app.models.user import User
 from app.schemas.mcp_tasks import (
     DevTaskCreate, DevTaskListOut, DevTaskOut, DevTaskPatch, McpUserCreate,
-    McpUserCreatedOut, McpUserOut, McpUserPatch, TaskStatus,
+    McpUserCreatedOut, McpUserOut, McpUserPatch, TaskDueFilter, TaskPriority, TaskStatus,
 )
 from app.services.audit_service import log_audit
 from app.services.mcp_task_attachment_service import (
@@ -111,13 +111,27 @@ def admin_agent_events(limit: int = 50, offset: int = 0, db: Session = Depends(g
 
 
 @router.get("/tasks", response_model=DevTaskListOut)
-def admin_list_tasks(status: Optional[TaskStatus] = None, q: Optional[str] = None, limit: int = 100, offset: int = 0, db: Session = Depends(get_db), admin: User = Depends(get_current_admin_user)):
-    return list_tasks(db, status=status, query=q, limit=limit, offset=offset)
+def admin_list_tasks(
+    status: Optional[TaskStatus] = None,
+    q: Optional[str] = None,
+    due: Optional[TaskDueFilter] = None,
+    priority: Optional[TaskPriority] = None,
+    tag: Optional[str] = None,
+    assignee: Optional[str] = None,
+    limit: int = 100,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    admin: User = Depends(get_current_admin_user),
+):
+    return list_tasks(db, status=status, query=q, due=due, priority=priority, tag=tag, assignee=assignee, limit=limit, offset=offset)
 
 
 @router.post("/tasks", response_model=DevTaskOut, status_code=201)
 def admin_create_task(payload: DevTaskCreate, db: Session = Depends(get_db), admin: User = Depends(get_current_admin_user)):
-    row = create_task(db, admin_actor(admin), **payload.model_dump())
+    try:
+        row = create_task(db, admin_actor(admin), **payload.model_dump())
+    except ValueError as exc:
+        raise bad_request(exc) from exc
     log_audit(db, event_type="mcp_task_created", category="admin", summary=f"Создана задача svg-{row.id}", user=admin, entity_type="dev_task", entity_id=row.id)
     return serialize_task(row)
 

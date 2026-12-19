@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, Boolean, Column, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, ForeignKey, Integer, String, Text, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
 from app.db.database import Base
@@ -34,6 +35,11 @@ class DevTask(Base):
     created_by_admin_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_by_mcp_user_id = Column(Integer, ForeignKey("mcp_users.id"), nullable=True)
     created_by_label = Column(String(255), nullable=False)
+    due_date = Column(Date, nullable=True, index=True)
+    priority = Column(String(10), nullable=False, default="medium", server_default="medium")
+    tags = Column(JSONB, nullable=True)
+    assignee_label = Column(String(255), nullable=True)
+    assignee_mcp_user_id = Column(Integer, ForeignKey("mcp_users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
     status_changed_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
