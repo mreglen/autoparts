@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import {
   ArrowDown,
@@ -11,6 +11,7 @@ import {
   CloudOff,
   FileText,
   SlidersHorizontal,
+  Trash2,
   Wrench,
 } from "lucide-react-native";
 
@@ -30,6 +31,7 @@ import {
   Badge,
   Button,
   Chip,
+  ConfirmDialog,
   DatePickerField,
   EmptyState,
   IconBubble,
@@ -55,6 +57,7 @@ import {
 } from "../utils/format";
 import { AppText as Text } from "@sg/shared/components/ui";
 import {
+  clearOrderDraft,
   draftTitle,
   listOrderDrafts,
   type OrderFormDraft,
@@ -147,6 +150,9 @@ export function OrdersScreen() {
   const [zones, setZones] = useState<WorkZone[]>([]);
   const [drafts, setDrafts] = useState<OrderFormDraft[]>([]);
   const [draftsOpen, setDraftsOpen] = useState(false);
+  const [draftToDelete, setDraftToDelete] = useState<OrderFormDraft | null>(
+    null,
+  );
   const [sheetOpen, setSheetOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
@@ -213,8 +219,15 @@ export function OrdersScreen() {
     void fetchWorkZones()
       .then((r) => setZones(r.data.work_zones ?? []))
       .catch(() => setZones([]));
-    void listOrderDrafts().then(setDrafts);
   }, []);
+
+  // Черновики обновляем при каждом возврате на экран — после формы
+  // (сохранение заказа чистит свой черновик, «Сохранить черновик» добавляет).
+  useFocusEffect(
+    useCallback(() => {
+      void listOrderDrafts().then(setDrafts);
+    }, []),
+  );
 
   const toggleIn = useCallback(
     <T,>(list: T[], value: T): T[] =>
@@ -249,6 +262,11 @@ export function OrdersScreen() {
       navigation.navigate("OrderDetail", { id: order.id }),
     [navigation],
   );
+
+  const deleteDraft = useCallback(async (draft: OrderFormDraft) => {
+    await clearOrderDraft(draft.key);
+    setDrafts((prev) => prev.filter((d) => d.key !== draft.key));
+  }, []);
 
   const openDraft = useCallback(
     (draft: OrderFormDraft) => {
@@ -477,6 +495,14 @@ export function OrdersScreen() {
                         {new Date(draft.savedAt).toLocaleDateString("ru-RU")}
                       </Text>
                     </View>
+                    <Pressable
+                      onPress={() => setDraftToDelete(draft)}
+                      hitSlop={10}
+                      accessibilityLabel="Удалить черновик"
+                      className="p-1.5"
+                    >
+                      <Trash2 size={18} color={colors.danger} />
+                    </Pressable>
                     <ChevronRight size={18} color={colors.inkMuted} />
                   </PressableScale>
                 ))
@@ -679,6 +705,22 @@ export function OrdersScreen() {
           />
         </ScrollView>
       </Sheet>
+
+      <ConfirmDialog
+        visible={draftToDelete != null}
+        title="Удалить черновик?"
+        message={
+          draftToDelete ? draftTitle(draftToDelete) : undefined
+        }
+        confirmLabel="Удалить"
+        destructive
+        onConfirm={() => {
+          const draft = draftToDelete;
+          setDraftToDelete(null);
+          if (draft) void deleteDraft(draft);
+        }}
+        onCancel={() => setDraftToDelete(null)}
+      />
     </Screen>
   );
 }
