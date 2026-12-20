@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { Download } from 'lucide-react';
 import { useShowSiteReviews } from '../../utils/siteReviewsPublic';
 import { MOBILE_PULL_REFRESH_EVENT } from '../../utils/mobileRouteRefresh';
 import { navigateToVinCatalog } from '../../utils/vinCatalogNavigation';
@@ -78,6 +79,8 @@ function Main() {
   const navigate = useNavigate();
   const showNewAutoparts = useSelector((state) => state.publicInfo.showNewAutoparts !== false);
   const showSiteReviews = useShowSiteReviews();
+  const mobileApkUrl = useSelector((state) => state.publicInfo.mobileApkUrl || null);
+  const mobileApkVersion = useSelector((state) => state.publicInfo.mobileApkVersion || null);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [vinScanOpen, setVinScanOpen] = useState(false);
@@ -289,6 +292,21 @@ function Main() {
               </li>
             ))}
           </ul>
+          {mobileApkUrl ? (
+            <div className="mt-8">
+              <a
+                href={mobileApkUrl}
+                className="inline-flex min-h-12 items-center gap-3 rounded-lg bg-[#1f4fc4] px-6 text-base font-semibold text-white transition hover:bg-[#2f6bff]"
+              >
+                <Download className="h-5 w-5" strokeWidth={2} aria-hidden />
+                Скачать приложение автосервиса
+              </a>
+              <p className="mt-2 text-sm text-ink-muted">
+                Android · APK-файл для установки без Google Play
+                {mobileApkVersion ? ` · версия ${mobileApkVersion}` : ''}
+              </p>
+            </div>
+          ) : null}
         </div>
       </section>
 

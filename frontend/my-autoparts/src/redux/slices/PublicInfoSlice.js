@@ -140,6 +140,8 @@ function deriveSiteConfigState(p) {
       mode === 'cart_only' || mode === 'cta_only' || mode === 'both' ? mode : 'both',
     roundProductPrices: p?.round_product_prices === true,
     laximoVinCatalogAvailable: p?.laximo_vin_catalog_available === true,
+    mobileApkVersion: p?.mobile_apk_version || null,
+    mobileApkUrl: p?.mobile_apk_url || null,
   };
 }
 
@@ -170,6 +172,8 @@ const publicInfoSlice = createSlice({
       state.usedPartsPurchaseMode = 'both';
       state.roundProductPrices = false;
       state.laximoVinCatalogAvailable = false;
+      state.mobileApkVersion = null;
+      state.mobileApkUrl = null;
       state.error = null;
     },
     setShowNewAutoparts: (state, action) => {

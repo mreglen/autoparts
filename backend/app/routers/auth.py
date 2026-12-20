@@ -777,4 +777,6 @@ def get_public_site_config(
         "used_parts_purchase_mode": purchase_mode,
         "round_product_prices": getattr(settings_row, "round_product_prices", False) is True,
         "laximo_vin_catalog_available": laximo_cat_ready(db),
+        "mobile_apk_version": (getattr(settings_row, "mobile_apk_version", None) or "").strip() or None,
+        "mobile_apk_url": (getattr(settings_row, "mobile_apk_url", None) or "").strip() or None,
     }
