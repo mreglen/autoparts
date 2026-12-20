@@ -231,6 +231,7 @@ sudo update
 - **app.json iOS:** `userInterfaceStyle: "light"` (тёмной темы нет), `infoPlist.ITSAppUsesNonExemptEncryption: false` (не спрашивать про шифрование при каждом upload).
 - **Кодировка app.json:** `mobile/build-apk.ps1 -Bump` читает файлы с `-Encoding UTF8` — НЕ убирать: без этого PowerShell 5.1 читает UTF-8 как CP1251 и каждый бамп наращивает mojibake в поле `name` (было испорчено 3 раза подряд до фикса 17.12.2026).
 - **Настройки автообновления:** таблица `site_settings` (`mobile_min_app_version`, `mobile_apk_version`, `mobile_apk_url`, `mobile_apk_notes`) → `/api/mobile/meta` (публичный)
+- **Модель устройства в отчётах (20.12.2026):** Apple machine-id сдвинут относительно маркетинга (`iPhone18,3` = iPhone 17, читается как «iPhone 18»). expo-device маппит по нативной таблице и для новых моделей отдаёт сырой id; sentry-cocoa — всегда сырой id. Поэтому своя таблица живёт в `mobile/app/shared/app/deviceModelNames.ts` (чинится OTA) и зеркально в `backend/app/utils/device_names.py` (`normalize_device_info` — вызывается в `/auth/login` и `issue_auth_token_pair`, чинит строки от старых сборок). В Sentry — `beforeSend` правит `contexts.device.model` + тег `device_model` (`src/telemetry/sentry.ts`). При выходе новых iPhone/iPad — пополнять ОБЕ таблицы (источники id: everymac.com, appledb.dev).
 
 ### 5.6.1 Квота EAS Build (iOS) — КРИТИЧНО
 

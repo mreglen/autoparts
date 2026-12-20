@@ -11,6 +11,7 @@ from app.models.user_session import UserSession
 from app.db.database import get_db
 from app.core.config import Settings
 from app.utils.phone import normalize_to_storage_format
+from app.utils.device_names import normalize_device_info
 import hashlib
 import secrets
 
@@ -53,7 +54,7 @@ def issue_auth_token_pair(
         session_token=session_token,
         refresh_token_hash=hash_refresh_token(refresh_token),
         refresh_expires_at=datetime.utcnow() + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
-        device_info=device_info,
+        device_info=normalize_device_info(device_info),
         client_kind=client_kind,
         ip_address=ip_address,
         is_active=True,

@@ -3,6 +3,9 @@ import * as Device from "expo-device";
 import { Platform } from "react-native";
 
 import { API_BASE_URL } from "../config/env";
+import { appleModelName } from "./deviceModelNames";
+
+export { appleModelName };
 
 export const APP_VERSION: string = Constants.expoConfig?.version ?? "0.0.0";
 
@@ -24,8 +27,13 @@ export const APP_HEADERS: Record<string, string> = {
   "X-App-Id": APP_ID,
 };
 
+export function deviceModelName(): string {
+  const modelId = (Device.modelId || "").trim();
+  return appleModelName(modelId) ?? Device.modelName ?? (modelId || "unknown");
+}
+
 export function deviceInfo(): string {
-  const model = Device.modelName || "unknown";
+  const model = deviceModelName();
   const os = `${Platform.OS} ${String(Platform.Version)}`;
   return `${model} · ${os} · app ${APP_VERSION} · ${API_BASE_URL}`;
 }

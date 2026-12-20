@@ -58,6 +58,7 @@ from app.utils.org_markup import (
 from app.utils.autoservice_access import can_see_rossko_sales_report
 from app.utils.user_public_code import assign_public_code
 from app.utils.user_avatar import avatar_public_url
+from app.utils.device_names import normalize_device_info
 from app.utils.rate_limit import check_rate_limit, client_ip, retry_after_header
 from app.core.request_context import get_client_ip
 import hashlib
@@ -347,6 +348,8 @@ def login(
         app_version = (request.headers.get("x-app-version") or "").strip()
         label = f"{client_kind} app" + (f" {app_version}" if app_version else "")
         device_info = (f"{device_info} · {label}" if device_info else label)[:255]
+
+    device_info = normalize_device_info(device_info)
 
     log_event(db, event_type="user_logged_in", user_id=user.id, email=user.email, details={
         "ip_address": ip_address,
