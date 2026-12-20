@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "scheme": "sgautoservice",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FEFDFB"
-    },
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -134,7 +129,19 @@
       [
         "expo-localization",
         {
-          "supportedLocales": ["ru", "en"]
+          "supportedLocales": [
+            "ru",
+            "en"
+          ]
+        }
+      ],
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#FEFDFB"
         }
       ]
     ],
