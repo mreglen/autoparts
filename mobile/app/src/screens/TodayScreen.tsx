@@ -36,6 +36,7 @@ import {
   plural,
 } from "../utils/format";
 import { useTheme } from "../theme/useTheme";
+import { MONTH_NAMES } from "../widgets/model";
 import { AppText as Text } from "@sg/shared/components/ui";
 
 interface PayrollBlock {
@@ -649,7 +650,9 @@ export function TodayScreen() {
                       "закрытых заказа",
                       "закрытых заказов",
                     )}{" "}
-                    за {payroll.month}.{payroll.year}
+                    за{" "}
+                    {MONTH_NAMES[payroll.month - 1]?.toLowerCase() ??
+                      payroll.month}
                   </Text>
                 </View>
               </View>
