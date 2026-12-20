@@ -5,7 +5,7 @@ import {
   GET_RETRY_LIMIT,
   REQUEST_TIMEOUT_MS,
 } from "../config/env";
-import { ApiError, readErrorDetail } from "./errors";
+import { ApiError, readErrorDetail, readErrorInfo } from "./errors";
 
 let accessToken: string | null = null;
 type RefreshResult = "ok" | "invalid" | "error";
@@ -168,8 +168,8 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    const detail = await readErrorDetail(response);
-    throw new ApiError("http", response.status, detail);
+    const { detail, code } = await readErrorInfo(response);
+    throw new ApiError("http", response.status, detail, code);
   }
   if (response.status === 204) return undefined as T;
   const text = await response.text();
@@ -208,8 +208,8 @@ export async function apiBlob(path: string): Promise<Response> {
     }
   }
   if (!response.ok) {
-    const detail = await readErrorDetail(response);
-    throw new ApiError("http", response.status, detail);
+    const { detail, code } = await readErrorInfo(response);
+    throw new ApiError("http", response.status, detail, code);
   }
   return response;
 }

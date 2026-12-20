@@ -8,8 +8,9 @@ import SearchablePillSelect from '../../components/SearchablePillSelect/Searchab
 import GarageQuickAddModal from '../../components/Garage/GarageQuickAddModal';
 import { UnderlineTabs } from '../../components/UI';
 import Toast from '../../components/UI/Toast';
-import Modal from '../../components/UI/Modal';
+import Modal, { ConfirmDialog } from '../../components/UI/Modal';
 import { apiRequest } from '../../utils/apiClient';
+import { newRequestId } from '../../utils/requestId';
 import {
   fetchAutoserviceClientMe,
   selectIsAutoserviceClient,
@@ -167,6 +168,11 @@ export default function AutoserviceRepairBookingPage() {
   const [viewBooking, setViewBooking] = useState(null);
   const [cancelSaving, setCancelSaving] = useState(false);
   const [chatOpening, setChatOpening] = useState(false);
+  const [dupConflict, setDupConflict] = useState(null);
+  // Идемпотентность create: ключ живёт с экземпляром формы — ретраи сети/
+  // двойной клик не создают дубли; при «создать дубликат» ключ обновляется.
+  const requestIdRef = useRef(newRequestId());
+  const allowDuplicateRef = useRef(false);
 
   useEffect(() => {
     if (isReady && isAuthenticated) {
@@ -325,13 +331,20 @@ export default function AutoserviceRepairBookingPage() {
           preferred_date: preferredDate,
           notes: comment.trim() || null,
           garage_vehicle_id: vehicleId ? Number(vehicleId) : null,
+          client_request_id: requestIdRef.current,
+          allow_duplicate: allowDuplicateRef.current || undefined,
         }),
       });
       setRows((prev) => [row, ...prev]);
       setComment('');
       setTab('list');
     } catch (err) {
-      setError(err?.message || 'Не удалось отправить запись');
+      const detail = err?.data?.detail;
+      if (err?.status === 409 && detail?.code === 'duplicate_booking') {
+        setDupConflict({ message: detail.message || 'Такая запись уже существует' });
+      } else {
+        setError(err?.message || 'Не удалось отправить запись');
+      }
     } finally {
       setSaving(false);
     }
@@ -642,6 +655,23 @@ export default function AutoserviceRepairBookingPage() {
           </div>
         ) : null}
       </Modal>
+
+      <ConfirmDialog
+        open={Boolean(dupConflict)}
+        onClose={() => setDupConflict(null)}
+        onConfirm={() => {
+          setDupConflict(null);
+          // Новый ключ: иначе повтор с allow_duplicate попадёт под тот же
+          // request_id и backend вернёт первую запись вместо дубля.
+          allowDuplicateRef.current = true;
+          requestIdRef.current = newRequestId();
+          handleSubmit({ preventDefault: () => {} });
+        }}
+        title="Запись уже существует"
+        message={dupConflict ? `${dupConflict.message} Создать ещё одну запись?` : ''}
+        confirmLabel="Создать дубликат"
+        cancelLabel="Назад"
+      />
     </div>
   );
 }

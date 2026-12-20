@@ -166,6 +166,10 @@ export interface ClientBookingCreatePayload {
   vehicle_model?: string;
   notes?: string;
   garage_vehicle_id?: number;
+  /** Ключ идемпотентности: повтор с тем же id вернёт уже созданную заявку. */
+  client_request_id?: string;
+  /** Пропустить проверку дублей (пользователь подтвердил «создать дубликат»). */
+  allow_duplicate?: boolean;
 }
 
 export function createClientInspectionBooking(

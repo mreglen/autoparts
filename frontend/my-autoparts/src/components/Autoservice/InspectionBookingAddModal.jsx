@@ -17,6 +17,7 @@ import {
   hasAutoservicePermission,
 } from '../../utils/autoservicePermissions';
 import { openAutoserviceClientChat } from '../../redux/slices/ChatSlice';
+import { newRequestId } from '../../utils/requestId';
 
 const inputClass = 'sg-pill-input mt-1';
 const textareaClass = 'sg-pill-textarea mt-1';
@@ -142,8 +143,13 @@ export default function InspectionBookingAddModal({
   const [chatOpening, setChatOpening] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [zoneConflict, setZoneConflict] = useState(null);
+  const [dupConflict, setDupConflict] = useState(null);
   const editStartedAtRef = useRef(0);
   const conflictCheckedRef = useRef(false);
+  // Идемпотентность create: ключ живёт с экземпляром формы — ретраи сети/
+  // двойной клик не создают дубли; при «создать дубликат» ключ обновляется.
+  const requestIdRef = useRef(newRequestId());
+  const allowDuplicateRef = useRef(false);
   const vehicleFromListRef = useRef(false);
   const isEdit = Boolean(initialBooking?.id);
   const initialName = (isEdit ? initialBooking.name : '') || '';
@@ -191,7 +197,10 @@ export default function InspectionBookingAddModal({
     setSmsToast(null);
     setDeleteConfirmOpen(false);
     setZoneConflict(null);
+    setDupConflict(null);
     conflictCheckedRef.current = false;
+    requestIdRef.current = newRequestId();
+    allowDuplicateRef.current = false;
     setIsEditing(!isEdit);
   }, [open, initialName, initialPhone, initialPreferred, initialPreferredTime, initialClientId, initialVehicleId, initialVehicleMake, initialVehicleModel, initialNotes, initialWorkZoneId, isEdit]);
 
@@ -491,6 +500,10 @@ export default function InspectionBookingAddModal({
       if (selectedWorkZoneId != null) {
         body.work_zone_id = Number(selectedWorkZoneId);
       }
+      if (!isEdit) {
+        body.client_request_id = requestIdRef.current;
+        if (allowDuplicateRef.current) body.allow_duplicate = true;
+      }
       const row = await apiRequest(
         isEdit ? `/autoservice/inspection-bookings/${initialBooking.id}` : '/autoservice/inspection-bookings',
         {
@@ -505,7 +518,12 @@ export default function InspectionBookingAddModal({
       }
       onClose?.();
     } catch (err) {
-      setError(err?.message || (isEdit ? 'Не удалось сохранить заявку' : 'Не удалось создать заявку'));
+      const detail = err?.data?.detail;
+      if (!isEdit && err?.status === 409 && detail?.code === 'duplicate_booking') {
+        setDupConflict({ message: detail.message || 'Такая запись уже существует' });
+      } else {
+        setError(err?.message || (isEdit ? 'Не удалось сохранить заявку' : 'Не удалось создать заявку'));
+      }
     } finally {
       setSaving(false);
     }
@@ -1133,6 +1151,22 @@ export default function InspectionBookingAddModal({
           ? `Зона «${zoneConflict.zoneName}» уже занята ${zoneConflict.items.length} записью/заказом в этот день. Сохранить всё равно?`
           : ''}
         confirmLabel="Сохранить"
+        cancelLabel="Назад"
+      />
+      <ConfirmDialog
+        open={Boolean(dupConflict)}
+        onClose={() => setDupConflict(null)}
+        onConfirm={() => {
+          setDupConflict(null);
+          // Новый ключ: иначе повтор с allow_duplicate попадёт под тот же
+          // request_id и backend вернёт первую запись вместо дубля.
+          allowDuplicateRef.current = true;
+          requestIdRef.current = newRequestId();
+          handleSubmit({ preventDefault: () => {} });
+        }}
+        title="Запись уже существует"
+        message={dupConflict ? `${dupConflict.message} Создать ещё одну запись?` : ''}
+        confirmLabel="Создать дубликат"
         cancelLabel="Назад"
       />
       {smsToast ? (

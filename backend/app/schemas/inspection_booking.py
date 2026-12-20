@@ -26,6 +26,8 @@ class InspectionBookingPublicCreate(BaseModel):
     preferred_time: Optional[time] = None
     vehicle_make: Optional[str] = Field(None, max_length=80)
     vehicle_model: Optional[str] = Field(None, max_length=120)
+    client_request_id: Optional[str] = Field(None, max_length=64)
+    allow_duplicate: bool = False
 
 
 class InspectionBookingClientCreate(BaseModel):
@@ -38,6 +40,8 @@ class InspectionBookingClientCreate(BaseModel):
     vehicle_model: Optional[str] = Field(None, max_length=120)
     notes: Optional[str] = Field(None, max_length=2000)
     garage_vehicle_id: Optional[int] = Field(None, ge=1)
+    client_request_id: Optional[str] = Field(None, max_length=64)
+    allow_duplicate: bool = False
 
 
 class InspectionBookingStaffCreate(BaseModel):
@@ -51,6 +55,8 @@ class InspectionBookingStaffCreate(BaseModel):
     notes: Optional[str] = Field(None, max_length=2000)
     garage_vehicle_id: Optional[int] = Field(None, ge=1)
     work_zone_id: Optional[int] = Field(None, ge=1)
+    client_request_id: Optional[str] = Field(None, max_length=64)
+    allow_duplicate: bool = False
 
 
 class InspectionBookingPatch(BaseModel):

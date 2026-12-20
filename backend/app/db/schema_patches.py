@@ -4108,6 +4108,7 @@ def ensure_inspection_bookings_table() -> None:
         CREATE TABLE inspection_bookings (
             id SERIAL PRIMARY KEY,
             organization_id VARCHAR(10) NOT NULL REFERENCES organizations(id),
+            client_request_id VARCHAR(64),
             name VARCHAR(120) NOT NULL,
             phone VARCHAR(32),
             preferred_date DATE NOT NULL,
@@ -4126,6 +4127,7 @@ def ensure_inspection_bookings_table() -> None:
         CREATE TABLE inspection_bookings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             organization_id VARCHAR(10) NOT NULL REFERENCES organizations(id),
+            client_request_id VARCHAR(64),
             name VARCHAR(120) NOT NULL,
             phone VARCHAR(32),
             preferred_date DATE NOT NULL,
@@ -4144,6 +4146,35 @@ def ensure_inspection_bookings_table() -> None:
         conn.execute(text(ddl))
 
     logger.info("Applied inspection_bookings table patch")
+
+
+def ensure_inspection_booking_dedup_columns() -> None:
+    """client_request_id для идемпотентности создания заявок (ретраи/двойной тап)
+    + частичный уникальный индекс по (organization_id, client_request_id)."""
+    inspector = inspect(engine)
+    if "inspection_bookings" not in inspector.get_table_names():
+        return
+    existing = {c["name"] for c in inspector.get_columns("inspection_bookings")}
+    with engine.begin() as conn:
+        if "client_request_id" not in existing:
+            conn.execute(
+                text(
+                    "ALTER TABLE inspection_bookings "
+                    "ADD COLUMN client_request_id VARCHAR(64)"
+                )
+            )
+        existing_indexes = {
+            ix["name"] for ix in inspector.get_indexes("inspection_bookings")
+        }
+        if "ux_inspection_bookings_org_req" not in existing_indexes:
+            conn.execute(
+                text(
+                    "CREATE UNIQUE INDEX ux_inspection_bookings_org_req "
+                    "ON inspection_bookings (organization_id, client_request_id) "
+                    "WHERE client_request_id IS NOT NULL"
+                )
+            )
+    logger.info("Applied inspection_bookings dedup columns patch")
 
 
 def ensure_autoservice_clients_table() -> None:

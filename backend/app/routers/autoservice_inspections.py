@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.auth import get_current_user, get_current_user_optional
@@ -54,6 +55,128 @@ from app.services.autoservice_notifications import (
 router = APIRouter(tags=["Autoservice inspections"])
 
 VALID_STATUSES = frozenset({"new", "confirmed", "processed", "cancelled"})
+
+# Заявки в этих статусах считаем «живыми» для проверки дублей.
+_DUP_ACTIVE_STATUSES = ("new", "confirmed")
+
+
+def _booking_by_request_id(
+    db: Session, org_id: str, request_id: str | None
+) -> InspectionBooking | None:
+    """Идемпотентность: повтор запроса с тем же client_request_id (ретрай сети,
+    двойной тап) возвращает уже созданную заявку вместо новой."""
+    if not request_id:
+        return None
+    return (
+        db.query(InspectionBooking)
+        .options(
+            joinedload(InspectionBooking.vehicle),
+            joinedload(InspectionBooking.organization),
+        )
+        .filter(
+            InspectionBooking.organization_id == org_id,
+            InspectionBooking.client_request_id == request_id,
+        )
+        .first()
+    )
+
+
+def _find_booking_duplicate(
+    db: Session,
+    org_id: str,
+    *,
+    preferred_date,
+    preferred_time,
+    client_id: int | None,
+    phone: str | None,
+    name: str | None,
+) -> InspectionBooking | None:
+    """Живая заявка того же клиента на тот же слот (дата+время).
+    Клиент определяем по client_id, телефону или имени — что есть."""
+    identity = []
+    if client_id is not None:
+        identity.append(InspectionBooking.client_id == client_id)
+    if phone:
+        identity.append(InspectionBooking.phone == phone)
+    trimmed = (name or "").strip()
+    if trimmed:
+        identity.append(func.lower(InspectionBooking.name) == trimmed.lower())
+    if not identity:
+        return None
+    time_cond = (
+        InspectionBooking.preferred_time.is_(None)
+        if preferred_time is None
+        else InspectionBooking.preferred_time == preferred_time
+    )
+    return (
+        db.query(InspectionBooking)
+        .filter(
+            InspectionBooking.organization_id == org_id,
+            InspectionBooking.preferred_date == preferred_date,
+            time_cond,
+            InspectionBooking.status.in_(_DUP_ACTIVE_STATUSES),
+            or_(*identity),
+        )
+        .order_by(InspectionBooking.id)
+        .first()
+    )
+
+
+def _duplicate_booking_409(dup: InspectionBooking) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": "duplicate_booking",
+            "message": f"Запись уже существует: {inspection_booking_label(dup)}",
+            "duplicate_id": dup.id,
+        },
+    )
+
+
+def _commit_inspection_booking(
+    db: Session, org_id: str, request_id: str | None
+) -> InspectionBooking | None:
+    """Commit новой заявки; при гонке по client_request_id (уникальный индекс)
+    возвращает уже созданную строку — повтор идемпотентен."""
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = _booking_by_request_id(db, org_id, request_id)
+        if existing is None:
+            raise
+        return existing
+    return None
+
+
+def _dedup_check_before_create(
+    db: Session,
+    org_id: str,
+    payload,
+    *,
+    client_id: int | None,
+    phone: str | None,
+    name: str | None,
+) -> InspectionBooking | None:
+    """Возвращает готовый ответ для раннего выхода из create-эндпоинта:
+    повтор request_id → та же заявка; дубль без allow_duplicate → 409."""
+    existing = _booking_by_request_id(db, org_id, payload.client_request_id)
+    if existing is not None:
+        return existing
+    if payload.allow_duplicate:
+        return None
+    dup = _find_booking_duplicate(
+        db,
+        org_id,
+        preferred_date=payload.preferred_date,
+        preferred_time=payload.preferred_time,
+        client_id=client_id,
+        phone=phone,
+        name=name,
+    )
+    if dup is not None:
+        raise _duplicate_booking_409(dup)
+    return None
 
 
 def _require_autoservice_enabled(db: Session) -> None:
@@ -149,8 +272,14 @@ def create_public_inspection_booking(
     _require_autoservice_enabled(db)
     org_id = _require_autoservice_org_id(db)
     phone = _normalize_phone_or_400(payload.phone)
+    early = _dedup_check_before_create(
+        db, org_id, payload, client_id=None, phone=phone, name=payload.name
+    )
+    if early is not None:
+        return _booking_to_view(early)
     row = InspectionBooking(
         organization_id=org_id,
+        client_request_id=payload.client_request_id,
         name=payload.name.strip(),
         phone=phone,
         preferred_date=payload.preferred_date,
@@ -163,7 +292,9 @@ def create_public_inspection_booking(
         notes=None,
     )
     db.add(row)
-    db.commit()
+    replayed = _commit_inspection_booking(db, org_id, payload.client_request_id)
+    if replayed is not None:
+        return _booking_to_view(replayed)
     db.refresh(row)
     notify_new_inspection_booking(db, row)
     notify_inspection_booking_client(db, row, "accepted")
@@ -290,9 +421,20 @@ def create_client_inspection_booking(
         client=client,
         garage_vehicle_id=payload.garage_vehicle_id,
     )
+    early = _dedup_check_before_create(
+        db,
+        client.organization_id,
+        payload,
+        client_id=client.id,
+        phone=phone,
+        name=name,
+    )
+    if early is not None:
+        return _booking_to_view(early)
     row = InspectionBooking(
         organization_id=client.organization_id,
         client_id=client.id,
+        client_request_id=payload.client_request_id,
         garage_vehicle_id=vehicle.id if vehicle else None,
         name=name[:120],
         phone=phone,
@@ -306,7 +448,11 @@ def create_client_inspection_booking(
         notes=(payload.notes or "").strip() or None,
     )
     db.add(row)
-    db.commit()
+    replayed = _commit_inspection_booking(
+        db, client.organization_id, payload.client_request_id
+    )
+    if replayed is not None:
+        return _booking_to_view(replayed)
     db.refresh(row)
     if vehicle:
         row.vehicle = vehicle
@@ -539,9 +685,20 @@ def _create_staff_inspection_booking(
                 detail="Рабочая зона не найдена",
             )
         work_zone_id = zone.id
+    early = _dedup_check_before_create(
+        db,
+        org_id,
+        payload,
+        client_id=client_id,
+        phone=phone,
+        name=payload.name,
+    )
+    if early is not None:
+        return _booking_to_view(early)
     row = InspectionBooking(
         organization_id=org_id,
         client_id=client_id,
+        client_request_id=payload.client_request_id,
         garage_vehicle_id=vehicle.id if vehicle else None,
         name=payload.name.strip(),
         phone=phone,
@@ -562,7 +719,9 @@ def _create_staff_inspection_booking(
         notes=notes,
     )
     db.add(row)
-    db.commit()
+    replayed = _commit_inspection_booking(db, org_id, payload.client_request_id)
+    if replayed is not None:
+        return _booking_to_view(replayed)
     db.refresh(row)
     if vehicle:
         row.vehicle = vehicle

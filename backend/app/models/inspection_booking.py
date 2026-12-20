@@ -22,6 +22,7 @@ class InspectionBooking(Base):
         index=True,
     )
     legacy_repair_booking_id = Column(Integer, nullable=True, unique=True, index=True)
+    client_request_id = Column(String(64), nullable=True, index=True)
     name = Column(String(120), nullable=False)
     phone = Column(String(32), nullable=True)
     preferred_date = Column(Date, nullable=False)

@@ -39,6 +39,7 @@ from app.db.schema_patches import (
     ensure_inspection_bookings_preferred_time_column,
     ensure_inspection_bookings_vehicle_columns,
     ensure_inspection_bookings_phone_nullable,
+    ensure_inspection_booking_dedup_columns,
     ensure_repair_orders_vehicle_nullable,
     ensure_autoservice_clients_table,
     ensure_autoservice_clients_requisites_columns,
@@ -327,6 +328,7 @@ try:
     ensure_inspection_bookings_preferred_time_column()
     ensure_inspection_bookings_vehicle_columns()
     ensure_inspection_bookings_phone_nullable()
+    ensure_inspection_booking_dedup_columns()
     ensure_autoservice_clients_table()
     ensure_autoservice_clients_requisites_columns()
     ensure_autoservice_tariff_applications_table()

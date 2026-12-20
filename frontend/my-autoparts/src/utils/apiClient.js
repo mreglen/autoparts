@@ -412,7 +412,12 @@ export const apiRequest = async (endpoint, options = {}, retryCount = 0) => {
         }
         const errorData = await response.json().catch(() => ({}));
         const msg = formatApiDetail(errorData.detail) || `HTTP ${response.status}: ${response.statusText}`;
-        throw new Error(msg);
+        const error = new Error(msg);
+        // Структурный detail ({code, message, ...}) нужен вызывающему коду —
+        // например, 409 duplicate_booking с id существующей записи.
+        error.status = response.status;
+        error.data = errorData;
+        throw error;
     }
 
     registerApiSuccess();

@@ -1,13 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Check, ChevronDown } from "lucide-react-native";
 
-import { createBooking } from "../api/bookings";
+import { createBooking, isDuplicateBookingError } from "../api/bookings";
 import { describeError } from "../api/errors";
 import { fetchWorkZones } from "../api/orders";
 import {
   Button,
+  ConfirmDialog,
   DatePickerField,
   DetailHeader,
   Screen,
@@ -18,6 +19,7 @@ import {
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
+import { newRequestId } from "../utils/requestId";
 import { AppText as Text } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "BookingNew">;
@@ -43,6 +45,11 @@ export function BookingFormScreen({ navigation, route }: Props) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [zoneSheet, setZoneSheet] = useState(false);
+  const [dupPrompt, setDupPrompt] = useState<string | null>(null);
+  // Идемпотентность: ключ живёт с экземпляром формы — ретраи сети/двойной тап
+  // не создают дубли; ref-гард — от второго вызова до применения setBusy.
+  const requestIdRef = useRef(newRequestId());
+  const busyRef = useRef(false);
 
   const zoneTitle =
     zoneId == null
@@ -69,6 +76,12 @@ export function BookingFormScreen({ navigation, route }: Props) {
       setError("Время в формате ЧЧ:ММ");
       return;
     }
+    void send(false);
+  };
+
+  const send = async (allowDuplicate: boolean) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       await createBooking({
@@ -80,12 +93,22 @@ export function BookingFormScreen({ navigation, route }: Props) {
         vehicle_model: model.trim() || undefined,
         work_zone_id: zoneId,
         notes: notes.trim() || undefined,
+        client_request_id: requestIdRef.current,
+        allow_duplicate: allowDuplicate || undefined,
       });
       show("Запись создана", "success");
       navigation.goBack();
     } catch (e) {
-      setError(describeError(e));
+      if (isDuplicateBookingError(e)) {
+        // Новый ключ: иначе повтор с allow_duplicate попадёт под тот же
+        // request_id и backend вернёт первую запись вместо дубля.
+        requestIdRef.current = newRequestId();
+        setDupPrompt(describeError(e));
+      } else {
+        setError(describeError(e));
+      }
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -207,6 +230,18 @@ export function BookingFormScreen({ navigation, route }: Props) {
           />
         </View>
       </View>
+
+      <ConfirmDialog
+        visible={dupPrompt !== null}
+        title="Запись уже существует"
+        message={dupPrompt ?? ""}
+        confirmLabel="Создать дубликат"
+        onConfirm={() => {
+          setDupPrompt(null);
+          void send(true);
+        }}
+        onCancel={() => setDupPrompt(null)}
+      />
 
       <Sheet
         visible={zoneSheet}

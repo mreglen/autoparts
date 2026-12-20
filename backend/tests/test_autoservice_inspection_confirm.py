@@ -34,6 +34,8 @@ def _payload():
 class StaffBookingCreateTests(unittest.TestCase):
     def _create(self, can_confirm):
         db = MagicMock()
+        # Дедуп-поиск (_find_booking_duplicate): нет существующих заявок.
+        db.query.return_value.filter.return_value.order_by.return_value.first.return_value = None
         user = MagicMock()
         user.id = 5
         user.is_admin = False

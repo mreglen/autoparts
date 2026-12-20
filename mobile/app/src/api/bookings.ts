@@ -1,4 +1,5 @@
 import { apiSend } from "./client";
+import { ApiError } from "./errors";
 import { cachedGet, invalidateEntities } from "../offline";
 
 export type BookingStatus = "new" | "confirmed" | "processed" | "cancelled";
@@ -110,6 +111,19 @@ export interface BookingCreatePayload {
   vehicle_model?: string;
   work_zone_id?: number | null;
   notes?: string;
+  /** Ключ идемпотентности: повтор с тем же id вернёт уже созданную заявку. */
+  client_request_id?: string;
+  /** Пропустить проверку дублей (пользователь подтвердил «создать дубликат»). */
+  allow_duplicate?: boolean;
+}
+
+/** Ошибка 409 от backend-проверки дублей: такая запись уже существует. */
+export function isDuplicateBookingError(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 409 &&
+    error.code === "duplicate_booking"
+  );
 }
 
 export async function createBooking(

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import PageAmbientBackground from '../../components/PageAmbientBackground/PageAmbientBackground';
@@ -15,6 +15,7 @@ import { apiAxios, apiAxiosUnauth, apiRequest } from '../../utils/apiClient';
 import { formatPhoneInput, validatePhone } from '../../utils/contactValidation';
 import PhoneInput from '../../components/UI/PhoneInput';
 import { buildAutoserviceSeo, PageSeoHelmet } from '../../utils/pageSeo';
+import { newRequestId } from '../../utils/requestId';
 
 const inputClass =
   'mt-1.5 block w-full rounded-xl border border-gray-200 bg-gray-50/80 px-3.5 py-3 text-base text-gray-900 shadow-inner transition placeholder:text-gray-400 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 disabled:opacity-60';
@@ -92,6 +93,11 @@ export default function AutoservicePublicPage() {
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [dupConflict, setDupConflict] = useState(null);
+  // Идемпотентность: ключ живёт с экземпляром формы — авто-ретраи axios
+  // (таймаут/5xx) и двойной сабмит не плодят заявки на backend.
+  const requestIdRef = useRef(newRequestId());
+  const allowDuplicateRef = useRef(false);
 
   const [meLoading, setMeLoading] = useState(false);
   const [isClient, setIsClient] = useState(false);
@@ -177,6 +183,8 @@ export default function AutoservicePublicPage() {
         name: trimmedName,
         phone,
         preferred_date: preferredDate,
+        client_request_id: requestIdRef.current,
+        allow_duplicate: allowDuplicateRef.current || undefined,
       });
       setSubmitted(true);
       setName('');
@@ -184,9 +192,15 @@ export default function AutoservicePublicPage() {
       setPreferredDate('');
       setAcceptedPersonalData(false);
       setAcceptedPrivacyPolicy(false);
+      requestIdRef.current = newRequestId();
+      allowDuplicateRef.current = false;
     } catch (err) {
       const detail = err?.response?.data?.detail;
-      setError(typeof detail === 'string' ? detail : 'Не удалось отправить заявку');
+      if (err?.response?.status === 409 && detail?.code === 'duplicate_booking') {
+        setDupConflict({ message: detail.message || 'Такая заявка уже существует' });
+      } else {
+        setError(typeof detail === 'string' ? detail : 'Не удалось отправить заявку');
+      }
     } finally {
       setSaving(false);
     }
@@ -596,6 +610,22 @@ export default function AutoservicePublicPage() {
         confirmLabel="Стать клиентом"
         cancelLabel="Отмена"
         loading={becomeSaving}
+      />
+      <ConfirmDialog
+        open={Boolean(dupConflict)}
+        onClose={() => setDupConflict(null)}
+        onConfirm={() => {
+          setDupConflict(null);
+          // Новый ключ: иначе повтор с allow_duplicate попадёт под тот же
+          // request_id и backend вернёт первую заявку вместо дубля.
+          allowDuplicateRef.current = true;
+          requestIdRef.current = newRequestId();
+          handleSubmit({ preventDefault: () => {} });
+        }}
+        title="Заявка уже отправлена"
+        message={dupConflict ? `${dupConflict.message} Отправить ещё одну заявку?` : ''}
+        confirmLabel="Отправить ещё"
+        cancelLabel="Назад"
       />
     </div>
   );

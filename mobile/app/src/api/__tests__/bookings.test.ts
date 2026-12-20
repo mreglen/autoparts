@@ -1,6 +1,12 @@
 import { describe, expect, it, jest } from "@jest/globals";
 
-import { bookingVehicleLabel, type InspectionBooking } from "../bookings";
+import {
+  bookingVehicleLabel,
+  isDuplicateBookingError,
+  type InspectionBooking,
+} from "../bookings";
+import { ApiError } from "../errors";
+import { newRequestId } from "../../utils/requestId";
 
 jest.mock("../client", () => ({ apiSend: jest.fn() }));
 jest.mock("../../offline", () => ({
@@ -58,6 +64,42 @@ describe("bookingVehicleLabel", () => {
     expect(bookingVehicleLabel({ ...base, vehicle: null })).toBe("—");
     expect(bookingVehicleLabel({ ...base, vehicle: { id: 5, make: "" } })).toBe(
       "—",
+    );
+  });
+});
+
+describe("isDuplicateBookingError", () => {
+  it("recognizes 409 with duplicate_booking code", () => {
+    const err = new ApiError(
+      "http",
+      409,
+      "Запись уже существует",
+      "duplicate_booking",
+    );
+    expect(isDuplicateBookingError(err)).toBe(true);
+  });
+
+  it("rejects 409 with another code", () => {
+    const err = new ApiError("http", 409, "Конфликт", "other_conflict");
+    expect(isDuplicateBookingError(err)).toBe(false);
+  });
+
+  it("rejects non-409 ApiError and plain errors", () => {
+    expect(isDuplicateBookingError(new ApiError("http", 500, "boom"))).toBe(
+      false,
+    );
+    expect(isDuplicateBookingError(new Error("409"))).toBe(false);
+    expect(isDuplicateBookingError(null)).toBe(false);
+  });
+});
+
+describe("newRequestId", () => {
+  it("generates unique uuid-shaped keys", () => {
+    const a = newRequestId();
+    const b = newRequestId();
+    expect(a).not.toBe(b);
+    expect(a).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
   });
 });

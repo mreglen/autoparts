@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { PenLine } from "lucide-react-native";
 
+import { isDuplicateBookingError } from "../api/bookings";
 import {
   createClientInspectionBooking,
   fetchGarageVehicles,
@@ -14,6 +15,7 @@ import { describeError } from "../api/errors";
 import {
   Button,
   Chip,
+  ConfirmDialog,
   DatePickerField,
   ListRow,
   Screen,
@@ -23,6 +25,7 @@ import {
 import type { RootStackParamList } from "../navigation/types";
 import { invalidateEntities } from "../offline";
 import { toIsoDate } from "../utils/format";
+import { newRequestId } from "../utils/requestId";
 import { useTheme } from "../theme/useTheme";
 import {
   AppText as Text,
@@ -76,6 +79,11 @@ export function ClientBookingFormScreen({ route, navigation }: Props) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [dupPrompt, setDupPrompt] = useState<string | null>(null);
+  // Идемпотентность: ключ живёт с экземпляром формы — ретраи сети/двойной тап
+  // не создают дубли; ref-гард — от второго вызова до применения setBusy.
+  const requestIdRef = useRef(newRequestId());
+  const busyRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,7 +159,14 @@ export function ClientBookingFormScreen({ route, navigation }: Props) {
       setError("Укажите марку автомобиля или выберите авто из гаража");
       return;
     }
+    void send(false);
+  };
+
+  const send = async (allowDuplicate: boolean) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
+    const useManual = manualVehicle || vehicleId == null;
     try {
       await createClientInspectionBooking({
         organization_id: orgId,
@@ -161,13 +176,23 @@ export function ClientBookingFormScreen({ route, navigation }: Props) {
         vehicle_make: useManual ? make.trim() : undefined,
         vehicle_model: useManual ? model.trim() || undefined : undefined,
         notes: notes.trim() || undefined,
+        client_request_id: requestIdRef.current,
+        allow_duplicate: allowDuplicate || undefined,
       });
       await invalidateEntities(["bookings"]);
       show("Запись отправлена — автосервис подтвердит её", "success");
       navigation.goBack();
     } catch (e) {
-      setError(describeError(e));
+      if (isDuplicateBookingError(e)) {
+        // Новый ключ: иначе повтор с allow_duplicate попадёт под тот же
+        // request_id и backend вернёт первую запись вместо дубля.
+        requestIdRef.current = newRequestId();
+        setDupPrompt(describeError(e));
+      } else {
+        setError(describeError(e));
+      }
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -322,6 +347,18 @@ export function ClientBookingFormScreen({ route, navigation }: Props) {
           loading={busy}
         />
       </View>
+
+      <ConfirmDialog
+        visible={dupPrompt !== null}
+        title="Запись уже существует"
+        message={dupPrompt ?? ""}
+        confirmLabel="Создать дубликат"
+        onConfirm={() => {
+          setDupPrompt(null);
+          void send(true);
+        }}
+        onCancel={() => setDupPrompt(null)}
+      />
     </Screen>
   );
 }
