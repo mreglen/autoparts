@@ -123,7 +123,12 @@ export function BookingDetailScreen({ route, navigation }: Props) {
   const changeStatus = (status: string, label: string) =>
     runAction(`status-${status}`, async () => {
       await patchBooking(id, { status });
-      show(`Статус: ${label.toLowerCase()}`, "success");
+      show(
+        status === "cancelled"
+          ? "Запись отменена"
+          : `Статус: ${label.toLowerCase()}`,
+        "success",
+      );
     });
 
   const openClientChat = async () => {
@@ -386,9 +391,10 @@ export function BookingDetailScreen({ route, navigation }: Props) {
           {NEXT_ACTIONS.filter((a) => allowedActions.includes(a)).map((a) => (
             <Pressable
               key={a.status}
-              onPress={() =>
-                setPendingAction({ status: a.status, label: a.label })
-              }
+              onPress={() => {
+                setActionSheet(false);
+                setPendingAction({ status: a.status, label: a.label });
+              }}
               className="flex-row items-center gap-3 px-3.5"
               style={{
                 minHeight: 50,
@@ -421,8 +427,21 @@ export function BookingDetailScreen({ route, navigation }: Props) {
 
       <ConfirmDialog
         visible={pendingAction !== null}
-        title={pendingAction?.label ?? ""}
-        message="Изменить статус записи?"
+        title={
+          pendingAction?.status === "cancelled"
+            ? "Отменить запись?"
+            : (pendingAction?.label ?? "")
+        }
+        message={
+          pendingAction?.status === "cancelled"
+            ? "Запись будет отменена без возможности восстановления."
+            : "Изменить статус записи?"
+        }
+        confirmLabel={
+          pendingAction?.status === "cancelled"
+            ? "Отменить запись"
+            : "Подтвердить"
+        }
         destructive={pendingAction?.status === "cancelled"}
         onConfirm={() => {
           const action = pendingAction;

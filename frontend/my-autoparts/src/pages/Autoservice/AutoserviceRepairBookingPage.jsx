@@ -166,6 +166,7 @@ export default function AutoserviceRepairBookingPage() {
   const [rowsLoading, setRowsLoading] = useState(false);
   const [rowsError, setRowsError] = useState('');
   const [viewBooking, setViewBooking] = useState(null);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [cancelSaving, setCancelSaving] = useState(false);
   const [chatOpening, setChatOpening] = useState(false);
   const [dupConflict, setDupConflict] = useState(null);
@@ -378,8 +379,10 @@ export default function AutoserviceRepairBookingPage() {
       });
       setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
       setViewBooking(updated);
+      setCancelConfirmOpen(false);
     } catch (err) {
       setRowsError(err?.message || 'Не удалось отменить запись');
+      setCancelConfirmOpen(false);
     } finally {
       setCancelSaving(false);
     }
@@ -598,7 +601,7 @@ export default function AutoserviceRepairBookingPage() {
             {viewBooking && (viewBooking.status === 'new' || viewBooking.status === 'confirmed') ? (
               <button
                 type="button"
-                onClick={handleCancelBooking}
+                onClick={() => setCancelConfirmOpen(true)}
                 disabled={cancelSaving}
                 className={`${btnGhost} text-danger-600`}
               >
@@ -655,6 +658,20 @@ export default function AutoserviceRepairBookingPage() {
           </div>
         ) : null}
       </Modal>
+
+      <ConfirmDialog
+        open={cancelConfirmOpen}
+        onClose={() => {
+          if (!cancelSaving) setCancelConfirmOpen(false);
+        }}
+        onConfirm={handleCancelBooking}
+        title="Отменить запись на осмотр?"
+        message="Запись останется в истории со статусом «Отменена». Автосервис получит уведомление об отмене."
+        confirmLabel="Отменить запись"
+        cancelLabel="Назад"
+        danger
+        loading={cancelSaving}
+      />
 
       <ConfirmDialog
         open={Boolean(dupConflict)}
