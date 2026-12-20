@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { Lock } from "lucide-react-native";
 
 import { canAccessSection } from "../auth/access";
@@ -21,8 +22,21 @@ export function SectionAccessGate({
   children,
 }: SectionAccessGateProps) {
   const { colors } = useTheme();
-  const { user } = useSession();
+  const { status, user } = useSession();
   const codes = usePermissionCodes();
+
+  // Профиль ещё грузится (холодный старт/переход по пушу) — показываем спиннер,
+  // иначе секунду висит ложное «Нет доступа» до прихода user.
+  if (status === "signedIn" && !user) {
+    return (
+      <Screen scroll={false}>
+        <ScreenHeader title={title} />
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator color={colors.brand} />
+        </View>
+      </Screen>
+    );
+  }
 
   if (!canAccessSection(user, codes, section)) {
     return (

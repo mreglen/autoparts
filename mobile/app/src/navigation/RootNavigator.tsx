@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import {
   DarkTheme,
@@ -82,13 +82,9 @@ import {
 } from "../realtime/chatSocket";
 import { navigationRef } from "./navigationRef";
 import { applyPendingDeepLink, linking, stashPendingDeepLink } from "./linking";
-import { navigateFromPush } from "../push/navigation";
+import { navigateFromPush, type PushNavContext } from "../push/navigation";
 import { useWidgetSync } from "../widgets/useWidgetSync";
-import {
-  registerPushToken,
-  subscribePushTaps,
-  unregisterPushToken,
-} from "../push/expoPush";
+import { registerPushToken, unregisterPushToken } from "../push/expoPush";
 import { ClientTabs } from "./ClientTabs";
 import type { RootStackParamList } from "./types";
 
@@ -319,7 +315,8 @@ function Tabs() {
 }
 
 function AppShell() {
-  const { activeRole, rolesReady, canUseStaff } = useAppRole();
+  const { activeRole, rolesReady, canUseStaff, canUseClient, setActiveRole } =
+    useAppRole();
   const { user: sessionUser } = useSession();
   const { colors } = useTheme();
 
@@ -341,37 +338,98 @@ function AppShell() {
 
   useWidgetSync(sessionUser?.id);
 
+  // Тап по push: единая точка входа. Ответ сохраняем в pending, пока не
+  // загружены роли и не смонтирован навигатор (холодный старт из уведомления);
+  // обработанный response потребляем — иначе iOS хранит его и повторные чтения
+  // getLastNotificationResponseAsync навигируют по протухшему тапу.
+  const pendingPushData = useRef<Record<string, unknown> | null>(null);
+  const pendingPushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pushRetryCount = useRef(0);
+  const handledPushIds = useRef(new Set<string>());
+  const pushCtxRef = useRef<PushNavContext>({
+    role: activeRole,
+    canUseStaff,
+    canUseClient,
+    setActiveRole,
+  });
+  const rolesReadyRef = useRef(rolesReady);
+  const applyPendingPushRef = useRef<() => void>(() => {});
+
   useEffect(() => {
-    // Тапы по push: навигация доступна только когда контейнер смонтирован.
-    return subscribePushTaps((route, params) => {
-      if (!navigationRef.isReady()) return;
-      (navigationRef.navigate as (r: string, p?: object) => void)(
-        route,
-        params,
-      );
-    });
+    pushCtxRef.current = {
+      role: activeRole,
+      canUseStaff,
+      canUseClient,
+      setActiveRole,
+    };
+    rolesReadyRef.current = rolesReady;
+  });
+
+  const applyPendingPush = useCallback(() => {
+    if (pendingPushTimer.current) {
+      clearTimeout(pendingPushTimer.current);
+      pendingPushTimer.current = null;
+    }
+    const data = pendingPushData.current;
+    if (!data) return;
+    if (!navigationRef.isReady()) {
+      // Навигатор ещё не поднялся — повторим несколько раз, потом дропаем.
+      if (pushRetryCount.current < 10) {
+        pushRetryCount.current += 1;
+        pendingPushTimer.current = setTimeout(
+          () => applyPendingPushRef.current(),
+          500,
+        );
+      } else {
+        pendingPushData.current = null;
+      }
+      return;
+    }
+    pendingPushData.current = null;
+    pushRetryCount.current = 0;
+    navigateFromPush(data, pushCtxRef.current);
   }, []);
 
-  // Тап по push-уведомлению → нужный экран (+ холодный старт из уведомления).
   useEffect(() => {
-    const sub = Notifications.addNotificationResponseReceivedListener(
-      (response) => {
-        navigateFromPush(
-          response.notification.request.content.data as Record<string, unknown>,
-          activeRole,
-        );
-      },
-    );
-    void Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (response) {
-        navigateFromPush(
-          response.notification.request.content.data as Record<string, unknown>,
-          activeRole,
-        );
+    applyPendingPushRef.current = applyPendingPush;
+  }, [applyPendingPush]);
+
+  const handlePushResponse = useCallback(
+    (response: Notifications.NotificationResponse | null | undefined) => {
+      const data = response?.notification?.request?.content?.data as
+        | Record<string, unknown>
+        | undefined;
+      if (!data) return;
+      const id = response?.notification?.request?.identifier;
+      if (id) {
+        if (handledPushIds.current.has(id)) return;
+        handledPushIds.current.add(id);
       }
+      void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+      pendingPushData.current = data;
+      if (rolesReadyRef.current) {
+        applyPendingPush();
+      } else if (!pendingPushTimer.current) {
+        // Роли зависли (например, офлайн-старт) — применяем с тем, что есть.
+        pendingPushTimer.current = setTimeout(applyPendingPush, 2500);
+      }
+    },
+    [applyPendingPush],
+  );
+
+  useEffect(() => {
+    const sub =
+      Notifications.addNotificationResponseReceivedListener(handlePushResponse);
+    void Notifications.getLastNotificationResponseAsync().then((response) => {
+      if (response) handlePushResponse(response);
     });
     return () => sub.remove();
-  }, [activeRole]);
+  }, [handlePushResponse]);
+
+  // Роли догрузились после холодного старта — применяем отложенную навигацию.
+  useEffect(() => {
+    if (rolesReady) applyPendingPush();
+  }, [rolesReady, applyPendingPush]);
 
   if (!rolesReady && !canUseStaff) {
     return (
