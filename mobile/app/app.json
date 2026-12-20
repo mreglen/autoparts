@@ -2,7 +2,7 @@
   "expo": {
     "name": "SvoiGarazh Autoservice",
     "slug": "sg-autoservice",
-    "version": "1.0.18",
+    "version": "1.0.19",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "sgautoservice",
@@ -64,6 +64,12 @@
       ],
       "expo-sqlite",
       "expo-sharing",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Разрешите доступ к контактам, чтобы быстро подставлять имя и телефон клиента при создании записи."
+        }
+      ],
       "@react-native-community/datetimepicker",
       [
         "expo-notifications",

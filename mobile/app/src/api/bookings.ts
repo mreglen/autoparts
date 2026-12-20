@@ -109,6 +109,10 @@ export interface BookingCreatePayload {
   preferred_time?: string;
   vehicle_make?: string;
   vehicle_model?: string;
+  /** Существующий клиент из справочника (выбор из подсказок/контактов). */
+  client_id?: number | null;
+  /** Автомобиль клиента из гаража (выбор из подсказок). */
+  garage_vehicle_id?: number | null;
   work_zone_id?: number | null;
   notes?: string;
   /** Ключ идемпотентности: повтор с тем же id вернёт уже созданную заявку. */

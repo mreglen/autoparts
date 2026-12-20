@@ -208,6 +208,7 @@ sudo update
 - В приложении проверка идёт при холодном старте (ON_LOAD) + компонент `OtaUpdatePrompt` (`mobile/app/src/components/OtaUpdatePrompt.tsx`) предлагает перезапуск сразу после фоновой загрузки. В dev/Expo Go механизм молчит (гарды на `__DEV__`/`Updates.isEnabled`).
 - Существующий контур версий `/api/mobile/meta` (`shared/app/appUpdate.ts`) остаётся для НАТИВНЫХ force-update (App Store/APK). OTA и этот контур дополняют друг друга, не заменяют.
 - Локальная Windows-сборка APK (`mobile/build-apk.ps1`): перед первой сборкой с expo-updates один раз выполнить `npx expo prebuild` в зеркале `C:\s`, чтобы нативный модуль попал в android-проект.
+- Новые нативные модули, появившиеся в версии N+1, импортируем только lazy `require` в try/catch (паттерн `otaUpdate.ts`/`sentry.ts`, `BookingFormScreen` → `expo-contacts` с 1.0.19) — иначе OTA-бандл падает на старых сборках, где модуля ещё нет. UI-фичу гардим на наличие модуля.
 
 ### 5.5.2 Виджеты-календарь (сотрудники) — добавлено 18.12.2026, версия 1.0.16
 
