@@ -1,6 +1,7 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
 
 import type { ClientBooking, GarageVehicle } from "../api/clientAccount";
+import type { FinanceExpense } from "../api/finance";
 import type { ClientPageRow } from "../api/directory";
 import type { ShopPart, UsedPartListItem } from "../api/partsShop";
 import type { LaximoCategory, VinVehicle } from "../api/laximo";
@@ -38,6 +39,7 @@ export type RootStackParamList = {
   Warehouse: undefined;
   PickupVerify: undefined;
   Finance: undefined;
+  ExpenseForm: { expense?: FinanceExpense } | undefined;
   Reports: undefined;
   Clients: undefined;
   ClientDetail: { client: ClientPageRow };

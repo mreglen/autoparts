@@ -1,29 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
 import { ChevronDown } from "lucide-react-native";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
   createFinanceExpense,
   fetchEmployeePayrollInfo,
   fetchExpenseArticles,
   patchFinanceExpense,
-  type FinanceExpense,
   type FinanceExpenseArticle,
   type EmployeePayrollInfo,
-} from "../../api/finance";
-import { fetchEmployees, type ServiceEmployee } from "../../api/directory";
-import { describeError } from "../../api/errors";
-import { useTheme } from "../../theme/useTheme";
-import { formatMoney, toIsoDate } from "../../utils/format";
-import { DatePickerField, MoneyField, Sheet, useToast } from "../ui";
+} from "../api/finance";
+import { fetchEmployees, type ServiceEmployee } from "../api/directory";
+import { describeError } from "../api/errors";
+import { useTheme } from "../theme/useTheme";
+import { formatMoney, toIsoDate } from "../utils/format";
+import {
+  DatePickerField,
+  MoneyField,
+  Screen,
+  Sheet,
+  useToast,
+} from "../components/ui";
+import type { RootStackParamList } from "../navigation/types";
+import { mergeExpenseArticles } from "../components/finance/expenseArticles";
 import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
-interface ExpenseFormSheetProps {
-  /** null — создание, иначе редактирование существующего расхода. Компонент монтируется при открытии. */
-  initial: FinanceExpense | null;
-  onClose: () => void;
-  onSaved: () => void;
-}
+type Props = NativeStackScreenProps<RootStackParamList, "ExpenseForm">;
 
 function FieldLabel({ children }: { children: string }) {
   const { colors } = useTheme();
@@ -42,16 +45,12 @@ function parseAmount(value: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-const PINNED_ARTICLES = ["Зарплата", "Прочее"];
 const SALARY_ARTICLE_KEY = "зарплата";
 
-export function ExpenseFormSheet({
-  initial,
-  onClose,
-  onSaved,
-}: ExpenseFormSheetProps) {
+export function ExpenseFormScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
   const { show } = useToast();
+  const initial = route.params?.expense ?? null;
   const isEdit = initial != null;
 
   const [articleId, setArticleId] = useState<number | null>(
@@ -149,18 +148,7 @@ export function ExpenseFormSheet({
 
   const amountNumber = useMemo(() => parseAmount(amount), [amount]);
   const amountValid = amountNumber > 0;
-  const mergedArticles = useMemo<{ id: number | null; name: string }[]>(() => {
-    const byName = new Map(
-      articles.map((a) => [a.name.trim().toLowerCase(), a]),
-    );
-    const defaults = PINNED_ARTICLES.map(
-      (name) => byName.get(name.toLowerCase()) ?? { id: null, name },
-    );
-    const rest = articles.filter(
-      (a) => !PINNED_ARTICLES.includes(a.name.trim().toLowerCase()),
-    );
-    return [...defaults, ...rest];
-  }, [articles]);
+  const mergedArticles = useMemo(() => mergeExpenseArticles(articles), [articles]);
   const normalizedSearch = articleSearch.trim().toLowerCase();
   const filteredArticles = useMemo(
     () =>
@@ -205,8 +193,7 @@ export function ExpenseFormSheet({
         });
       }
       show(isEdit ? "Расход обновлён" : "Расход добавлен", "success");
-      onSaved();
-      onClose();
+      navigation.goBack();
     } catch (e) {
       show(describeError(e), "error");
     } finally {
@@ -217,11 +204,7 @@ export function ExpenseFormSheet({
   const today = useMemo(() => new Date(), []);
 
   return (
-    <Sheet
-      visible
-      title={isEdit ? "Редактировать расход" : "Новый расход"}
-      onClose={onClose}
-    >
+    <Screen underHeader>
       <View className="gap-3">
         <View>
           <FieldLabel>Статья расхода</FieldLabel>
@@ -265,6 +248,7 @@ export function ExpenseFormSheet({
               value={expenseDate}
               onChange={setExpenseDate}
               maximumDate={today}
+              calendarInline
             />
           </View>
         </View>
@@ -349,7 +333,7 @@ export function ExpenseFormSheet({
 
         <View className="mt-1 flex-row gap-2">
           <Pressable
-            onPress={onClose}
+            onPress={() => navigation.goBack()}
             disabled={saving}
             className="flex-1 items-center rounded-xl py-3"
             style={{ backgroundColor: colors.surfaceSubtle }}
@@ -497,7 +481,7 @@ export function ExpenseFormSheet({
           ) : null}
         </ScrollView>
       </Sheet>
-    </Sheet>
+    </Screen>
   );
 }
 

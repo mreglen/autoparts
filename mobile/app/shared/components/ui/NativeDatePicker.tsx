@@ -7,6 +7,9 @@ import DateTimePicker, {
 import { useTheme } from "../../theme/useTheme";
 import { AppText as Text } from "./index";
 
+// MinuteInterval в @react-native-community/datetimepicker не экспортируется.
+type MinuteInterval = 1 | 2 | 3 | 4 | 5 | 6 | 10 | 12 | 15 | 20 | 30;
+
 interface NativeDatePickerProps {
   visible: boolean;
   value: Date;
@@ -15,6 +18,8 @@ interface NativeDatePickerProps {
   minimumDate?: Date;
   maximumDate?: Date;
   minuteInterval?: number;
+  /** iOS: сетка календаря (inline) вместо барабанчиков. Только mode="date". */
+  calendarInline?: boolean;
   onChange: (date: Date) => void;
   onClose: () => void;
 }
@@ -25,6 +30,7 @@ function IosDatePickerSheet({
   minimumDate,
   maximumDate,
   minuteInterval,
+  calendarInline,
   onConfirm,
   onCancel,
 }: {
@@ -33,11 +39,13 @@ function IosDatePickerSheet({
   minimumDate?: Date;
   maximumDate?: Date;
   minuteInterval?: number;
+  calendarInline?: boolean;
   onConfirm: (date: Date) => void;
   onCancel: () => void;
 }) {
   const { colors } = useTheme();
   const [draft, setDraft] = useState(initialValue);
+  const inline = calendarInline && mode === "date";
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
@@ -53,13 +61,13 @@ function IosDatePickerSheet({
         <DateTimePicker
           value={draft}
           mode={mode}
-          display="spinner"
+          display={inline ? "inline" : "spinner"}
           themeVariant="light"
           locale="ru-RU"
-          style={{ width: "100%", height: 180 }}
+          style={inline ? { alignSelf: "center" } : { width: "100%", height: 180 }}
           minimumDate={minimumDate}
           maximumDate={maximumDate}
-          minuteInterval={minuteInterval}
+          minuteInterval={minuteInterval as MinuteInterval}
           onChange={(_event: DateTimePickerEvent, date?: Date) => {
             if (date) setDraft(date);
           }}
@@ -96,6 +104,7 @@ export function NativeDatePicker({
   minimumDate,
   maximumDate,
   minuteInterval,
+  calendarInline,
   onChange,
   onClose,
 }: NativeDatePickerProps) {
@@ -109,6 +118,7 @@ export function NativeDatePicker({
         minimumDate={minimumDate}
         maximumDate={maximumDate}
         minuteInterval={minuteInterval}
+        calendarInline={calendarInline}
         onConfirm={(date) => {
           onChange(date);
           onClose();

@@ -15,7 +15,7 @@ import {
   Download,
   Phone,
 } from "lucide-react-native";
-import { useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import {
@@ -40,7 +40,6 @@ import { canAccessSection } from "../auth/access";
 import { usePermissionCodes } from "../auth/permissions";
 import { useSession } from "../auth/session";
 import { describeError } from "../api/errors";
-import { ExpenseFormSheet } from "../components/finance/ExpenseFormSheet";
 import {
   Button,
   Chip,
@@ -257,10 +256,6 @@ export function FinanceScreen() {
   );
   const [confirmDeleteExpense, setConfirmDeleteExpense] = useState(false);
   const [deletingExpense, setDeletingExpense] = useState(false);
-  const [expenseForm, setExpenseForm] = useState<{
-    open: boolean;
-    initial: FinanceExpense | null;
-  }>({ open: false, initial: null });
 
   const debtOffsetRef = useRef(0);
 
@@ -312,6 +307,16 @@ export function FinanceScreen() {
     const t = setTimeout(() => void load(), 0);
     return () => clearTimeout(t);
   }, [load]);
+
+  // Перезагрузка при возврате на экран — после сохранения расхода в
+  // ExpenseForm. Отслеживаем переход focus false→true, чтобы не делать
+  // двойной fetch при смене фильтров (load меняет идентичность от deps).
+  const isFocused = useIsFocused();
+  const wasFocusedRef = useRef(true);
+  useEffect(() => {
+    if (isFocused && !wasFocusedRef.current) void load(true);
+    wasFocusedRef.current = isFocused;
+  }, [isFocused, load]);
 
   const openOrder = useCallback(
     (orderId: number) => {
@@ -981,7 +986,7 @@ export function FinanceScreen() {
         <View className="pt-1">
           <Button
             title="Новый расход"
-            onPress={() => setExpenseForm({ open: true, initial: null })}
+            onPress={() => navigation.navigate("ExpenseForm")}
             style={{ minHeight: 46 }}
           />
         </View>
@@ -1120,8 +1125,10 @@ export function FinanceScreen() {
                 <Button
                   title="Редактировать"
                   onPress={() => {
-                    setExpenseForm({ open: true, initial: expenseDetail });
                     setExpenseDetail(null);
+                    navigation.navigate("ExpenseForm", {
+                      expense: expenseDetail,
+                    });
                   }}
                 />
                 <Button
@@ -1135,15 +1142,6 @@ export function FinanceScreen() {
           </View>
         ) : null}
       </Sheet>
-
-      {/* Форма расхода */}
-      {expenseForm.open ? (
-        <ExpenseFormSheet
-          initial={expenseForm.initial}
-          onClose={() => setExpenseForm({ open: false, initial: null })}
-          onSaved={() => void load(true)}
-        />
-      ) : null}
 
       <ConfirmDialog
         visible={confirmCancelReceipt}

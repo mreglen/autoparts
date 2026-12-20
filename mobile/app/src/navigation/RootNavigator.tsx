@@ -71,6 +71,7 @@ import { EmployeeDetailScreen } from "../screens/EmployeeDetailScreen";
 import { ContractorDetailScreen } from "../screens/ContractorDetailScreen";
 import { ContractorsScreen } from "../screens/ContractorsScreen";
 import { ExpenseArticlesScreen } from "../screens/ExpenseArticlesScreen";
+import { ExpenseFormScreen } from "../screens/ExpenseFormScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
 import { useTheme } from "../theme/useTheme";
 import { SideBar, TabBar } from "@sg/shared/components/ui";
@@ -174,6 +175,11 @@ const ExpenseArticlesAccessScreen = withSectionAccess(
   ExpenseArticlesScreen,
   "expense-articles",
   "Статьи расходов",
+);
+const ExpenseFormAccessScreen = withSectionAccess(
+  ExpenseFormScreen,
+  "finance",
+  "Расход",
 );
 const SettingsAccessScreen = withSectionAccess(
   SettingsScreen,
@@ -572,6 +578,15 @@ export function RootNavigator() {
                 name="ExpenseArticles"
                 component={ExpenseArticlesAccessScreen}
                 options={{ title: "Статьи расходов" }}
+              />
+              <Stack.Screen
+                name="ExpenseForm"
+                component={ExpenseFormAccessScreen}
+                options={({ route }) => ({
+                  title: route.params?.expense
+                    ? "Редактирование расхода"
+                    : "Новый расход",
+                })}
               />
               <Stack.Screen
                 name="Settings"
