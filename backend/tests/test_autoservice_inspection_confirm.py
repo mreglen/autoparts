@@ -39,28 +39,73 @@ class StaffBookingCreateTests(unittest.TestCase):
         user = MagicMock()
         user.id = 5
         user.is_admin = False
+        background = MagicMock()
         with patch(
             f"{MOD}.has_autoservice_permission", return_value=can_confirm
         ), patch(
-            f"{MOD}.notify_inspection_booking_client"
-        ) as notify, patch(
             f"{MOD}._booking_to_view", side_effect=lambda r: r
-        ), patch(f"{MOD}.log_autoservice"):
+        ):
             row = inspections_router._create_staff_inspection_booking(
-                _payload(), db, user, "ORG1"
+                _payload(), db, user, "ORG1", background
             )
-        return row, notify
+        return row, background
 
     def test_without_confirm_permission_booking_stays_new(self):
-        row, notify = self._create(can_confirm=False)
+        row, background = self._create(can_confirm=False)
         self.assertEqual(row.status, "new")
         self.assertEqual(row.source, "staff")
-        notify.assert_not_called()
+        background.add_task.assert_called_once()
 
     def test_with_confirm_permission_booking_confirmed(self):
-        row, notify = self._create(can_confirm=True)
+        row, background = self._create(can_confirm=True)
         self.assertEqual(row.status, "confirmed")
-        notify.assert_called_once()
+        background.add_task.assert_called_once()
+        args = background.add_task.call_args.args
+        self.assertEqual(args[0], inspections_router._run_booking_side_effects)
+        self.assertEqual(args[2:], ("staff", 5))
+
+
+class BookingSideEffectsTests(unittest.TestCase):
+    def _run(self, status, source, notify_staff_exc=None):
+        db = MagicMock()
+        row = MagicMock()
+        row.id = 10
+        row.status = status
+        db.query.return_value.options.return_value.filter.return_value.first.return_value = row
+        with patch(f"{MOD}.SessionLocal", return_value=db), patch(
+            f"{MOD}.notify_new_inspection_booking", side_effect=notify_staff_exc
+        ) as notify_staff, patch(
+            f"{MOD}.notify_inspection_booking_client"
+        ) as notify_client, patch(f"{MOD}.request_org_sync") as sync, patch(
+            f"{MOD}.log_autoservice"
+        ) as audit, patch(f"{MOD}.inspection_booking_label", return_value="x"):
+            inspections_router._run_booking_side_effects(10, source, 5)
+        return db, notify_staff, notify_client, sync, audit
+
+    def test_staff_confirmed_notifies_client(self):
+        db, notify_staff, notify_client, sync, audit = self._run("confirmed", "staff")
+        notify_client.assert_called_once()
+        self.assertEqual(notify_client.call_args.args[2], "confirmed")
+        self.assertEqual(notify_staff.call_args.kwargs["exclude_user_id"], 5)
+        sync.assert_called_once()
+        audit.assert_called_once()
+        db.close.assert_called_once()
+
+    def test_staff_new_does_not_notify_client(self):
+        _, _, notify_client, _, _ = self._run("new", "staff")
+        notify_client.assert_not_called()
+
+    def test_client_source_sends_accepted(self):
+        _, _, notify_client, _, _ = self._run("new", "client")
+        self.assertEqual(notify_client.call_args.args[2], "accepted")
+
+    def test_failing_step_does_not_stop_others_or_raise(self):
+        db, _, _, sync, audit = self._run(
+            "new", "staff", notify_staff_exc=RuntimeError("smtp down")
+        )
+        sync.assert_called_once()
+        audit.assert_called_once()
+        db.close.assert_called_once()
 
 
 class LegacyStaffRepairBookingTests(unittest.TestCase):

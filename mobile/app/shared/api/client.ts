@@ -88,9 +88,13 @@ function buildUrl(path: string): string {
   return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-async function rawFetch(path: string, init: RequestInit): Promise<Response> {
+async function rawFetch(
+  path: string,
+  init: RequestInit,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(buildUrl(path), { ...init, signal: controller.signal });
   } catch (error) {
@@ -109,6 +113,8 @@ export interface ApiRequestOptions {
   form?: Record<string, string>;
   auth?: boolean;
   retryOnUnauthorized?: boolean;
+  /** Переопределяет REQUEST_TIMEOUT_MS для медленных мутаций. */
+  timeoutMs?: number;
 }
 
 async function request<T>(
@@ -135,7 +141,7 @@ async function request<T>(
 
   let response: Response;
   try {
-    response = await rawFetch(path, { method, headers, body });
+    response = await rawFetch(path, { method, headers, body }, options.timeoutMs);
   } catch (error) {
     if (method === "GET" && attempt < GET_RETRY_LIMIT) {
       await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));

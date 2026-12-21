@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { BookUser, Check, ChevronDown } from "lucide-react-native";
 
 import { createBooking, isDuplicateBookingError } from "../api/bookings";
-import { describeError } from "../api/errors";
+import { ApiError, describeError } from "../api/errors";
 import {
   fetchClientsPage,
   type ClientPageRow,
@@ -248,6 +248,12 @@ export function BookingFormScreen({ navigation, route }: Props) {
         requestIdRef.current = newRequestId();
         setDupPrompt(describeError(e));
       } else {
+        // Однозначный отказ сервера (валидация и т.п.): запись не создана, поля
+        // могут измениться — нужен новый ключ. При таймауте/обрыве ключ оставляем:
+        // запись могла создаться, повтор вернёт её же, а не дубль.
+        if (e instanceof ApiError && e.kind === "http" && e.status < 500) {
+          requestIdRef.current = newRequestId();
+        }
         setError(describeError(e));
       }
     } finally {

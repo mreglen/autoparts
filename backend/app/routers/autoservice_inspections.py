@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import logging
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.auth import get_current_user, get_current_user_optional
-from app.db.database import get_db
+from app.db.database import SessionLocal, get_db
 from app.models.autoservice_client import AutoserviceClient
 from app.models.autoservice_work_zone import AutoserviceWorkZone
 from app.models.garage_vehicle import GarageVehicle
@@ -53,6 +55,8 @@ from app.services.autoservice_notifications import (
 )
 
 router = APIRouter(tags=["Autoservice inspections"])
+
+logger = logging.getLogger(__name__)
 
 VALID_STATUSES = frozenset({"new", "confirmed", "processed", "cancelled"})
 
@@ -147,6 +151,84 @@ def _commit_inspection_booking(
             raise
         return existing
     return None
+
+
+_SIDE_EFFECT_SUMMARIES = {
+    "staff": "Создана запись на осмотр",
+    "client": "Заявка на осмотр от клиента",
+    "site": "Заявка на осмотр с сайта",
+}
+
+
+def _run_booking_side_effects(
+    booking_id: int, source: str, actor_user_id: int | None
+) -> None:
+    """Всё, что не нужно для ответа клиенту, после commit: push/email-уведомления
+    (синхронные при недоступном Celery и по 0.4 c на получателя), CalDAV-синк и
+    аудит. Выполняется в фоне со своей сессией и никогда не падает наружу —
+    иначе медленный/упавший побочный эффект превращал уже созданную запись
+    в таймаут или 500 на устройстве."""
+    db = SessionLocal()
+    try:
+        row = (
+            db.query(InspectionBooking)
+            .options(
+                joinedload(InspectionBooking.vehicle),
+                joinedload(InspectionBooking.organization),
+            )
+            .filter(InspectionBooking.id == booking_id)
+            .first()
+        )
+        if row is None:
+            return
+        actor = db.get(User, actor_user_id) if actor_user_id else None
+
+        def step(label: str, fn) -> None:
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                db.rollback()
+                logger.exception(
+                    "Inspection booking %s: side effect '%s' failed", booking_id, label
+                )
+
+        step(
+            "notify_staff",
+            lambda: notify_new_inspection_booking(
+                db,
+                row,
+                exclude_user_id=actor_user_id if source == "staff" else None,
+            ),
+        )
+        if source == "staff":
+            if row.status == "confirmed":
+                step(
+                    "notify_client",
+                    lambda: notify_inspection_booking_client(db, row, "confirmed"),
+                )
+        else:
+            step(
+                "notify_client",
+                lambda: notify_inspection_booking_client(db, row, "accepted"),
+            )
+        step("caldav_sync", lambda: request_org_sync(row.organization_id))
+        step(
+            "audit",
+            lambda: log_autoservice(
+                db,
+                event_type="inspection_booking_created",
+                summary=f"{_SIDE_EFFECT_SUMMARIES[source]}: {inspection_booking_label(row)}",
+                user=actor,
+                organization_id=row.organization_id,
+                entity_type="inspection_booking",
+                entity_id=row.id,
+                details={"source": source, "status": row.status, "phone": row.phone},
+            ),
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("Inspection booking %s: side effects failed", booking_id)
+    finally:
+        db.close()
 
 
 def _dedup_check_before_create(
@@ -266,6 +348,7 @@ def _booking_to_view(row: InspectionBooking) -> InspectionBookingView:
 )
 def create_public_inspection_booking(
     payload: InspectionBookingPublicCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_current_user_optional),
 ):
@@ -296,18 +379,11 @@ def create_public_inspection_booking(
     if replayed is not None:
         return _booking_to_view(replayed)
     db.refresh(row)
-    notify_new_inspection_booking(db, row)
-    notify_inspection_booking_client(db, row, "accepted")
-    request_org_sync(org_id)
-    log_autoservice(
-        db,
-        event_type="inspection_booking_created",
-        summary=f"Заявка на осмотр с сайта: {inspection_booking_label(row)}",
-        user=current_user,
-        organization_id=org_id,
-        entity_type="inspection_booking",
-        entity_id=row.id,
-        details={"source": "site", "status": row.status, "phone": row.phone},
+    background_tasks.add_task(
+        _run_booking_side_effects,
+        row.id,
+        "site",
+        current_user.id if current_user else None,
     )
     return _booking_to_view(row)
 
@@ -399,6 +475,7 @@ def list_my_inspection_bookings(
 )
 def create_client_inspection_booking(
     payload: InspectionBookingClientCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -456,18 +533,8 @@ def create_client_inspection_booking(
     db.refresh(row)
     if vehicle:
         row.vehicle = vehicle
-    notify_new_inspection_booking(db, row)
-    notify_inspection_booking_client(db, row, "accepted")
-    request_org_sync(row.organization_id)
-    log_autoservice(
-        db,
-        event_type="inspection_booking_created",
-        summary=f"Заявка на осмотр от клиента: {inspection_booking_label(row)}",
-        user=current_user,
-        organization_id=row.organization_id,
-        entity_type="inspection_booking",
-        entity_id=row.id,
-        details={"source": "client", "status": row.status, "phone": row.phone},
+    background_tasks.add_task(
+        _run_booking_side_effects, row.id, "client", current_user.id
     )
     return _booking_to_view(row)
 
@@ -626,6 +693,7 @@ def _create_staff_inspection_booking(
     db: Session,
     current_user: User | None,
     org_id: str,
+    background_tasks: BackgroundTasks,
 ):
     raw_phone = (payload.phone or "").strip()
     phone = _normalize_phone_or_400(raw_phone) if raw_phone else None
@@ -725,19 +793,11 @@ def _create_staff_inspection_booking(
     db.refresh(row)
     if vehicle:
         row.vehicle = vehicle
-    notify_new_inspection_booking(db, row, exclude_user_id=current_user.id)
-    if row.status == "confirmed":
-        notify_inspection_booking_client(db, row, "confirmed")
-    request_org_sync(row.organization_id)
-    log_autoservice(
-        db,
-        event_type="inspection_booking_created",
-        summary=f"Создана запись на осмотр: {inspection_booking_label(row)}",
-        user=current_user,
-        organization_id=row.organization_id,
-        entity_type="inspection_booking",
-        entity_id=row.id,
-        details={"source": "staff", "status": row.status, "phone": row.phone},
+    background_tasks.add_task(
+        _run_booking_side_effects,
+        row.id,
+        "staff",
+        current_user.id if current_user else None,
     )
     return _booking_to_view(row)
 
@@ -749,11 +809,14 @@ def _create_staff_inspection_booking(
 )
 def create_staff_inspection_booking(
     payload: InspectionBookingStaffCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     org_id = require_autoservice_permission(db, current_user, AUTOSERVICE_PERMISSION_INSPECTIONS)
-    return _create_staff_inspection_booking(payload, db, current_user, org_id)
+    return _create_staff_inspection_booking(
+        payload, db, current_user, org_id, background_tasks
+    )
 
 
 @router.patch(

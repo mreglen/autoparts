@@ -184,7 +184,7 @@ class StaffCreateDedupTests(unittest.TestCase):
 
         with patch(f"{MOD}._booking_to_view", side_effect=lambda r: r):
             row = inspections_router._create_staff_inspection_booking(
-                _payload(client_request_id="req-1"), db, user, "ORG1"
+                _payload(client_request_id="req-1"), db, user, "ORG1", MagicMock()
             )
 
         self.assertIs(row, existing)

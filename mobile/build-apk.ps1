@@ -41,7 +41,14 @@ if ($Bump) {
 
 if (-not $SkipSync) {
     Write-Host "==> Синхронизация исходников в $BuildDir"
-    robocopy $appDir $BuildDir /MIR /XD node_modules android .expo dist web-build /XF *.log /NFL /NDL /NJH /NJS | Out-Null
+    # Исключаем только корневые каталоги (по полному пути): имя "android" без пути
+    # выкинуло бы и src/widgets/android с кодом виджетов.
+    $xd = @()
+    foreach ($d in "node_modules", "android", ".expo", "dist", "web-build") {
+        $xd += (Join-Path $appDir $d)
+        $xd += (Join-Path $BuildDir $d)
+    }
+    robocopy $appDir $BuildDir /MIR /XD $xd /XF *.log /NFL /NDL /NJH /NJS | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed: $LASTEXITCODE" }
 }
 
@@ -103,6 +110,11 @@ if ($gradle -match "versionCode\s+(\d+)") {
     if ($gradle -match 'versionName\s+"([^"]+)"' -and $Matches[1] -ne $version) {
         $targetCode = $code + 1
         $needCode = $true
+    }
+    # после свежего prebuild versionCode = 1 — берём не меньше major*10000+minor*100+patch
+    if ($version -match '^(\d+)\.(\d+)\.(\d+)') {
+        $derived = [int]$Matches[1] * 10000 + [int]$Matches[2] * 100 + [int]$Matches[3]
+        if ($targetCode -lt $derived) { $targetCode = $derived }
     }
     $newGradle = $gradle -replace 'versionCode\s+\d+', "versionCode $targetCode"
     $newGradle = $newGradle -replace 'versionName\s+"[^"]+"', ('versionName "' + $version + '"')

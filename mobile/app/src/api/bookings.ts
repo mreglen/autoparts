@@ -130,14 +130,49 @@ export function isDuplicateBookingError(error: unknown): boolean {
   );
 }
 
+const CREATE_TIMEOUT_MS = 30000;
+const CREATE_RETRY_LIMIT = 2;
+
+/** Результат неизвестен (запись могла создаться): ретрай безопасен только
+ *  благодаря client_request_id — backend вернёт уже созданную заявку. */
+function isAmbiguousCreateError(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  return (
+    error.kind === "timeout" ||
+    error.kind === "network" ||
+    error.status === 502 ||
+    error.status === 503 ||
+    error.status === 504
+  );
+}
+
 export async function createBooking(
   payload: BookingCreatePayload,
 ): Promise<InspectionBooking> {
-  const row = await apiSend<InspectionBooking>(
-    "POST",
-    "/autoservice/inspection-bookings",
-    { body: payload },
-  );
-  await invalidateEntities(["bookings", "planner", "dashboard"]);
+  const canRetry = Boolean(payload.client_request_id);
+  let row: InspectionBooking | undefined;
+  for (let attempt = 0; row === undefined; attempt++) {
+    try {
+      row = await apiSend<InspectionBooking>(
+        "POST",
+        "/autoservice/inspection-bookings",
+        { body: payload, timeoutMs: CREATE_TIMEOUT_MS },
+      );
+    } catch (error) {
+      if (
+        !canRetry ||
+        attempt >= CREATE_RETRY_LIMIT ||
+        !isAmbiguousCreateError(error)
+      ) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)));
+    }
+  }
+  try {
+    await invalidateEntities(["bookings", "planner", "dashboard"]);
+  } catch {
+    /* запись уже создана — сбой очистки кэша не должен показываться как ошибка */
+  }
   return row;
 }

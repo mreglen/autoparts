@@ -1,14 +1,26 @@
-import { describe, expect, it, jest } from "@jest/globals";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+} from "@jest/globals";
 
 import {
   bookingVehicleLabel,
+  createBooking,
   isDuplicateBookingError,
   type InspectionBooking,
 } from "../bookings";
+import { apiSend } from "../client";
 import { ApiError } from "../errors";
 import { newRequestId } from "../../utils/requestId";
 
 jest.mock("../client", () => ({ apiSend: jest.fn() }));
+const mockedSend = apiSend as unknown as jest.Mock<
+  (...args: unknown[]) => Promise<unknown>
+>;
 jest.mock("../../offline", () => ({
   cachedGet: jest.fn(),
   invalidateEntities: jest.fn(),
@@ -90,6 +102,53 @@ describe("isDuplicateBookingError", () => {
     );
     expect(isDuplicateBookingError(new Error("409"))).toBe(false);
     expect(isDuplicateBookingError(null)).toBe(false);
+  });
+});
+
+describe("createBooking", () => {
+  const payload = {
+    name: "Клиент",
+    preferred_date: "2026-12-19",
+    client_request_id: "req-1",
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    mockedSend.mockReset();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("retries timeout with the same request id and returns the booking", async () => {
+    mockedSend
+      .mockRejectedValueOnce(new ApiError("timeout", 0, null))
+      .mockResolvedValueOnce({ ...base, id: 7 });
+    const promise = createBooking(payload);
+    await jest.advanceTimersByTimeAsync(2000);
+    await expect(promise).resolves.toMatchObject({ id: 7 });
+    expect(mockedSend).toHaveBeenCalledTimes(2);
+    for (const call of mockedSend.mock.calls) {
+      expect(
+        (call[2] as { body: { client_request_id: string } }).body
+          .client_request_id,
+      ).toBe("req-1");
+    }
+  });
+
+  it("does not retry definitive http errors", async () => {
+    mockedSend.mockRejectedValueOnce(new ApiError("http", 400, "Клиент не найден"));
+    await expect(createBooking(payload)).rejects.toThrow("Клиент не найден");
+    expect(mockedSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives up after retry limit", async () => {
+    mockedSend.mockRejectedValue(new ApiError("network", 0, null));
+    const promise = createBooking(payload);
+    const assertion = expect(promise).rejects.toBeInstanceOf(ApiError);
+    await jest.advanceTimersByTimeAsync(10000);
+    await assertion;
+    expect(mockedSend).toHaveBeenCalledTimes(3);
   });
 });
 

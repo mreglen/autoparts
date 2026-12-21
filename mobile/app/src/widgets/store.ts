@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { ExtensionStorage } from "@bacons/apple-targets";
+import type { ExtensionStorage as ExtensionStorageType } from "@bacons/apple-targets";
 
 import { dropKey, readJson, writeJson } from "@sg/shared/storage/kv";
 import {
@@ -12,7 +12,18 @@ import {
   type WidgetViewState,
 } from "./model";
 
-const iosStorage = new ExtensionStorage(IOS_APP_GROUP);
+type IosExt = typeof ExtensionStorageType;
+let iosExt: { cls: IosExt; storage: ExtensionStorageType } | null = null;
+
+function ios() {
+  if (!iosExt) {
+    // Нативный модуль нужен только на iOS — на Android (headless JS виджетов) не трогаем.
+    const cls = (require("@bacons/apple-targets") as { ExtensionStorage: IosExt })
+      .ExtensionStorage;
+    iosExt = { cls, storage: new cls(IOS_APP_GROUP) };
+  }
+  return iosExt;
+}
 
 export async function readSnapshot(): Promise<WidgetSnapshot> {
   const snap = await readJson<WidgetSnapshot | null>(WIDGET_SNAPSHOT_KEY, null);
@@ -27,17 +38,19 @@ export async function readSnapshot(): Promise<WidgetSnapshot> {
 export async function writeSnapshot(snapshot: WidgetSnapshot): Promise<void> {
   await writeJson(WIDGET_SNAPSHOT_KEY, snapshot);
   if (Platform.OS === "ios") {
-    iosStorage.set(WIDGET_SNAPSHOT_KEY, JSON.stringify(snapshot));
-    ExtensionStorage.reloadWidget();
+    const { cls, storage } = ios();
+    storage.set(WIDGET_SNAPSHOT_KEY, JSON.stringify(snapshot));
+    cls.reloadWidget();
   }
 }
 
 export async function clearSnapshot(): Promise<void> {
   await dropKey(WIDGET_SNAPSHOT_KEY);
   if (Platform.OS === "ios") {
-    iosStorage.remove(WIDGET_SNAPSHOT_KEY);
-    iosStorage.remove(WIDGET_STATE_KEY);
-    ExtensionStorage.reloadWidget();
+    const { cls, storage } = ios();
+    storage.remove(WIDGET_SNAPSHOT_KEY);
+    storage.remove(WIDGET_STATE_KEY);
+    cls.reloadWidget();
   }
 }
 
