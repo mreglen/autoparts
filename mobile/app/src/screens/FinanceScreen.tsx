@@ -37,6 +37,10 @@ import {
   type PaymentMethod,
 } from "../api/finance";
 import { canAccessSection } from "../auth/access";
+import {
+  canonicalExpenseArticleName,
+  PINNED_EXPENSE_ARTICLES,
+} from "../components/finance/expenseArticles";
 import { usePermissionCodes } from "../auth/permissions";
 import { useSession } from "../auth/session";
 import { describeError } from "../api/errors";
@@ -79,7 +83,21 @@ const METHOD_OPTIONS: { id: ReceiptMethodFilter; label: string }[] = [
   { id: "bank", label: "Расчётный счёт" },
 ];
 
-const EXPENSE_PINNED_ARTICLES = ["Зарплата", "Прочее"];
+const EXPENSE_SALARY_ARTICLE = PINNED_EXPENSE_ARTICLES[0];
+
+/** Отображаемый ярлык расхода: «Зарплата» и salary без статьи → «Заработная плата». */
+function expenseLabel(e: {
+  type?: string | null;
+  type_label?: string | null;
+  article_name?: string | null;
+}): string {
+  return canonicalExpenseArticleName(
+    e.article_name ||
+      (e.type === "salary" ? EXPENSE_SALARY_ARTICLE : e.type_label) ||
+      e.type ||
+      "",
+  );
+}
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "receipts", label: "Поступления" },
@@ -132,8 +150,8 @@ function sanitizeFinanceFilters(
   const expenseTypeRaw = value?.expenseType;
   const expenseType =
     typeof expenseTypeRaw === "string" && expenseTypeRaw
-      ? expenseTypeRaw === "salary"
-        ? "Зарплата"
+      ? expenseTypeRaw === "salary" || expenseTypeRaw === "Зарплата"
+        ? EXPENSE_SALARY_ARTICLE
         : expenseTypeRaw === "other"
           ? "Прочее"
           : expenseTypeRaw
@@ -436,20 +454,20 @@ export function FinanceScreen() {
   const expenseArticleOptions = useMemo(() => {
     const labels = new Map<string, string>();
     const add = (raw?: string | null) => {
-      const label = (raw ?? "").trim();
+      const label = canonicalExpenseArticleName(raw);
       if (label) labels.set(label.toLowerCase(), label);
     };
-    EXPENSE_PINNED_ARTICLES.forEach(add);
+    PINNED_EXPENSE_ARTICLES.forEach(add);
     expenseArticles.forEach((a) => add(a.name));
-    expenseItems.forEach((row) => add(row.article_name || row.type_label));
-    const pinned = EXPENSE_PINNED_ARTICLES.map((name) => ({
+    expenseItems.forEach((row) => add(expenseLabel(row)));
+    const pinned = PINNED_EXPENSE_ARTICLES.map((name) => ({
       id: name,
       label: name,
     }));
     const rest = [...labels.entries()]
       .filter(
         ([key]) =>
-          !EXPENSE_PINNED_ARTICLES.some((p) => p.toLowerCase() === key),
+          !PINNED_EXPENSE_ARTICLES.some((p) => p.toLowerCase() === key),
       )
       .map(([, label]) => label)
       .sort((a, b) => a.localeCompare(b, "ru"))
@@ -467,10 +485,10 @@ export function FinanceScreen() {
     const byArticle =
       expenseArticleFilter === "all"
         ? expenseItems
-        : expenseItems.filter((e) =>
-            (e.article_name || e.type_label || e.type || "")
-              .trim()
-              .toLowerCase() === expenseArticleFilter.toLowerCase(),
+        : expenseItems.filter(
+            (e) =>
+              expenseLabel(e).toLowerCase() ===
+              expenseArticleFilter.toLowerCase(),
           );
     if (!listQ) return byArticle;
     return byArticle.filter((e) =>
@@ -866,7 +884,7 @@ export function FinanceScreen() {
                       }}
                       numberOfLines={1}
                     >
-                      {e.article_name || e.type_label || e.type}
+                      {expenseLabel(e)}
                     </Text>
                     <Text
                       className="mt-0.5"
@@ -1099,9 +1117,7 @@ export function FinanceScreen() {
         {expenseDetail ? (
           <View className="gap-2">
             <FinanceField label="Статья расхода">
-              {expenseDetail.article_name ||
-                expenseDetail.type_label ||
-                expenseDetail.type}
+              {expenseLabel(expenseDetail)}
             </FinanceField>
             <FinanceField label="Сумма">
               {formatMoney(expenseDetail.amount)}
@@ -1162,7 +1178,7 @@ export function FinanceScreen() {
         title="Удалить расход?"
         message={
           expenseDetail
-            ? `Расход «${expenseDetail.article_name || expenseDetail.type_label}» на сумму ${formatMoney(expenseDetail.amount)} будет удалён.`
+            ? `Расход «${expenseLabel(expenseDetail)}» на сумму ${formatMoney(expenseDetail.amount)} будет удалён.`
             : ""
         }
         confirmLabel="Удалить"

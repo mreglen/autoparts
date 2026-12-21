@@ -23,7 +23,11 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
-import { mergeExpenseArticles } from "../components/finance/expenseArticles";
+import {
+  canonicalExpenseArticleName,
+  mergeExpenseArticles,
+  SALARY_ARTICLE_NAMES,
+} from "../components/finance/expenseArticles";
 import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 
 type Props = NativeStackScreenProps<RootStackParamList, "ExpenseForm">;
@@ -45,7 +49,8 @@ function parseAmount(value: string): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-const SALARY_ARTICLE_KEY = "зарплата";
+// «зарплата» (легаси) и «заработная плата» — обе ведут в salary-расход.
+const SALARY_KEYS = new Set(SALARY_ARTICLE_NAMES);
 
 export function ExpenseFormScreen({ route, navigation }: Props) {
   const { colors } = useTheme();
@@ -90,8 +95,7 @@ export function ExpenseFormScreen({ route, navigation }: Props) {
       ? (articles.find((a) => a.id === articleId)?.name ?? articleName)
       : articleName
   ).trim();
-  const isSalaryArticle =
-    resolvedArticleName.toLowerCase() === SALARY_ARTICLE_KEY;
+  const isSalaryArticle = SALARY_KEYS.has(resolvedArticleName.toLowerCase());
   const isSalary = isEdit ? initial.type === "salary" : isSalaryArticle;
   const showEmployee = isSalary;
   const payrollLoading = payrollLoadingKey === payrollKey;
@@ -149,7 +153,11 @@ export function ExpenseFormScreen({ route, navigation }: Props) {
   const amountNumber = useMemo(() => parseAmount(amount), [amount]);
   const amountValid = amountNumber > 0;
   const mergedArticles = useMemo(() => mergeExpenseArticles(articles), [articles]);
-  const normalizedSearch = articleSearch.trim().toLowerCase();
+  // «зарплата» в поиске → «заработная плата»: pinned-статья находится,
+  // дубль-статья через «Использовать» не создаётся.
+  const normalizedSearch = canonicalExpenseArticleName(
+    articleSearch,
+  ).toLowerCase();
   const filteredArticles = useMemo(
     () =>
       mergedArticles.filter((a) =>
@@ -227,7 +235,8 @@ export function ExpenseFormScreen({ route, navigation }: Props) {
               style={{ color: resolvedArticleName ? colors.ink : colors.inkFaint }}
               numberOfLines={1}
             >
-              {resolvedArticleName || "Выберите статью"}
+              {canonicalExpenseArticleName(resolvedArticleName) ||
+                "Выберите статью"}
             </Text>
             <ChevronDown size={18} color={colors.inkMuted} />
           </Pressable>
@@ -400,7 +409,9 @@ export function ExpenseFormScreen({ route, navigation }: Props) {
             <Pressable
               onPress={() => {
                 setArticleId(null);
-                setArticleName(articleSearch.trim());
+                setArticleName(
+                  canonicalExpenseArticleName(articleSearch.trim()),
+                );
                 setArticleSheetOpen(false);
               }}
               className="mb-2 rounded-xl p-3"
@@ -410,7 +421,7 @@ export function ExpenseFormScreen({ route, navigation }: Props) {
                 className="text-sm font-medium"
                 style={{ color: colors.brand }}
               >
-                Использовать «{articleSearch.trim()}»
+                Использовать «{canonicalExpenseArticleName(articleSearch)}»
               </Text>
             </Pressable>
           ) : null}
