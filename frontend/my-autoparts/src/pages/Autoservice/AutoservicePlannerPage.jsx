@@ -147,7 +147,7 @@ function plannerItemMobileTimeLabel(item, dayIso) {
 }
 
 function plannerItemKey(item) {
-  return `${item.kind || 'order'}-${item.id}`;
+  return `${item.kind || 'order'}${item.kind === 'inspection' && item.order_id != null ? '-order' : ''}-${item.id}`;
 }
 
 function formatDayHeader(isoDate) {
@@ -1208,11 +1208,11 @@ export default function AutoservicePlannerPage() {
   }, [pendingFocusKey, loading, highlight]);
 
   const handlePlannerItemClick = (item) => {
-    if (item?.kind === 'inspection') {
+    if (item?.kind === 'inspection' && item.order_id == null) {
       setViewInspection(item);
       return;
     }
-    openOrderView(item.id);
+    openOrderView(item.order_id ?? item.id);
   };
 
   const openOrderView = async (orderId) => {

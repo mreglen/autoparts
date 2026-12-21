@@ -150,6 +150,7 @@ export default function InspectionBookingAddModal({
   // двойной клик не создают дубли; при «создать дубликат» ключ обновляется.
   const requestIdRef = useRef(newRequestId());
   const allowDuplicateRef = useRef(false);
+  const submittingRef = useRef(false);
   const vehicleFromListRef = useRef(false);
   const isEdit = Boolean(initialBooking?.id);
   const initialName = (isEdit ? initialBooking.name : '') || '';
@@ -447,6 +448,16 @@ export default function InspectionBookingAddModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    try {
+      await submitBooking();
+    } finally {
+      submittingRef.current = false;
+    }
+  };
+
+  const submitBooking = async () => {
     if (isEdit && Date.now() - editStartedAtRef.current < 500) return;
     setError(null);
     setPhoneError('');

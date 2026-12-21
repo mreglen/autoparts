@@ -62,22 +62,3 @@ def planner_inspection_item(row: InspectionBooking) -> PlannerRepairOrder:
     )
 
 
-def planner_order_inspection_item(row: RepairOrder) -> PlannerRepairOrder:
-    """«Дата записи на осмотр» внутри заказ-наряда — отдельный блок в планировщике."""
-    return PlannerRepairOrder(
-        id=row.id,
-        kind="inspection",
-        order_id=row.id,
-        order_number="Осмотр",
-        client_id=row.client_id,
-        client_name=row.client.name if row.client else "—",
-        client_phone=display_client_phone(row.client.phone) if row.client else "",
-        vehicle=planner_vehicle_label(row.vehicle),
-        status=row.status,
-        scheduled_at=row.inspection_scheduled_at,
-        scheduled_end_at=None,
-        vehicle_make=row.vehicle.make if row.vehicle else None,
-        vehicle_model=row.vehicle.model if row.vehicle else None,
-        work_zone_id=row.work_zone_id,
-        work_zone_name=row.work_zone.name if row.work_zone else None,
-    )

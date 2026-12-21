@@ -137,7 +137,7 @@ function tvBarStyle(item) {
 }
 
 function tvItemKey(item) {
-  return `${item.kind || 'order'}-${item.id}`;
+  return `${item.kind || 'order'}${item.kind === 'inspection' && item.order_id != null ? '-order' : ''}-${item.id}`;
 }
 
 function formatDayHeader(isoDate) {
@@ -534,14 +534,14 @@ export default function AutoservicePlannerTVPage() {
 
   const openItem = useCallback(async (item) => {
     if (!item) return;
-    if (item.kind === 'inspection') {
+    if (item.kind === 'inspection' && item.order_id == null) {
       setViewInspection(item);
       return;
     }
     setViewOrderLoading(true);
     setViewOrder(null);
     try {
-      const data = await apiRequest(`/autoservice/repair-orders/${item.id}`);
+      const data = await apiRequest(`/autoservice/repair-orders/${item.order_id ?? item.id}`);
       setViewOrder(data);
     } catch {
       setError('Не удалось загрузить заказ-наряд');
