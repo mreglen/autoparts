@@ -21,7 +21,7 @@ import {
   updateNotificationPreferences,
   type NotificationPrefs,
 } from "../api/profile";
-import { APP_VERSION } from "../app/appIdentity";
+import { APP_BUILD, APP_VERSION } from "../app/appIdentity";
 import { APK_UPDATE_SUPPORTED, requestUpdateCheck } from "../app/appUpdate";
 import { canAccessSection } from "../auth/access";
 import { useSession } from "../auth/session";
@@ -450,7 +450,8 @@ export function SettingsScreen() {
                   className="mt-0.5"
                   style={{ color: colors.inkMuted, fontSize: 12 }}
                 >
-                  Версия {APP_VERSION}
+                  Версия: {APP_VERSION}
+                  {APP_BUILD ? ` (build ${APP_BUILD})` : ""}
                 </Text>
               </View>
               {APK_UPDATE_SUPPORTED ? (

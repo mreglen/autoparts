@@ -9,6 +9,9 @@ export { appleModelName };
 
 export const APP_VERSION: string = Constants.expoConfig?.version ?? "0.0.0";
 
+// Номер сборки: CFBundleVersion на iOS, versionCode на Android. В dev может быть null.
+export const APP_BUILD: string | null = Constants.nativeBuildVersion ?? null;
+
 /** Slug приложения из app.json («sg-autoservice» / «sg-seller») — идентификатор
  *  приложения для backend'а и для выбора meta/лейаутов. */
 export const APP_ID: string = Constants.expoConfig?.slug ?? "unknown";
