@@ -19,21 +19,38 @@ export interface ContactLike {
   lastName?: string | null;
   name?: string | null;
   phoneNumbers?: { number?: string | null }[] | null;
+  // Поля деталей нового API expo-contacts (Contact.getDetails).
+  givenName?: string | null;
+  familyName?: string | null;
+  fullName?: string | null;
+  phones?: { number?: string | null }[] | null;
 }
 
-/** Читаемое имя контакта: Имя Фамилия → name → null. */
+/** Читаемое имя контакта: Имя Фамилия → name → fullName → null. */
 export function contactDisplayName(contact?: ContactLike | null): string | null {
   if (!contact) return null;
-  const full = [contact.firstName, contact.lastName]
+  const full = [
+    contact.firstName ?? contact.givenName,
+    contact.lastName ?? contact.familyName,
+  ]
     .filter((s) => s && s.trim())
     .join(" ")
     .trim();
-  return full || (contact.name?.trim() ?? "") || null;
+  return (
+    full ||
+    (contact.name?.trim() ?? "") ||
+    (contact.fullName?.trim() ?? "") ||
+    null
+  );
 }
 
 /** Первый номер контакта с цифрами; null если телефона нет. */
 export function pickContactPhone(contact?: ContactLike | null): string | null {
-  for (const p of contact?.phoneNumbers ?? []) {
+  const numbers = [
+    ...(contact?.phoneNumbers ?? []),
+    ...(contact?.phones ?? []),
+  ];
+  for (const p of numbers) {
     if (phoneDigits(p?.number)) return (p?.number ?? "").trim();
   }
   return null;

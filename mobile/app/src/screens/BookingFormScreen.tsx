@@ -166,14 +166,19 @@ export function BookingFormScreen({ navigation, route }: Props) {
     setContactBusy(true);
     try {
       const perm = await Contacts.requestPermissionsAsync();
-      if (!perm.granted) {
+      // iOS 18+: «ограниченный» доступ — пикер всё равно можно показать.
+      if (!perm.granted && perm.accessPrivileges !== "limited") {
         setContactPermDenied(true);
         return;
       }
-      const contact = (await Contacts.presentContactPickerAsync()) as
-        | ContactLike
-        | undefined;
-      if (!contact) return;
+      const picked = await Contacts.Contact.presentPicker();
+      if (!picked) return;
+      const contact: ContactLike = await picked.getDetails([
+        Contacts.ContactField.FULL_NAME,
+        Contacts.ContactField.GIVEN_NAME,
+        Contacts.ContactField.FAMILY_NAME,
+        Contacts.ContactField.PHONES,
+      ]);
       const contactPhone = pickContactPhone(contact);
       if (!contactPhone) {
         show("У контакта нет номера телефона", "error");
@@ -196,7 +201,8 @@ export function BookingFormScreen({ navigation, route }: Props) {
       } catch {
         /* проверка дубля не критична */
       }
-    } catch {
+    } catch (e) {
+      console.warn("[booking] contact picker failed:", e);
       show("Не удалось открыть контакты", "error");
     } finally {
       setContactBusy(false);
