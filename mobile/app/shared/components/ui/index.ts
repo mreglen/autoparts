@@ -1,4 +1,10 @@
 export { Screen } from "./Screen";
+export {
+  FieldNavProvider,
+  FieldNavContext,
+  useFieldNavInput,
+  useKeyboardReveal,
+} from "./FieldNav";
 export { AppText, AppTextInput } from "./AppText";
 export { Button } from "./Button";
 export { Card } from "./Card";

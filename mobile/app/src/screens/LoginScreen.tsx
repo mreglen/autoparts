@@ -6,7 +6,13 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { describeError } from "../api/errors";
 import { useSession } from "../auth/session";
-import { Button, TextField, useToast } from "../components/ui";
+import {
+  Button,
+  FieldNavProvider,
+  TextField,
+  useKeyboardReveal,
+  useToast,
+} from "../components/ui";
 import { useTheme } from "../theme/useTheme";
 import { AppText as Text } from "@sg/shared/components/ui";
 
@@ -24,6 +30,7 @@ export function LoginScreen() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { scrollRef, onScroll: trackScroll, reveal } = useKeyboardReveal();
 
   // Сохранённый логин подставляем, пока пользователь не начал вводить сам.
   const effectiveLogin = loginEdited ? login : login || lastLogin;
@@ -129,122 +136,128 @@ export function LoginScreen() {
         className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View
-            className="px-6 py-6"
-            style={{
-              marginTop: -48,
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.line,
-              borderRadius: 28,
-            }}
+        <FieldNavProvider onReveal={reveal}>
+          <ScrollView
+            ref={scrollRef}
+            className="flex-1"
+            contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32 }}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            scrollEventThrottle={16}
+            onScroll={trackScroll}
           >
-            <Text
+            <View
+              className="px-6 py-6"
               style={{
-                color: colors.ink,
-                fontSize: 21,
-                lineHeight: 28,
-                fontWeight: "800",
+                marginTop: -48,
+                backgroundColor: colors.surface,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 28,
               }}
             >
-              Вход в аккаунт
-            </Text>
-            {notice ? (
-              <View
-                className="mt-4 px-4 py-3"
+              <Text
                 style={{
-                  backgroundColor: colors.warningSoft,
-                  borderRadius: 14,
+                  color: colors.ink,
+                  fontSize: 21,
+                  lineHeight: 28,
+                  fontWeight: "800",
                 }}
               >
-                <Text
+                Вход в аккаунт
+              </Text>
+              {notice ? (
+                <View
+                  className="mt-4 px-4 py-3"
                   style={{
-                    color: colors.warning,
+                    backgroundColor: colors.warningSoft,
+                    borderRadius: 14,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: colors.warning,
+                      fontSize: 12.5,
+                      lineHeight: 17,
+                      fontWeight: "500",
+                    }}
+                  >
+                    {NOTICE_TEXT[notice]}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View className="mt-5 gap-4">
+                <TextField
+                  label="Email или телефон"
+                  value={effectiveLogin}
+                  onChangeText={(text) => {
+                    setLoginEdited(true);
+                    setLogin(text);
+                    if (notice) clearNotice();
+                  }}
+                  placeholder="example@mail.ru"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  keyboardType="email-address"
+                  editable={!busy}
+                />
+                <TextField
+                  label="Пароль"
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="Введите пароль"
+                  secureTextEntry
+                  editable={!busy}
+                  onSubmitEditing={submit}
+                  returnKeyType="go"
+                />
+              </View>
+
+              {error ? (
+                <Text
+                  className="mt-3"
+                  style={{
+                    color: colors.danger,
                     fontSize: 12.5,
                     lineHeight: 17,
                     fontWeight: "500",
                   }}
                 >
-                  {NOTICE_TEXT[notice]}
+                  {error}
+                </Text>
+              ) : null}
+
+              <View className="mt-5">
+                <Button
+                  title={busy ? "Вход…" : "Войти"}
+                  onPress={submit}
+                  loading={busy}
+                  style={{ minHeight: 52 }}
+                />
+              </View>
+
+              <View className="mt-4 flex-row items-center justify-between">
+                <Text
+                  onPress={() =>
+                    show(
+                      "Сброс пароля выполняет администратор автосервиса",
+                      "info",
+                    )
+                  }
+                  style={{
+                    color: colors.brand,
+                    fontSize: 12.5,
+                    lineHeight: 17,
+                    fontWeight: "700",
+                  }}
+                >
+                  Забыли пароль?
                 </Text>
               </View>
-            ) : null}
-
-            <View className="mt-5 gap-4">
-              <TextField
-                label="Email или телефон"
-                value={effectiveLogin}
-                onChangeText={(text) => {
-                  setLoginEdited(true);
-                  setLogin(text);
-                  if (notice) clearNotice();
-                }}
-                placeholder="example@mail.ru"
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                editable={!busy}
-              />
-              <TextField
-                label="Пароль"
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Введите пароль"
-                secureTextEntry
-                editable={!busy}
-                onSubmitEditing={submit}
-                returnKeyType="go"
-              />
             </View>
-
-            {error ? (
-              <Text
-                className="mt-3"
-                style={{
-                  color: colors.danger,
-                  fontSize: 12.5,
-                  lineHeight: 17,
-                  fontWeight: "500",
-                }}
-              >
-                {error}
-              </Text>
-            ) : null}
-
-            <View className="mt-5">
-              <Button
-                title={busy ? "Вход…" : "Войти"}
-                onPress={submit}
-                loading={busy}
-                style={{ minHeight: 52 }}
-              />
-            </View>
-
-            <View className="mt-4 flex-row items-center justify-between">
-              <Text
-                onPress={() =>
-                  show(
-                    "Сброс пароля выполняет администратор автосервиса",
-                    "info",
-                  )
-                }
-                style={{
-                  color: colors.brand,
-                  fontSize: 12.5,
-                  lineHeight: 17,
-                  fontWeight: "700",
-                }}
-              >
-                Забыли пароль?
-              </Text>
-            </View>
-          </View>
-        </ScrollView>
+          </ScrollView>
+        </FieldNavProvider>
       </KeyboardAvoidingView>
     </View>
   );

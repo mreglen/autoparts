@@ -1,7 +1,17 @@
 /* eslint-disable react-hooks/immutability, react-hooks/set-state-in-effect, react-hooks/refs, react-hooks/exhaustive-deps -- Reanimated shared values и синхронизация sheet с visible/keyboard требуют императивных присваиваний */
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, useWindowDimensions, View } from "react-native";
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   useAnimatedStyle,
@@ -13,6 +23,7 @@ import Animated, {
 import { useTheme } from "../../theme/useTheme";
 import { useIsTablet } from "../../utils/useIsTablet";
 import { AppText as Text } from "./index";
+import { FieldNavProvider, useKeyboardReveal } from "./FieldNav";
 
 interface SheetProps {
   visible: boolean;
@@ -36,6 +47,7 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
 
   const windowHeight = useWindowDimensions().height;
   const maxHeight = windowHeight - insets.top - 24;
+  const { scrollRef, onScroll: trackScroll, reveal } = useKeyboardReveal();
   const collapsedOffset = Math.max(0, sheetHeight - PEEK_HEIGHT);
 
   const panResponder = PanResponder.create({
@@ -46,7 +58,10 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
     },
     onPanResponderMove: (_, gs) => {
       const next = panStart.current + gs.dy;
-      translateY.value = Math.max(0, Math.min(next, collapsedOffset || maxHeight));
+      translateY.value = Math.max(
+        0,
+        Math.min(next, collapsedOffset || maxHeight),
+      );
     },
     onPanResponderRelease: (_, gs) => {
       if (gs.dy < -SNAP_THRESHOLD) {
@@ -156,12 +171,21 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
               {title}
             </Text>
           ) : null}
-          <ScrollView
-            style={{ flexGrow: 0 }}
-            keyboardShouldPersistTaps="handled"
-          >
-            {children}
-          </ScrollView>
+          {/* Свой провайдер: шторка — отдельное окно (Modal), поля внутри
+              ведут навигацию между собой; панель iOS липнет к клавиатуре,
+              на Android поднимается на её высоту. */}
+          <FieldNavProvider modal onReveal={reveal}>
+            <ScrollView
+              ref={scrollRef}
+              style={{ flexGrow: 0 }}
+              keyboardShouldPersistTaps="handled"
+              automaticallyAdjustKeyboardInsets
+              scrollEventThrottle={16}
+              onScroll={trackScroll}
+            >
+              {children}
+            </ScrollView>
+          </FieldNavProvider>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>

@@ -12,6 +12,7 @@ import { HeaderHeightContext } from "@react-navigation/elements";
 
 import { useTheme } from "../../theme/useTheme";
 import { spacing } from "../../theme/tokens";
+import { FieldNavProvider, useKeyboardReveal } from "./FieldNav";
 
 // Экран по Penpot: фон #f4f7fa (background), контентные отступы 20px по краям.
 // Карточки белые поверх фона.
@@ -36,17 +37,19 @@ export function Screen({
   refreshing = false,
   plain = false,
   underHeader = false,
+  onScroll,
   ...rest
 }: ScreenProps) {
   const { colors } = useTheme();
+  const { scrollRef, onScroll: trackScroll, reveal } = useKeyboardReveal();
   // JS-стек предоставляет высоту шапки через контекст — тоже считаем,
   // что экран под шапкой (для native-stack проп передаётся явно).
   const headerHeight = useContext(HeaderHeightContext);
   const insetTop =
-    !underHeader &&
-    !(typeof headerHeight === "number" && headerHeight > 0);
+    !underHeader && !(typeof headerHeight === "number" && headerHeight > 0);
   const body = scroll ? (
     <ScrollView
+      ref={scrollRef}
       className="flex-1"
       style={{ flex: 1 }}
       contentContainerStyle={[
@@ -54,6 +57,13 @@ export function Screen({
         contentContainerStyle,
       ]}
       keyboardShouldPersistTaps="handled"
+      // iOS: под клавиатуру добавляется inset — нижние поля можно выкрутить наверх.
+      automaticallyAdjustKeyboardInsets
+      scrollEventThrottle={16}
+      onScroll={(e) => {
+        trackScroll(e);
+        onScroll?.(e);
+      }}
       refreshControl={
         onRefresh ? (
           <RefreshControl
@@ -87,19 +97,19 @@ export function Screen({
       }}
       // underHeader-экраны — стековые, без таб-бара: нижний inset (домашний
       // индикатор) нужен, иначе зафиксированные кнопки уходят под край экрана.
-      edges={
-        insetTop
-          ? ["top", "left", "right"]
-          : ["left", "right", "bottom"]
-      }
+      edges={insetTop ? ["top", "left", "right"] : ["left", "right", "bottom"]}
     >
       {/* iOS: при появлении клавиатуры сжимаем вьюпорт, поля не уходят под неё.
-          На Android работает windowSoftInputMode=adjustResize. */}
+          На Android работает windowSoftInputMode=adjustResize.
+          FieldNavProvider даёт панель «пред/след поле + свернуть» и досролл
+          до поля, если клавиатура его перекрыла. */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
-        {body}
+        <FieldNavProvider onReveal={scroll ? reveal : undefined}>
+          {body}
+        </FieldNavProvider>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

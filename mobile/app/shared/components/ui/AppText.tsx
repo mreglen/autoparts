@@ -11,6 +11,7 @@ import {
   fontFamilyForWeight,
   styleFontWeight,
 } from "../../theme/fonts";
+import { useFieldNavInput } from "./FieldNav";
 
 export type AppTextProps = TextProps;
 
@@ -47,13 +48,35 @@ export type AppTextInputProps = TextInputProps;
 export const AppTextInput = forwardRef<
   React.ComponentRef<typeof RNTextInput>,
   AppTextInputProps
->(function AppTextInput({ style, className, ...rest }, ref) {
+>(function AppTextInput(
+  {
+    style,
+    className,
+    editable,
+    inputAccessoryViewID,
+    onFocus,
+    onBlur,
+    ...rest
+  },
+  ref,
+) {
   const fontFamily = resolveFontFamily(style, className);
+  const nav = useFieldNavInput(ref, editable !== false);
   return (
     <RNTextInput
-      ref={ref}
+      ref={nav.ref}
       className={className}
       style={fontFamily ? [style, { fontFamily }] : style}
+      editable={editable}
+      inputAccessoryViewID={inputAccessoryViewID ?? nav.inputAccessoryViewID}
+      onFocus={(e) => {
+        nav.onFocus();
+        onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        nav.onBlur();
+        onBlur?.(e);
+      }}
       {...rest}
     />
   );
