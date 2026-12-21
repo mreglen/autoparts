@@ -1,5 +1,7 @@
 import { useContext, type ReactNode } from "react";
 import {
+  KeyboardAvoidingView,
+  Platform,
   RefreshControl,
   ScrollView,
   View,
@@ -91,7 +93,14 @@ export function Screen({
           : ["left", "right", "bottom"]
       }
     >
-      {body}
+      {/* iOS: при появлении клавиатуры сжимаем вьюпорт, поля не уходят под неё.
+          На Android работает windowSoftInputMode=adjustResize. */}
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        {body}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
