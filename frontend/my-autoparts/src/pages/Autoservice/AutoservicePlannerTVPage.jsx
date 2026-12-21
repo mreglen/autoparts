@@ -174,7 +174,10 @@ function formatMoney(value) {
 }
 
 function tvItemTimeLabel(item) {
-  if (item?.kind === 'inspection') return item.preferred_time?.slice(0, 5) || '—';
+  if (item?.kind === 'inspection') {
+    const time = item.preferred_time?.slice(0, 5);
+    return time ? `Осмотр · ${time}` : 'Осмотр';
+  }
   const start = parseWallClockDate(item?.scheduled_at);
   if (!start) return '—';
   const end = plannerItemEndDate(item);
