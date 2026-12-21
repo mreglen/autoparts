@@ -38,6 +38,10 @@ export interface ThemeColors {
   lineSoft: string;
   success: string;
   successSoft: string;
+  successStrong: string;
+  /** Статус «Выполнен» — sky-500 как на сайте (bg-sky-500). */
+  sky: string;
+  skySoft: string;
   warning: string;
   warningSoft: string;
   danger: string;
@@ -63,6 +67,9 @@ const light: ThemeColors = {
   lineSoft: palette.line.soft,
   success: palette.success[600],
   successSoft: palette.success[50],
+  successStrong: palette.success[700],
+  sky: "#0ea5e9",
+  skySoft: "#e0f2fe",
   warning: palette.warning[600],
   warningSoft: palette.warning[50],
   danger: palette.danger[600],
@@ -91,6 +98,9 @@ const dark: ThemeColors = {
   lineSoft: "#141d2c",
   success: "#34d399",
   successSoft: "#052e22",
+  successStrong: "#059669",
+  sky: "#38bdf8",
+  skySoft: "#0c4a6e",
   warning: "#fbbf24",
   warningSoft: "#3b2506",
   danger: "#f87171",

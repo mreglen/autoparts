@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   PanResponder,
   Pressable,
@@ -18,6 +18,10 @@ import {
 } from "../api/planner";
 import { describeError } from "../api/errors";
 import { bookingStatusLabel } from "../api/bookings";
+import {
+  bookingStatusColor,
+  orderStatusColor,
+} from "../utils/orderStatusColors";
 import {
   Button,
   Chip,
@@ -92,25 +96,21 @@ function itemMatches(item: PlannerItem, q: string): boolean {
   return hay.includes(q);
 }
 
-// Цвет блока в карточке зоны по Ops-макету:
-// осмотр — акцентный оранжевый, в работе — синий, выполнен — зелёный,
-// ожидание/новая — янтарный, остальное — серый.
+// Цвет блока в карточке зоны — по статусу, как в веб-планировщике:
+// осмотр — зелёный (обработана — тёмно-зелёный), в работе — синий,
+// выполнен — голубой, ожидание — янтарный, отмена/закрыт — серый.
 function blockTone(colors: ReturnType<typeof useTheme>["colors"], item: PlannerItem): string {
-  if (item.kind === "inspection") return colors.accent;
-  switch (normalizeOrderStatus(item.status)) {
-    case "in_progress":
-      return colors.brand;
-    case "done":
-    case "completed":
-      return colors.success;
-    case "pending":
-    case "review":
-      return colors.warning;
-    case "cancelled":
-      return colors.danger;
-    default:
-      return colors.inkMuted;
+  if (item.kind === "inspection" && !item.order_id) {
+    return bookingStatusColor(colors, item.status);
   }
+  return orderStatusColor(colors, item.status);
+}
+
+function itemCancelled(item: PlannerItem): boolean {
+  const status = (item.status ?? "").toLowerCase();
+  return item.kind === "inspection" && !item.order_id
+    ? status === "cancelled"
+    : normalizeOrderStatus(item.status) === "cancelled";
 }
 
 function itemStatusLabel(item: PlannerItem): string {
@@ -244,8 +244,8 @@ export function PlannerScreen() {
 
   // Свайпы влево/вправо по области дня — предыдущий/следующий день;
   // на границах недели selectedDate сам переносит weekStart на соседнюю.
-  const swipeResponder = useRef(
-    PanResponder.create({
+  const swipeResponder = useMemo(
+    () => PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, gs) =>
         Math.abs(gs.dx) > 24 && Math.abs(gs.dx) > Math.abs(gs.dy) * 1.5,
       onPanResponderRelease: (_, gs) => {
@@ -258,7 +258,8 @@ export function PlannerScreen() {
         });
       },
     }),
-  ).current;
+    [],
+  );
 
   const openItem = (item: PlannerItem) => {
     if (item.kind === "inspection") {
@@ -516,6 +517,9 @@ export function PlannerScreen() {
                           fontSize: 9,
                           lineHeight: 12,
                           fontWeight: "800",
+                          textDecorationLine: itemCancelled(item)
+                            ? "line-through"
+                            : "none",
                         }}
                         numberOfLines={1}
                       >
@@ -582,6 +586,9 @@ export function PlannerScreen() {
                       fontSize: 10,
                       lineHeight: 13,
                       fontWeight: "800",
+                      textDecorationLine: itemCancelled(item)
+                        ? "line-through"
+                        : "none",
                     }}
                   >
                     {itemTime(item)}

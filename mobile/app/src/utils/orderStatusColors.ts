@@ -3,7 +3,9 @@ import { normalizeOrderStatus } from "./format";
 
 type Colors = ReturnType<typeof useTheme>["colors"];
 
-/** Цвета статусов заказ-нарядов — как в планировщике и «Сегодня». */
+/** Цвета статусов заказ-нарядов — как в веб-планировщике:
+ *  ожидание/на проверке — янтарный, в работе — синий, выполнен — голубой,
+ *  закрыт и отменён — серые. */
 export function orderStatusColor(
   colors: Colors,
   status?: string | null,
@@ -15,7 +17,7 @@ export function orderStatusColor(
     case "in_progress":
       return colors.brand;
     case "done":
-      return colors.success;
+      return colors.sky;
     case "completed":
       return colors.inkMuted;
     default:
@@ -34,8 +36,24 @@ export function orderStatusSoft(
     case "in_progress":
       return colors.brandSoft;
     case "done":
-      return colors.successSoft;
+      return colors.skySoft;
     default:
       return colors.surfaceSubtle;
+  }
+}
+
+/** Цвета статусов записи на осмотр — как в веб-планировщике:
+ *  новая/подтверждена — зелёный, обработана — тёмно-зелёный, отменена — серый. */
+export function bookingStatusColor(
+  colors: Colors,
+  status?: string | null,
+): string {
+  switch ((status ?? "").toLowerCase()) {
+    case "processed":
+      return colors.successStrong;
+    case "cancelled":
+      return colors.inkFaint;
+    default:
+      return colors.success;
   }
 }
