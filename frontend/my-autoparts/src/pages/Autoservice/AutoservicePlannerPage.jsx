@@ -119,11 +119,6 @@ function plannerItemTimeLabel(item) {
   return formatOrderClockRange(item);
 }
 
-function plannerInspectionBarLabel(item) {
-  const time = item?.preferred_time?.slice(0, 5);
-  return time ? `Осмотр · ${time}` : 'Осмотр';
-}
-
 function plannerClientFirstName(name) {
   return String(name || '').trim().split(/\s+/)[0] || '—';
 }
@@ -200,7 +195,7 @@ function buildMonthGridIsos(monthStartDate) {
 
 function plannerBarTimeLabel(entry, dayIsos) {
   const { item, startIdx, endIdx } = entry;
-  if (item.kind === 'inspection') return plannerInspectionBarLabel(item);
+  if (item.kind === 'inspection') return plannerItemTimeLabel(item);
   if (endIdx <= startIdx) return plannerItemTimeLabel(item);
   const startDate = parseWallClockDate(item.scheduled_at);
   if (!startDate) return '—';
@@ -327,10 +322,11 @@ function PlannerZoneWeekRow({
                 >
                   {segment ? (
                     <span
-                      aria-hidden
-                      className="absolute inset-y-0 bg-success-600"
+                      className="absolute inset-y-0 flex items-center justify-end overflow-hidden bg-success-600 px-1.5 text-[10px] font-bold text-white"
                       style={{ left: `${segment.leftPercent}%`, width: `${segment.widthPercent}%` }}
-                    />
+                    >
+                      <span className="truncate">Осмотр</span>
+                    </span>
                   ) : null}
                   <span className="relative block truncate tabular-nums">{plannerBarTimeLabel(entry, dayIsos)}</span>
                   <span className="relative mt-0.5 block truncate font-normal">{nameWithVehicle}</span>

@@ -123,11 +123,10 @@ function itemStatusLabel(item: PlannerItem): string {
 function itemLabel(item: PlannerItem): string {
   const who =
     item.client_name?.split(" ")[0] ||
-    (item.order_number ? `№${item.order_number}` : "—");
+    (item.order_number ? `№${item.order_number}` : null) ||
+    (item.kind === "inspection" ? "Осмотр" : "—");
   const car = item.vehicle?.split(" ")[0];
-  return [item.kind === "inspection" ? "Осмотр" : who, car ?? ""]
-    .filter(Boolean)
-    .join(" · ");
+  return [who, car ?? ""].filter(Boolean).join(" · ");
 }
 
 export function PlannerScreen() {
