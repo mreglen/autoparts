@@ -15,8 +15,6 @@ interface DatePickerFieldProps {
   minimumDate?: Date;
   maximumDate?: Date;
   clearable?: boolean;
-  /** iOS: сетка календаря вместо барабанчиков (см. NativeDatePicker). */
-  calendarInline?: boolean;
 }
 
 function parseIsoDate(value: string): Date | null {
@@ -43,7 +41,6 @@ export function DatePickerField({
   minimumDate,
   maximumDate,
   clearable,
-  calendarInline,
 }: DatePickerFieldProps) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -99,7 +96,6 @@ export function DatePickerField({
         value={selected ?? new Date()}
         minimumDate={minimumDate}
         maximumDate={maximumDate}
-        calendarInline={calendarInline}
         onChange={(date) => onChange(toIsoDate(date))}
         onClose={() => setOpen(false)}
       />

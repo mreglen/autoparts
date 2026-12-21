@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pressable } from "react-native";
+import { Platform, Pressable } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 
 import { formatDayMonthYear } from "../../utils/format";
@@ -44,6 +44,7 @@ export function DatePickerButton({
         <DateTimePicker
           value={value}
           mode="date"
+          display={Platform.OS === "ios" ? "inline" : "default"}
           onChange={handleChange}
           minimumDate={minDate}
           maximumDate={maxDate}

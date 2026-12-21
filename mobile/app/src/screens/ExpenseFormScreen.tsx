@@ -257,7 +257,6 @@ export function ExpenseFormScreen({ route, navigation }: Props) {
               value={expenseDate}
               onChange={setExpenseDate}
               maximumDate={today}
-              calendarInline
             />
           </View>
         </View>

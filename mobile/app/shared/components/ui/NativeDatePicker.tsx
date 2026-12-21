@@ -18,8 +18,6 @@ interface NativeDatePickerProps {
   minimumDate?: Date;
   maximumDate?: Date;
   minuteInterval?: number;
-  /** iOS: сетка календаря (inline) вместо барабанчиков. Только mode="date". */
-  calendarInline?: boolean;
   onChange: (date: Date) => void;
   onClose: () => void;
 }
@@ -30,7 +28,6 @@ function IosDatePickerSheet({
   minimumDate,
   maximumDate,
   minuteInterval,
-  calendarInline,
   onConfirm,
   onCancel,
 }: {
@@ -39,13 +36,13 @@ function IosDatePickerSheet({
   minimumDate?: Date;
   maximumDate?: Date;
   minuteInterval?: number;
-  calendarInline?: boolean;
   onConfirm: (date: Date) => void;
   onCancel: () => void;
 }) {
   const { colors } = useTheme();
   const [draft, setDraft] = useState(initialValue);
-  const inline = calendarInline && mode === "date";
+  // Дата — сеткой календаря, время — барабанчиками.
+  const inline = mode === "date";
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
@@ -104,7 +101,6 @@ export function NativeDatePicker({
   minimumDate,
   maximumDate,
   minuteInterval,
-  calendarInline,
   onChange,
   onClose,
 }: NativeDatePickerProps) {
@@ -118,7 +114,6 @@ export function NativeDatePicker({
         minimumDate={minimumDate}
         maximumDate={maximumDate}
         minuteInterval={minuteInterval}
-        calendarInline={calendarInline}
         onConfirm={(date) => {
           onChange(date);
           onClose();
