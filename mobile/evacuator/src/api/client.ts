@@ -1,7 +1,9 @@
 import Constants from 'expo-constants';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as SecureStore from 'expo-secure-store';
 
 const TOKEN_KEY = 'evak_token';
+const TOKEN_FILE = `${FileSystem.documentDirectory ?? ''}${TOKEN_KEY}.txt`;
 
 const resolveBaseUrl = (): string => {
   const fromConfig = (Constants.expoConfig?.extra as { apiBaseUrl?: string } | undefined)?.apiBaseUrl;
@@ -10,15 +12,56 @@ const resolveBaseUrl = (): string => {
 
 export const apiBaseUrl = (): string => resolveBaseUrl();
 
-export const getToken = async (): Promise<string> => {
+// SecureStore капризен там, где нет аппаратного keystore (эмуляторы, часть
+// прошивок): запись может молча теряться, чтение — бросать исключение. Поэтому
+// токен дополнительно дублируем в приватный файл приложения и в память, иначе
+// приложение ходит без Authorization и показывает пустые экраны.
+let memoryToken = '';
+let fileTokenLoaded = false;
+
+const fileGetToken = async (): Promise<string> => {
+  if (fileTokenLoaded) return memoryToken;
   try {
-    return (await SecureStore.getItemAsync(TOKEN_KEY)) || '';
+    const info = await FileSystem.getInfoAsync(TOKEN_FILE);
+    if (!info.exists) return '';
+    memoryToken = (await FileSystem.readAsStringAsync(TOKEN_FILE)).trim();
+    fileTokenLoaded = true;
+    return memoryToken;
   } catch {
     return '';
   }
 };
 
+const fileSetToken = async (token: string): Promise<void> => {
+  memoryToken = token;
+  fileTokenLoaded = true;
+  try {
+    if (token) {
+      await FileSystem.writeAsStringAsync(TOKEN_FILE, token);
+    } else {
+      await FileSystem.deleteAsync(TOKEN_FILE, { idempotent: true });
+    }
+  } catch {
+    // ignore
+  }
+};
+
+export const getToken = async (): Promise<string> => {
+  if (memoryToken) return memoryToken;
+  try {
+    const token = await SecureStore.getItemAsync(TOKEN_KEY);
+    if (token) {
+      memoryToken = token;
+      return token;
+    }
+  } catch {
+    // SecureStore недоступен — читаем файловый фолбэк
+  }
+  return fileGetToken();
+};
+
 export const setToken = async (token: string): Promise<void> => {
+  await fileSetToken(token);
   try {
     if (token) {
       await SecureStore.setItemAsync(TOKEN_KEY, token);
@@ -26,7 +69,7 @@ export const setToken = async (token: string): Promise<void> => {
       await SecureStore.deleteItemAsync(TOKEN_KEY);
     }
   } catch {
-    // ignore
+    // SecureStore недоступен — файлового фолбэка достаточно
   }
 };
 
