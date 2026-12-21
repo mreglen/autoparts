@@ -28,7 +28,9 @@ import {
   type ServiceEmployeeOption,
 } from "../api/orderForm";
 import { describeError } from "../api/errors";
-import { fetchShopSiteConfig } from "../api/partsShop";
+import { canEditClientMarkup } from "../auth/access";
+import { usePermissionCodes } from "../auth/permissions";
+import { useSession } from "../auth/session";
 import {
   ConfirmDialog,
   DatePickerField,
@@ -45,6 +47,10 @@ import {
   AppText as Text,
   AppTextInput as TextInput,
 } from "@sg/shared/components/ui";
+import {
+  readClientMarkupPercent,
+  writeClientMarkupPercent,
+} from "../utils/clientMarkup";
 import {
   clearOrderDraft,
   readOrderDraft,
@@ -171,6 +177,12 @@ function splitDateTime(value?: string | null): { d: string; t: string } {
 function num(value: string): number {
   const n = Number(value.replace(",", "."));
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Наценка позиции исполнителя: пустое поле → дефолт backend (5%),
+ *  иначе введённое значение (0 — легитимный случай). */
+function shopPartMarkupPercent(markup: string): number {
+  return markup.trim() === "" ? 5 : Math.max(0, num(markup));
 }
 
 // ---------- Мелкие UI-примитивы формы ----------
@@ -386,6 +398,8 @@ function PickerSheet({
 export function OrderFormScreen() {
   const { colors } = useTheme();
   const { show } = useToast();
+  const { user: sessionUser } = useSession();
+  const permissionCodes = usePermissionCodes();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, "OrderForm">>();
@@ -447,7 +461,10 @@ export function OrderFormScreen() {
   });
   const [markupSheet, setMarkupSheet] = useState(false);
   const [markupDraft, setMarkupDraft] = useState("");
-  const [siteMarkup, setSiteMarkup] = useState(0);
+  // «Общая наценка» — локальная настройка устройства, как localStorage на сайте
+  const [clientMarkup, setClientMarkup] = useState(0);
+  const [clientMarkupDraft, setClientMarkupDraft] = useState("");
+  const canEditMarkup = canEditClientMarkup(sessionUser, permissionCodes);
 
   const patch = useCallback(
     (p: Partial<FormState>) => setForm((prev) => ({ ...prev, ...p })),
@@ -632,8 +649,8 @@ export function OrderFormScreen() {
     void fetchContractorOptions()
       .then((r) => setContractors(r.data))
       .catch(() => setContractors([]));
-    void fetchShopSiteConfig()
-      .then((c) => setSiteMarkup(Number(c.autoservice_markup_percent) || 0))
+    void readClientMarkupPercent()
+      .then(setClientMarkup)
       .catch(() => {});
   }, []);
 
@@ -792,7 +809,7 @@ export function OrderFormScreen() {
   const effectiveMarkup =
     form.orderMarkup != null && form.orderMarkup !== ""
       ? num(form.orderMarkup)
-      : siteMarkup;
+      : clientMarkup;
 
   const applyOrderMarkup = (percent: number) => {
     const v = String(percent);
@@ -804,11 +821,19 @@ export function OrderFormScreen() {
   };
 
   const resetOrderMarkup = () => {
-    const v = String(siteMarkup);
+    const v = String(clientMarkup);
     patch({
       orderMarkup: null,
       shopParts: form.shopParts.map((p) => ({ ...p, markup: v })),
     });
+    setMarkupSheet(false);
+  };
+
+  // «Общая наценка» сохраняется локально и применяется к новым позициям
+  // (как clientMarkup на сайте — уже добавленные позиции не переписываются).
+  const saveClientMarkup = async () => {
+    const saved = await writeClientMarkupPercent(num(clientMarkupDraft));
+    setClientMarkup(saved);
     setMarkupSheet(false);
   };
 
@@ -818,10 +843,12 @@ export function OrderFormScreen() {
 
   const totals = useMemo(() => {
     const works = form.works.reduce((s, w) => s + num(w.qty) * num(w.price), 0);
-    const parts = form.shopParts.reduce((s, p) => {
-      const markup = num(p.markup) > 0 ? num(p.markup) : 5;
-      return s + num(p.qty) * num(p.price) * (1 + markup / 100);
-    }, 0);
+    const parts = form.shopParts.reduce(
+      (s, p) =>
+        s +
+        num(p.qty) * num(p.price) * (1 + shopPartMarkupPercent(p.markup) / 100),
+      0,
+    );
     const deliveries = form.deliveries.reduce((s, d) => s + num(d.price), 0);
     return { works, parts, deliveries, sum: works + parts + deliveries };
   }, [form.works, form.shopParts, form.deliveries]);
@@ -910,7 +937,10 @@ export function OrderFormScreen() {
           qty: Math.max(0.001, num(p.qty) || 1),
           unit: p.unit,
           unit_price: num(p.price),
-          markup_percent: num(p.markup) > 0 ? num(p.markup) : undefined,
+          markup_percent:
+            p.markup.trim() === ""
+              ? undefined
+              : shopPartMarkupPercent(p.markup),
           source: "manual" as const,
         })),
         deliveries: form.deliveries.map((d) => ({
@@ -1200,21 +1230,26 @@ export function OrderFormScreen() {
           <SectionTitle>
             Запчасти исполнителя · {formatMoney(totals.parts)}
           </SectionTitle>
-          <Pressable
-            onPress={() => {
-              setMarkupDraft(String(effectiveMarkup));
-              setMarkupSheet(true);
-            }}
-            hitSlop={8}
-            className="mb-2 mt-1"
-          >
-            <Text
-              className="text-xs font-semibold"
-              style={{ color: colors.brand }}
+          {/* Как на сайте (clientMarkupEnabled): блок наценки только для
+              сотрудников организации-автосервиса */}
+          {sessionUser?.organizationIsAutoservice ? (
+            <Pressable
+              onPress={() => {
+                setMarkupDraft(String(effectiveMarkup));
+                setClientMarkupDraft(String(clientMarkup));
+                setMarkupSheet(true);
+              }}
+              hitSlop={8}
+              className="mb-2 mt-1"
             >
-              Наценка {effectiveMarkup}%
-            </Text>
-          </Pressable>
+              <Text
+                className="text-xs font-semibold"
+                style={{ color: colors.brand }}
+              >
+                Наценка {effectiveMarkup}%
+              </Text>
+            </Pressable>
+          ) : null}
         </View>
         <NestableDraggableFlatList
           data={form.shopParts}
@@ -1228,7 +1263,7 @@ export function OrderFormScreen() {
                 right={formatMoney(
                   num(p.qty) *
                     num(p.price) *
-                    (1 + (num(p.markup) > 0 ? num(p.markup) : 5) / 100),
+                    (1 + shopPartMarkupPercent(p.markup) / 100),
                 )}
                 onDrag={drag}
                 dragging={isActive}
@@ -1827,38 +1862,74 @@ export function OrderFormScreen() {
         >
           <Text className="mb-2 text-xs" style={{ color: colors.inkMuted }}>
             {form.orderMarkup != null
-              ? `Своя наценка · общая ${siteMarkup}%`
-              : `Общая наценка ${siteMarkup}%`}
+              ? `Своя наценка · общая ${clientMarkup}%`
+              : `Общая наценка ${clientMarkup}%`}
           </Text>
-          <TextField
-            label="Наценка, %"
-            value={markupDraft}
-            onChangeText={setMarkupDraft}
-            keyboardType="numeric"
-          />
-          <Pressable
-            onPress={() => applyOrderMarkup(Math.max(0, num(markupDraft)))}
-            className="items-center rounded-xl py-3"
-            style={{ backgroundColor: colors.brand }}
-          >
-            <Text className="text-sm font-semibold text-white">
-              Применить к позициям
-            </Text>
-          </Pressable>
-          {form.orderMarkup != null ? (
-            <Pressable
-              onPress={resetOrderMarkup}
-              className="mt-2 items-center rounded-xl py-3"
-              style={{ backgroundColor: colors.surfaceSubtle }}
-            >
-              <Text
-                className="text-sm font-semibold"
-                style={{ color: colors.ink }}
+          {canEditMarkup ? (
+            <>
+              <TextField
+                label="Наценка, %"
+                value={markupDraft}
+                onChangeText={setMarkupDraft}
+                keyboardType="numeric"
+              />
+              <Pressable
+                onPress={() => applyOrderMarkup(Math.max(0, num(markupDraft)))}
+                className="items-center rounded-xl py-3"
+                style={{ backgroundColor: colors.brand }}
               >
-                Общая ({siteMarkup}%)
-              </Text>
-            </Pressable>
-          ) : null}
+                <Text className="text-sm font-semibold text-white">
+                  Применить к позициям
+                </Text>
+              </Pressable>
+              {form.orderMarkup != null ? (
+                <Pressable
+                  onPress={resetOrderMarkup}
+                  className="mt-2 items-center rounded-xl py-3"
+                  style={{ backgroundColor: colors.surfaceSubtle }}
+                >
+                  <Text
+                    className="text-sm font-semibold"
+                    style={{ color: colors.ink }}
+                  >
+                    Общая ({clientMarkup}%)
+                  </Text>
+                </Pressable>
+              ) : null}
+
+              <View
+                className="mt-4 border-t pt-3"
+                style={{ borderColor: colors.line }}
+              >
+                <Text
+                  className="mb-1 text-xs font-medium"
+                  style={{ color: colors.inkMuted }}
+                >
+                  Общая наценка — по умолчанию для новых заказ-нарядов
+                </Text>
+                <TextField
+                  label="Общая наценка, %"
+                  value={clientMarkupDraft}
+                  onChangeText={setClientMarkupDraft}
+                  keyboardType="numeric"
+                />
+                <Pressable
+                  onPress={() => void saveClientMarkup()}
+                  className="items-center rounded-xl py-3"
+                  style={{ backgroundColor: colors.brand }}
+                >
+                  <Text className="text-sm font-semibold text-white">
+                    Сохранить общую наценку
+                  </Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <Text className="text-xs" style={{ color: colors.inkMuted }}>
+              Текущая наценка {effectiveMarkup}%. Изменение доступно сотрудникам
+              с правом «Наценка».
+            </Text>
+          )}
         </PickerSheet>
 
         <ConfirmDialog

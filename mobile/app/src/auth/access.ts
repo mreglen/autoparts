@@ -116,3 +116,13 @@ export function hasAnyPermission(
   if (!user?.isEmployee) return false;
   return ACCESS_PERMISSION_CODES.some((code) => codes.includes(code));
 }
+
+/** «Общая наценка» заказ-нарядов — зеркало canEditClientMarkupSettings с сайта:
+ *  организация-автосервис + право autoservice.markup (или bypass-роль). */
+export function canEditClientMarkup(
+  user: SessionUser | null,
+  codes: readonly string[],
+): boolean {
+  if (!user?.organizationIsAutoservice) return false;
+  return hasPermission(user, codes, PERM.markup);
+}

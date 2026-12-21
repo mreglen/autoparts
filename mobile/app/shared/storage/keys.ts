@@ -29,3 +29,6 @@ export const LAST_LOGIN_KEY = "sg:last-login";
 export const THEME_MODE_KEY = "sg:theme-mode";
 
 export const ACTIVE_ROLE_KEY = "sg:active-role";
+
+/** «Общая наценка» заказ-нарядов — то же имя ключа, что localStorage на сайте. */
+export const CLIENT_MARKUP_KEY = "newPartsClientMarkup";
