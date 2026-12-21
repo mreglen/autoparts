@@ -322,7 +322,7 @@ function PlannerZoneWeekRow({
                 >
                   {segment ? (
                     <span
-                      className="absolute inset-y-0 flex items-center justify-end overflow-hidden bg-success-600 px-1.5 text-[10px] font-bold text-white"
+                      className="absolute inset-y-0 flex items-start justify-end overflow-hidden bg-success-600 px-1.5 pt-1.5 text-[10px] font-bold text-white"
                       style={{ left: `${segment.leftPercent}%`, width: `${segment.widthPercent}%` }}
                     >
                       <span className="truncate">Осмотр</span>
