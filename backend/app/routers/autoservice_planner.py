@@ -365,7 +365,19 @@ def _planner_zone_rows(
 
     active_zone_ids = {zone.id for zone in zones}
     known_zone_ids = {zone_id for zone_id in zone_rights if zone_id is not None}
+    today = datetime.now().date()
     for row in orders:
+        # Открытый заказ без корректной даты окончания «жив» только до сегодня:
+        # на неделях, которые ещё не наступили, его показывать нельзя.
+        eff_end_day = None
+        if row.scheduled_end_at is not None and row.scheduled_at is not None:
+            end_day = row.scheduled_end_at.date()
+            if end_day > row.scheduled_at.date():
+                eff_end_day = end_day
+        if row.status in ("pending", "in_progress") and eff_end_day is None:
+            eff_end_day = today
+        if eff_end_day is not None and eff_end_day < start_day:
+            continue
         item_day = row.scheduled_at.date()
         _place_item(
             _planner_order(row),
