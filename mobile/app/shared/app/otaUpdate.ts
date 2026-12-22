@@ -41,6 +41,26 @@ export function otaUpdateId(): string | null {
   return updates?.updateId ?? null;
 }
 
+export interface OtaBuildInfo {
+  /** UUID запущенного бандла — совпадает с update id в EAS Update. */
+  updateId: string | null;
+  /** Дата сборки запущенного бандла (ISO): по ней видно, какой OTA сейчас висит. */
+  createdAt: string | null;
+  /** true — работает бандл из IPA/APK (OTA не скачан или не применён). */
+  isEmbeddedLaunch: boolean;
+}
+
+/** Диагностика запущенного бандла для экрана «О приложении». */
+export function otaBuildInfo(): OtaBuildInfo | null {
+  const updates = getUpdates();
+  if (!updates) return null;
+  return {
+    updateId: updates.updateId ?? null,
+    createdAt: updates.createdAt?.toISOString?.() ?? null,
+    isEmbeddedLaunch: updates.isEmbeddedLaunch ?? false,
+  };
+}
+
 /**
  * Проверяет наличие обновления и скачивает его в фоне.
  * Возвращает 'downloaded', если бандл готов к применению через reload.

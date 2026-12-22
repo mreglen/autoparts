@@ -23,6 +23,7 @@ import {
 } from "../api/profile";
 import { APP_BUILD, APP_VERSION } from "../app/appIdentity";
 import { APK_UPDATE_SUPPORTED, requestUpdateCheck } from "../app/appUpdate";
+import { otaBuildInfo } from "../app/otaUpdate";
 import { canAccessSection } from "../auth/access";
 import { useSession } from "../auth/session";
 import { usePermissionCodes } from "../auth/permissions";
@@ -453,6 +454,25 @@ export function SettingsScreen() {
                   Версия: {APP_VERSION}
                   {APP_BUILD ? ` (build ${APP_BUILD})` : ""}
                 </Text>
+                {(() => {
+                  const ota = otaBuildInfo();
+                  if (!ota) return null;
+                  const id = ota.isEmbeddedLaunch
+                    ? "встроенная"
+                    : (ota.updateId ?? "").slice(0, 8) || "—";
+                  const stamp = ota.createdAt
+                    ? ` · ${formatDayMonth(ota.createdAt)} ${formatTime(ota.createdAt)}`
+                    : "";
+                  return (
+                    <Text
+                      className="mt-0.5"
+                      style={{ color: colors.inkFaint, fontSize: 11 }}
+                    >
+                      Сборка: {id}
+                      {stamp}
+                    </Text>
+                  );
+                })()}
               </View>
               {APK_UPDATE_SUPPORTED ? (
                 <Button
