@@ -322,11 +322,10 @@ function PlannerZoneWeekRow({
                 >
                   {segment ? (
                     <span
-                      className="absolute inset-y-0 flex items-start justify-end overflow-hidden bg-success-600 px-1.5 pt-1.5 text-[10px] font-bold text-white"
+                      className="absolute inset-y-0 overflow-hidden bg-success-600"
                       style={{ left: `${segment.leftPercent}%`, width: `${segment.widthPercent}%` }}
-                    >
-                      <span className="truncate">Осмотр</span>
-                    </span>
+                      aria-hidden
+                    />
                   ) : null}
                   <span className="relative block truncate tabular-nums">{plannerBarTimeLabel(entry, dayIsos)}</span>
                   <span className="relative mt-0.5 block truncate font-normal">{nameWithVehicle}</span>
@@ -345,7 +344,7 @@ function PlannerZoneWeekRow({
                     }}
                     title={itemTitle}
                   >
-                    <span className="relative block truncate tabular-nums">{`Осмотр · ${plannerInspectionClockLabel(item)}`}</span>
+                    <span className="relative block truncate tabular-nums">{plannerInspectionClockLabel(item)}</span>
                     <span className="relative mt-0.5 block truncate font-normal">{nameWithVehicle}</span>
                   </button>
                 ) : null}
