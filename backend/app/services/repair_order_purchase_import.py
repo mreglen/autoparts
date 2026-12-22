@@ -1,19 +1,20 @@
 from __future__ import annotations
 
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models.garage_new_orders import GarageNewOrder, GarageNewOrderItem
-from app.models.garage_used_orders import GarageUsedOrderItem
 from app.models.repair_order import RepairOrder, RepairOrderShopPart
 from app.models.user import User
-from app.utils.purchase_buyer_access import fetch_used_purchase_items_for_buyer
 from app.schemas.repair_order import RepairOrderPurchaseImportIn
 from app.services.autoservice_warehouse_service import ReceiptDocumentBatch
+from app.services.purchase_order_items import (
+    PurchaseLine,
+    fetch_new_purchase_lines,
+    fetch_used_purchase_lines,
+)
 from app.services.repair_order_cart_import import (
-    _derive_prices,
     _money,
     _next_position,
     _qty,
@@ -23,11 +24,7 @@ from app.services.repair_order_stock_reserve import (
     reserve_autoservice_item_for_repair,
 )
 
-_TWOPLACES = Decimal("0.01")
-
-
-def _item_price_override(payload: RepairOrderPurchaseImportIn, item_id: int) -> Decimal | None:
-    value = payload.item_price_overrides.get(item_id)
+def _validate_price_override(value: Decimal | None) -> Decimal | None:
     if value is None:
         return None
     if value < 0:
@@ -100,11 +97,55 @@ def append_purchase_items_to_repair_order(
     org_id: str,
     user: User,
     payload: RepairOrderPurchaseImportIn,
-) -> int:
-    """Append completed purchase order lines to repair order shop parts."""
+) -> tuple[int, list[str]]:
+    """Append completed purchase order lines to repair order shop parts.
+
+    Returns (added_count, import_warnings). Any missing item or invalid
+    override aborts the whole import before mutations — all-or-nothing.
+    """
+    items = payload.normalized_items()
+    for item in items:
+        _validate_price_override(item.client_unit_price_override)
+
+    new_ids = [item.item_id for item in items if item.item_type == "new"]
+    used_ids = [item.item_id for item in items if item.item_type == "used"]
+
+    new_lines, new_missing = fetch_new_purchase_lines(db, user=user, item_ids=new_ids)
+    used_lines, used_missing = fetch_used_purchase_lines(db, user=user, item_ids=used_ids)
+    if new_missing or used_missing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Некоторые позиции заказа не найдены или недоступны",
+        )
+
+    lines: dict[tuple[str, int], PurchaseLine] = {}
+    for item_id, line in new_lines.items():
+        lines[("new", item_id)] = line
+    for item_id, line in used_lines.items():
+        lines[("used", item_id)] = line
+
+    if new_ids:
+        detach_purchase_items_from_other_orders(
+            db,
+            target_order_id=order.id,
+            org_id=org_id,
+            order_type="new",
+            item_ids=new_ids,
+        )
+    if used_ids:
+        detach_purchase_items_from_other_orders(
+            db,
+            target_order_id=order.id,
+            org_id=org_id,
+            order_type="used",
+            item_ids=used_ids,
+        )
+
     existing = _existing_purchase_keys(order)
     position = _next_position(order)
     added = 0
+    warnings: list[str] = []
+    markup_percent = _money(payload.markup_percent)
     receipt_batch = ReceiptDocumentBatch(
         db,
         org_id=org_id,
@@ -112,175 +153,65 @@ def append_purchase_items_to_repair_order(
         repair_order_id=order.id,
     )
 
-    if payload.order_type == "new":
-        rows = (
-            db.query(GarageNewOrderItem)
-            .join(GarageNewOrder, GarageNewOrderItem.order_id == GarageNewOrder.id)
-            .filter(
-                GarageNewOrder.user_id == user.id,
-                GarageNewOrderItem.id.in_(payload.item_ids),
-            )
-            .all()
+    for item in items:
+        key = (item.item_type, item.item_id)
+        if key in existing:
+            continue
+        line = lines.get(key)
+        if line is None:
+            continue
+
+        qty = _qty(line.quantity)
+        stock_item, receipt, _ = receipt_batch.add_purchase(
+            cart_item_type=line.cart_item_type,
+            cart_item_id=line.cart_item_id,
+            brand=line.brand,
+            article=line.article,
+            name=line.name,
+            quantity=line.quantity,
+            unit_price=line.unit_price,
+            source_order_type=line.cart_item_type,
+            source_order_id=line.order_id,
         )
-        found_ids = {row.id for row in rows}
-        missing = set(payload.item_ids) - found_ids
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Некоторые позиции заказа не найдены или недоступны",
-            )
+        reserve_autoservice_item_for_repair(db, item=stock_item, qty=line.quantity)
 
-        detach_purchase_items_from_other_orders(
-            db,
-            target_order_id=order.id,
-            org_id=org_id,
-            order_type="new",
-            item_ids=payload.item_ids,
+        is_new = line.cart_item_type == "new"
+        order.shop_parts.append(
+            RepairOrderShopPart(
+                position=position,
+                title=line.name,
+                brand=line.brand or None,
+                partnumber=line.article or None,
+                qty=qty,
+                unit="pcs",
+                unit_price=line.unit_price,
+                markup_percent=markup_percent,
+                client_unit_price_override=_validate_price_override(
+                    item.client_unit_price_override
+                ),
+                source="autoservice_stock",
+                product_id=None,
+                autoservice_stock_item_id=stock_item.id,
+                warehouse_receipt_id=receipt.id,
+                rossko_brand=line.brand or None if is_new else None,
+                rossko_partnumber=line.article or None if is_new else None,
+                cart_item_type=line.cart_item_type,
+                cart_item_id=line.cart_item_id,
+            )
         )
+        existing.add(key)
+        position += 1
+        added += 1
 
-        for row in rows:
-            key = ("new", row.id)
-            if key in existing:
-                continue
-
-            brand = (row.brand or "").strip()
-            partnumber = (row.partnumber or "").strip()
-            title = (row.name or "").strip() or partnumber or brand or "Запчасть"
-            unit_price, _ = _derive_prices(row.price, None)
-            markup_percent = _money(payload.markup_percent)
-            qty = _qty(row.quantity or 1)
-
-            stock_item, receipt, _ = receipt_batch.add_purchase(
-                cart_item_type="new",
-                cart_item_id=row.id,
-                brand=brand,
-                article=partnumber,
-                name=title,
-                quantity=int(qty),
-                unit_price=unit_price,
-                source_order_type="new",
-                source_order_id=row.order_id,
+        if line.cart_item_type == "used" and (
+            line.status_code == "rejected" or line.order_status_code == "rejected"
+        ):
+            warnings.append(
+                f"{line.name}: заказ Б/У №{line.order_id} отменён"
             )
-            reserve_autoservice_item_for_repair(db, item=stock_item, qty=int(qty))
-
-            order.shop_parts.append(
-                RepairOrderShopPart(
-                    position=position,
-                    title=title[:255],
-                    brand=brand[:120] or None,
-                    partnumber=partnumber[:120] or None,
-                    qty=qty,
-                    unit="pcs",
-                    unit_price=unit_price,
-                    markup_percent=markup_percent,
-                    client_unit_price_override=_item_price_override(payload, row.id),
-                    source="autoservice_stock",
-                    product_id=None,
-                    autoservice_stock_item_id=stock_item.id,
-                    warehouse_receipt_id=receipt.id,
-                    rossko_brand=brand[:120] or None,
-                    rossko_partnumber=partnumber[:120] or None,
-                    cart_item_type="new",
-                    cart_item_id=row.id,
-                )
-            )
-            existing.add(key)
-            position += 1
-            added += 1
-    else:
-        rows = fetch_used_purchase_items_for_buyer(
-            db,
-            user=user,
-            item_ids=payload.item_ids,
-        )
-        found_ids = {row.id for row in rows}
-        missing = set(payload.item_ids) - found_ids
-        if missing:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Некоторые позиции заказа не найдены или недоступны",
-            )
-
-        detach_purchase_items_from_other_orders(
-            db,
-            target_order_id=order.id,
-            org_id=org_id,
-            order_type="used",
-            item_ids=payload.item_ids,
-        )
-
-        for row in rows:
-            key = ("used", row.id)
-            if key in existing:
-                continue
-
-            product = row.product
-            brand = (row.brand or (product.brand if product else "") or "").strip()
-            partnumber = (
-                row.partnumber
-                or (product.article if product else "")
-                or (product.internal_code if product else "")
-                or ""
-            ).strip()
-            title = (
-                (row.name or "").strip()
-                or (product.name if product else "")
-                or partnumber
-                or brand
-                or "Б/У запчасть"
-            ).strip()
-
-            if product and product.organization_id == org_id:
-                source = "autoservice_stock"
-                product_id = None
-            else:
-                source = "autoservice_stock"
-                product_id = None
-
-            unit_price, _ = _derive_prices(row.price or 0, None)
-            markup_percent = _money(payload.markup_percent)
-            qty = _qty(row.quantity or 1)
-
-            stock_item, receipt, _ = receipt_batch.add_purchase(
-                cart_item_type="used",
-                cart_item_id=row.id,
-                brand=brand,
-                article=partnumber,
-                name=title,
-                quantity=int(qty),
-                unit_price=unit_price,
-                source_order_type="used",
-                source_order_id=row.order_id,
-            )
-            reserve_autoservice_item_for_repair(db, item=stock_item, qty=int(qty))
-
-            order.shop_parts.append(
-                RepairOrderShopPart(
-                    position=position,
-                    title=title[:255],
-                    brand=brand[:120] or None,
-                    partnumber=partnumber[:120] or None,
-                    qty=qty,
-                    unit="pcs",
-                    unit_price=unit_price,
-                    markup_percent=markup_percent,
-                    client_unit_price_override=_item_price_override(payload, row.id),
-                    source=source,
-                    product_id=product_id,
-                    autoservice_stock_item_id=stock_item.id,
-                    warehouse_receipt_id=receipt.id,
-                    rossko_brand=None,
-                    rossko_partnumber=None,
-                    cart_item_type="used",
-                    cart_item_id=row.id,
-                )
-            )
-            existing.add(key)
-            position += 1
-            added += 1
 
     receipt_batch.flush()
-    return added
+    return added, warnings
 
 
 def shop_part_is_imported(part: RepairOrderShopPart) -> bool:

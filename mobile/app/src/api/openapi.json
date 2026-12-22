@@ -39,6 +39,384 @@
         "title": "AutoserviceApplicationMeView",
         "type": "object"
       },
+      "AutoserviceChatBookingBrief": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "preferred_date": {
+            "format": "date",
+            "title": "Preferred Date",
+            "type": "string"
+          },
+          "preferred_time": {
+            "anyOf": [
+              {
+                "format": "time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Time"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "vehicle_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Label"
+          }
+        },
+        "required": [
+          "id",
+          "preferred_date",
+          "status",
+          "name",
+          "source",
+          "created_at"
+        ],
+        "title": "AutoserviceChatBookingBrief",
+        "type": "object"
+      },
+      "AutoserviceChatClientBrief": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone"
+        ],
+        "title": "AutoserviceChatClientBrief",
+        "type": "object"
+      },
+      "AutoserviceChatClientProfile": {
+        "properties": {
+          "bookings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AutoserviceChatBookingBrief"
+            },
+            "title": "Bookings",
+            "type": "array"
+          },
+          "chat_id": {
+            "title": "Chat Id",
+            "type": "integer"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoserviceClientView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client User Id"
+          },
+          "orders": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AutoserviceChatOrderBrief"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "vehicles": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AutoserviceChatVehicleBrief"
+            },
+            "title": "Vehicles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "chat_id"
+        ],
+        "title": "AutoserviceChatClientProfile",
+        "type": "object"
+      },
+      "AutoserviceChatOpenForClientIn": {
+        "properties": {
+          "booking_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Booking Id"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "repair_order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Order Id"
+          }
+        },
+        "title": "AutoserviceChatOpenForClientIn",
+        "type": "object"
+      },
+      "AutoserviceChatOrderBrief": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "order_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Number"
+          },
+          "scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled At"
+          },
+          "scheduled_end_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled End At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "vehicle_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Label"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "created_at"
+        ],
+        "title": "AutoserviceChatOrderBrief",
+        "type": "object"
+      },
+      "AutoserviceChatParticipantAdd": {
+        "properties": {
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "AutoserviceChatParticipantAdd",
+        "type": "object"
+      },
+      "AutoserviceChatTopics": {
+        "properties": {
+          "bookings": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AutoserviceChatBookingBrief"
+            },
+            "title": "Bookings",
+            "type": "array"
+          },
+          "client": {
+            "$ref": "#/components/schemas/AutoserviceChatClientBrief"
+          },
+          "orders": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AutoserviceChatOrderBrief"
+            },
+            "title": "Orders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client"
+        ],
+        "title": "AutoserviceChatTopics",
+        "type": "object"
+      },
+      "AutoserviceChatVehicleBrief": {
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "make": {
+            "title": "Make",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
+          "vin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vin"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "id",
+          "make"
+        ],
+        "title": "AutoserviceChatVehicleBrief",
+        "type": "object"
+      },
       "AutoserviceClientAccountCandidate": {
         "properties": {
           "already_linked": {
@@ -191,6 +569,266 @@
           "client_id"
         ],
         "title": "AutoserviceClientOrgBrief",
+        "type": "object"
+      },
+      "AutoserviceClientPartyCreate": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "inn": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inn"
+          },
+          "kpp": {
+            "anyOf": [
+              {
+                "maxLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kpp"
+          },
+          "legal_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legal Name"
+          },
+          "ogrn": {
+            "anyOf": [
+              {
+                "maxLength": 15,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ogrn"
+          },
+          "person_type": {
+            "default": "legal",
+            "enum": [
+              "individual",
+              "legal",
+              "ie"
+            ],
+            "title": "Person Type",
+            "type": "string"
+          }
+        },
+        "title": "AutoserviceClientPartyCreate",
+        "type": "object"
+      },
+      "AutoserviceClientPartyUpdate": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "inn": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inn"
+          },
+          "kpp": {
+            "anyOf": [
+              {
+                "maxLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kpp"
+          },
+          "legal_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legal Name"
+          },
+          "ogrn": {
+            "anyOf": [
+              {
+                "maxLength": 15,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ogrn"
+          },
+          "person_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "individual",
+                  "ie",
+                  "legal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Person Type"
+          }
+        },
+        "title": "AutoserviceClientPartyUpdate",
+        "type": "object"
+      },
+      "AutoserviceClientPartyView": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "inn": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inn"
+          },
+          "kpp": {
+            "anyOf": [
+              {
+                "maxLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kpp"
+          },
+          "legal_name": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legal Name"
+          },
+          "ogrn": {
+            "anyOf": [
+              {
+                "maxLength": 15,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ogrn"
+          },
+          "person_type": {
+            "default": "legal",
+            "enum": [
+              "individual",
+              "legal",
+              "ie"
+            ],
+            "title": "Person Type",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "client_id",
+          "position"
+        ],
+        "title": "AutoserviceClientPartyView",
         "type": "object"
       },
       "AutoserviceClientStaffCreate": {
@@ -606,9 +1244,11 @@
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
-            "default": "0.00",
             "title": "Salary Amount"
           },
           "salary_type": {
@@ -627,9 +1267,11 @@
               {
                 "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
                 "type": "string"
+              },
+              {
+                "type": "null"
               }
             ],
-            "default": "0.00",
             "title": "Work Percent"
           }
         },
@@ -659,6 +1301,17 @@
               }
             ],
             "title": "Phone"
+          },
+          "salary_type": {
+            "default": "fixed",
+            "title": "Salary Type",
+            "type": "string"
+          },
+          "work_percent": {
+            "default": "0.00",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Work Percent",
+            "type": "string"
           }
         },
         "required": [
@@ -872,6 +1525,64 @@
         "title": "AutoserviceContractorView",
         "type": "object"
       },
+      "AutoserviceDashboardEmployee": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "is_executor": {
+            "default": false,
+            "title": "Is Executor",
+            "type": "boolean"
+          },
+          "last_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Name"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "work_zone_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Work Zone Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "title": "AutoserviceDashboardEmployee",
+        "type": "object"
+      },
       "AutoserviceDashboardPayrollBlock": {
         "properties": {
           "completed_orders": {
@@ -937,6 +1648,16 @@
             ],
             "title": "Debtors Count"
           },
+          "employee": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoserviceDashboardEmployee"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "in_progress_orders": {
             "anyOf": [
               {
@@ -958,6 +1679,39 @@
               }
             ],
             "title": "Level"
+          },
+          "my_active_orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Active Orders"
+          },
+          "my_completed_today": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My Completed Today"
+          },
+          "my_in_progress_orders": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "My In Progress Orders"
           },
           "new_bookings": {
             "anyOf": [
@@ -2009,6 +2763,18 @@
             "title": "Remaining Amount",
             "type": "string"
           },
+          "report_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Date"
+          },
           "scheduled_at": {
             "format": "date-time",
             "title": "Scheduled At",
@@ -2940,6 +3706,19 @@
       },
       "AutoserviceSettingsUpdate": {
         "properties": {
+          "forwarding_email": {
+            "anyOf": [
+              {
+                "format": "email",
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forwarding Email"
+          },
           "public_description": {
             "anyOf": [
               {
@@ -2991,6 +3770,17 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "forwarding_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forwarding Email"
           },
           "id": {
             "title": "Id",
@@ -3236,6 +4026,214 @@
           "autoservice_markup_percent"
         ],
         "title": "AutoserviceTariffInfoView",
+        "type": "object"
+      },
+      "AutoserviceUpdDocumentCreate": {
+        "properties": {
+          "buyer_party_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Party Id"
+          },
+          "doc_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "repair_order_id": {
+            "title": "Repair Order Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "repair_order_id"
+        ],
+        "title": "AutoserviceUpdDocumentCreate",
+        "type": "object"
+      },
+      "AutoserviceUpdDocumentUpdate": {
+        "properties": {
+          "doc_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Date"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          }
+        },
+        "title": "AutoserviceUpdDocumentUpdate",
+        "type": "object"
+      },
+      "AutoserviceUpdDocumentView": {
+        "properties": {
+          "buyer_inn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Inn"
+          },
+          "buyer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Name"
+          },
+          "buyer_party_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Party Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
+          },
+          "doc_date": {
+            "format": "date",
+            "title": "Doc Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "order_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Number"
+          },
+          "repair_order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Order Id"
+          },
+          "total_amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Amount"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "year",
+          "number",
+          "doc_date",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "AutoserviceUpdDocumentView",
         "type": "object"
       },
       "AutoserviceWarehouseExpenseCreate": {
@@ -5202,6 +6200,30 @@
         "title": "AutoserviceWorkZoneView",
         "type": "object"
       },
+      "Body_create_invoice_share_link_api_autoservice_repair_orders__order_id__invoice_share_link_post": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "invoice_number": {
+            "default": "",
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "pdf": {
+            "format": "binary",
+            "title": "Pdf",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "pdf"
+        ],
+        "title": "Body_create_invoice_share_link_api_autoservice_repair_orders__order_id__invoice_share_link_post",
+        "type": "object"
+      },
       "Body_login_api_auth_login_post": {
         "properties": {
           "device_info": {
@@ -5228,6 +6250,113 @@
           "password"
         ],
         "title": "Body_login_api_auth_login_post",
+        "type": "object"
+      },
+      "Body_send_invoice_email_endpoint_api_autoservice_repair_orders__order_id__invoice_send_email_post": {
+        "properties": {
+          "body": {
+            "default": "",
+            "title": "Body",
+            "type": "string"
+          },
+          "invoice_date": {
+            "default": "",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "default": "",
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "invoice_total": {
+            "default": "",
+            "title": "Invoice Total",
+            "type": "string"
+          },
+          "pdf": {
+            "format": "binary",
+            "title": "Pdf",
+            "type": "string"
+          },
+          "recipient_email": {
+            "title": "Recipient Email",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient_email",
+          "subject",
+          "pdf"
+        ],
+        "title": "Body_send_invoice_email_endpoint_api_autoservice_repair_orders__order_id__invoice_send_email_post",
+        "type": "object"
+      },
+      "Body_send_invoice_sms_api_autoservice_repair_orders__order_id__invoice_send_sms_post": {
+        "properties": {
+          "invoice_date": {
+            "default": "",
+            "title": "Invoice Date",
+            "type": "string"
+          },
+          "invoice_number": {
+            "default": "",
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "invoice_total": {
+            "default": "",
+            "title": "Invoice Total",
+            "type": "string"
+          },
+          "pdf": {
+            "format": "binary",
+            "title": "Pdf",
+            "type": "string"
+          },
+          "phone": {
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "pdf"
+        ],
+        "title": "Body_send_invoice_sms_api_autoservice_repair_orders__order_id__invoice_send_sms_post",
+        "type": "object"
+      },
+      "Body_send_invoice_to_bot_chat_api_autoservice_repair_orders__order_id__invoice_send_bot_post": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "chat_id": {
+            "title": "Chat Id",
+            "type": "integer"
+          },
+          "invoice_number": {
+            "default": "",
+            "title": "Invoice Number",
+            "type": "string"
+          },
+          "pdf": {
+            "format": "binary",
+            "title": "Pdf",
+            "type": "string"
+          }
+        },
+        "required": [
+          "channel",
+          "chat_id",
+          "pdf"
+        ],
+        "title": "Body_send_invoice_to_bot_chat_api_autoservice_repair_orders__order_id__invoice_send_bot_post",
         "type": "object"
       },
       "Body_upload_own_avatar_api_users_me_avatar_post": {
@@ -5353,6 +6482,501 @@
           "new_password"
         ],
         "title": "ChangePasswordRequest",
+        "type": "object"
+      },
+      "ChatMediaResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          },
+          "file_size": {
+            "title": "File Size",
+            "type": "integer"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_processing": {
+            "title": "Is Processing",
+            "type": "boolean"
+          },
+          "media_type": {
+            "title": "Media Type",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "integer"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "original_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Filename"
+          },
+          "thumbnail_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Path"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "media_type",
+          "file_path",
+          "file_size",
+          "mime_type",
+          "is_processing",
+          "created_at"
+        ],
+        "title": "ChatMediaResponse",
+        "type": "object"
+      },
+      "ChatResponse": {
+        "properties": {
+          "autoservice_booking_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autoservice Booking Id"
+          },
+          "autoservice_client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autoservice Client Id"
+          },
+          "autoservice_context_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autoservice Context Label"
+          },
+          "autoservice_repair_order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autoservice Repair Order Id"
+          },
+          "blocked_users_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0,
+            "title": "Blocked Users Count"
+          },
+          "buyer_avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Avatar Url"
+          },
+          "buyer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Id"
+          },
+          "buyer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Name"
+          },
+          "buyer_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Phone"
+          },
+          "buyer_public_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Public Code"
+          },
+          "can_delete": {
+            "default": false,
+            "title": "Can Delete",
+            "type": "boolean"
+          },
+          "can_manage": {
+            "default": false,
+            "title": "Can Manage",
+            "type": "boolean"
+          },
+          "chat_type": {
+            "default": "direct",
+            "title": "Chat Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Id"
+          },
+          "current_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current User Id"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "is_current_user_blocked": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": false,
+            "title": "Is Current User Blocked"
+          },
+          "is_group": {
+            "default": false,
+            "title": "Is Group",
+            "type": "boolean"
+          },
+          "last_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "organization_logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Logo"
+          },
+          "organization_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Name"
+          },
+          "participants_count": {
+            "default": 0,
+            "title": "Participants Count",
+            "type": "integer"
+          },
+          "product_article": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Article"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "product_photo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Photo Url"
+          },
+          "product_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Price"
+          },
+          "product_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Url"
+          },
+          "seller_avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Avatar Url"
+          },
+          "seller_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Id"
+          },
+          "seller_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Name"
+          },
+          "seller_organization": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Organization"
+          },
+          "seller_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Phone"
+          },
+          "seller_public_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Public Code"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "unread_count": {
+            "default": 0,
+            "title": "Unread Count",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "updated_at",
+          "is_active"
+        ],
+        "title": "ChatResponse",
         "type": "object"
       },
       "EmailOnly": {
@@ -5491,6 +7115,42 @@
           "created_at"
         ],
         "title": "EmployeeWorkZoneView",
+        "type": "object"
+      },
+      "ExpoPushTokenRegister": {
+        "properties": {
+          "app_kind": {
+            "default": "autoservice",
+            "title": "App Kind",
+            "type": "string"
+          },
+          "platform": {
+            "default": "ios",
+            "title": "Platform",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ExpoPushTokenRegister",
+        "type": "object"
+      },
+      "ExpoPushTokenUnregister": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ExpoPushTokenUnregister",
         "type": "object"
       },
       "GarageVehicleCreate": {
@@ -6258,6 +7918,23 @@
       },
       "InspectionBookingClientCreate": {
         "properties": {
+          "allow_duplicate": {
+            "default": false,
+            "title": "Allow Duplicate",
+            "type": "boolean"
+          },
+          "client_request_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Request Id"
+          },
           "garage_vehicle_id": {
             "anyOf": [
               {
@@ -6515,6 +8192,23 @@
       },
       "InspectionBookingPublicCreate": {
         "properties": {
+          "allow_duplicate": {
+            "default": false,
+            "title": "Allow Duplicate",
+            "type": "boolean"
+          },
+          "client_request_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Request Id"
+          },
           "name": {
             "maxLength": 120,
             "minLength": 2,
@@ -6579,6 +8273,11 @@
       },
       "InspectionBookingStaffCreate": {
         "properties": {
+          "allow_duplicate": {
+            "default": false,
+            "title": "Allow Duplicate",
+            "type": "boolean"
+          },
           "client_id": {
             "anyOf": [
               {
@@ -6590,6 +8289,18 @@
               }
             ],
             "title": "Client Id"
+          },
+          "client_request_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Request Id"
           },
           "garage_vehicle_id": {
             "anyOf": [
@@ -6925,6 +8636,20 @@
         "title": "InspectionBookingView",
         "type": "object"
       },
+      "InvoiceEmailConfigUpdate": {
+        "properties": {
+          "forwarding_email": {
+            "maxLength": 255,
+            "title": "Forwarding Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "forwarding_email"
+        ],
+        "title": "InvoiceEmailConfigUpdate",
+        "type": "object"
+      },
       "LatestApkInfo": {
         "properties": {
           "notes": {
@@ -7003,6 +8728,72 @@
         "title": "LoginResponse",
         "type": "object"
       },
+      "ManageableUserItem": {
+        "properties": {
+          "already_participant": {
+            "default": false,
+            "title": "Already Participant",
+            "type": "boolean"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "is_buyer": {
+            "default": false,
+            "title": "Is Buyer",
+            "type": "boolean"
+          },
+          "is_seller": {
+            "default": false,
+            "title": "Is Seller",
+            "type": "boolean"
+          },
+          "organization_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organization Id"
+          },
+          "public_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Code"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "display_name"
+        ],
+        "title": "ManageableUserItem",
+        "type": "object"
+      },
       "ManualShopPartUpdate": {
         "properties": {
           "article": {
@@ -7078,6 +8869,85 @@
           "unit_price"
         ],
         "title": "ManualShopPartUpdate",
+        "type": "object"
+      },
+      "MessageResponse": {
+        "properties": {
+          "chat_id": {
+            "title": "Chat Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_read": {
+            "title": "Is Read",
+            "type": "boolean"
+          },
+          "media": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChatMediaResponse"
+            },
+            "title": "Media",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reply_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply_to_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply To Id"
+          },
+          "sender_id": {
+            "title": "Sender Id",
+            "type": "integer"
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Name"
+          }
+        },
+        "required": [
+          "message",
+          "id",
+          "chat_id",
+          "sender_id",
+          "is_read",
+          "created_at"
+        ],
+        "title": "MessageResponse",
         "type": "object"
       },
       "MobileMetaResponse": {
@@ -7277,6 +9147,11 @@
       },
       "NotificationChannelPrefs": {
         "properties": {
+          "caldav": {
+            "default": true,
+            "title": "Caldav",
+            "type": "boolean"
+          },
           "email": {
             "default": true,
             "title": "Email",
@@ -7285,6 +9160,11 @@
           "push": {
             "default": true,
             "title": "Push",
+            "type": "boolean"
+          },
+          "sms": {
+            "default": false,
+            "title": "Sms",
             "type": "boolean"
           }
         },
@@ -7329,36 +9209,46 @@
           "autoservice": {
             "$ref": "#/components/schemas/NotificationChannelPrefs",
             "default": {
+              "caldav": true,
               "email": true,
-              "push": true
+              "push": true,
+              "sms": false
             }
           },
           "messages": {
             "$ref": "#/components/schemas/NotificationChannelPrefs",
             "default": {
+              "caldav": true,
               "email": true,
-              "push": true
+              "push": true,
+              "sms": false
             }
           },
           "orders": {
             "$ref": "#/components/schemas/NotificationChannelPrefs",
             "default": {
+              "caldav": true,
               "email": true,
-              "push": true
+              "push": true,
+              "sms": false
             }
           },
           "other": {
             "$ref": "#/components/schemas/NotificationChannelPrefs",
             "default": {
+              "caldav": true,
               "email": true,
-              "push": true
+              "push": true,
+              "sms": false
             }
           },
           "search": {
             "$ref": "#/components/schemas/NotificationChannelPrefs",
             "default": {
+              "caldav": true,
               "email": true,
-              "push": true
+              "push": true,
+              "sms": false
             }
           }
         },
@@ -8420,9 +10310,27 @@
             ],
             "title": "Notes"
           },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
           "order_number": {
-            "title": "Order Number",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Number"
           },
           "preferred_time": {
             "anyOf": [
@@ -8508,7 +10416,6 @@
         },
         "required": [
           "id",
-          "order_number",
           "client_name",
           "client_phone",
           "vehicle",
@@ -9877,6 +11784,23 @@
             ],
             "title": "Inspection Scheduled At"
           },
+          "markup_percent": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Markup Percent"
+          },
           "mileage_km": {
             "anyOf": [
               {
@@ -10165,12 +12089,18 @@
       "RepairOrderPurchaseImportIn": {
         "properties": {
           "item_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "minItems": 1,
-            "title": "Item Ids",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Ids"
           },
           "item_price_overrides": {
             "additionalProperties": {
@@ -10186,6 +12116,20 @@
             },
             "title": "Item Price Overrides",
             "type": "object"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RepairOrderPurchaseImportItemIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
           },
           "markup_percent": {
             "anyOf": [
@@ -10203,19 +12147,416 @@
             "title": "Markup Percent"
           },
           "order_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "new",
+                  "used"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Type"
+          }
+        },
+        "title": "RepairOrderPurchaseImportIn",
+        "type": "object"
+      },
+      "RepairOrderPurchaseImportItemIn": {
+        "properties": {
+          "client_unit_price_override": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Unit Price Override"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "item_type": {
             "enum": [
               "new",
               "used"
             ],
-            "title": "Order Type",
+            "title": "Item Type",
             "type": "string"
           }
         },
         "required": [
-          "order_type",
-          "item_ids"
+          "item_type",
+          "item_id"
         ],
-        "title": "RepairOrderPurchaseImportIn",
+        "title": "RepairOrderPurchaseImportItemIn",
+        "type": "object"
+      },
+      "RepairOrderPurchaseImportView": {
+        "properties": {
+          "accepted_by": {
+            "$ref": "#/components/schemas/RepairOrderUserBrief"
+          },
+          "accepted_by_user_id": {
+            "title": "Accepted By User Id",
+            "type": "integer"
+          },
+          "assignees": {
+            "items": {
+              "$ref": "#/components/schemas/RepairOrderUserBrief"
+            },
+            "title": "Assignees",
+            "type": "array"
+          },
+          "client": {
+            "$ref": "#/components/schemas/RepairOrderClientBrief"
+          },
+          "client_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Comment"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "integer"
+          },
+          "client_parts": {
+            "items": {
+              "$ref": "#/components/schemas/RepairOrderClientPartView"
+            },
+            "title": "Client Parts",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderUserBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
+          },
+          "deliveries": {
+            "items": {
+              "$ref": "#/components/schemas/RepairOrderDeliveryView"
+            },
+            "title": "Deliveries",
+            "type": "array"
+          },
+          "deliveries_total": {
+            "default": "0.00",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Deliveries Total",
+            "type": "string"
+          },
+          "discount_percent": {
+            "default": "0",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Discount Percent",
+            "type": "string"
+          },
+          "grand_total": {
+            "default": "0.00",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Grand Total",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "import_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Import Warnings",
+            "type": "array"
+          },
+          "inspection_scheduled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Scheduled At"
+          },
+          "is_paid": {
+            "default": false,
+            "title": "Is Paid",
+            "type": "boolean"
+          },
+          "markup_percent": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Markup Percent"
+          },
+          "mileage_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mileage Km"
+          },
+          "order_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Number"
+          },
+          "organization_id": {
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "paid_amount": {
+            "default": "0.00",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid Amount",
+            "type": "string"
+          },
+          "remaining_amount": {
+            "default": "0.00",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Remaining Amount",
+            "type": "string"
+          },
+          "scheduled_at": {
+            "format": "date-time",
+            "title": "Scheduled At",
+            "type": "string"
+          },
+          "scheduled_end_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled End At"
+          },
+          "shop_parts": {
+            "items": {
+              "$ref": "#/components/schemas/RepairOrderShopPartView"
+            },
+            "title": "Shop Parts",
+            "type": "array"
+          },
+          "shop_parts_total": {
+            "default": "0.00",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Shop Parts Total",
+            "type": "string"
+          },
+          "staff_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Comment"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "status_cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Cancelled At"
+          },
+          "status_completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Completed At"
+          },
+          "status_done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Done At"
+          },
+          "status_in_progress_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status In Progress At"
+          },
+          "status_pending_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Pending At"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "vat_rate": {
+            "default": "22",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Vat Rate",
+            "type": "string"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderVehicleBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
+          },
+          "work_zone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepairOrderWorkZoneBrief"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "work_zone_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Zone Id"
+          },
+          "works": {
+            "items": {
+              "$ref": "#/components/schemas/RepairOrderWorkView"
+            },
+            "title": "Works",
+            "type": "array"
+          },
+          "works_total": {
+            "default": "0.00",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Works Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "client_id",
+          "scheduled_at",
+          "accepted_by_user_id",
+          "status",
+          "created_at",
+          "updated_at",
+          "client",
+          "accepted_by"
+        ],
+        "title": "RepairOrderPurchaseImportView",
         "type": "object"
       },
       "RepairOrderServiceEmployeeOption": {
@@ -10429,6 +12770,52 @@
         "title": "RepairOrderShopPartIn",
         "type": "object"
       },
+      "RepairOrderShopPartReturnIn": {
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "photo_urls": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Photo Urls",
+            "type": "array"
+          },
+          "quantity": {
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "quantity"
+        ],
+        "title": "RepairOrderShopPartReturnIn",
+        "type": "object"
+      },
       "RepairOrderShopPartView": {
         "properties": {
           "autoservice_stock_item_id": {
@@ -10545,6 +12932,17 @@
               }
             ],
             "title": "Receipt Date"
+          },
+          "return_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Kind"
           },
           "rossko_brand": {
             "anyOf": [
@@ -10726,6 +13124,18 @@
             "title": "Is Paid",
             "type": "boolean"
           },
+          "markup_percent": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Markup Percent"
+          },
           "mileage_km": {
             "anyOf": [
               {
@@ -10809,6 +13219,18 @@
             "title": "Status",
             "type": "string"
           },
+          "status_cancelled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Cancelled At"
+          },
           "status_completed_at": {
             "anyOf": [
               {
@@ -10820,6 +13242,42 @@
               }
             ],
             "title": "Status Completed At"
+          },
+          "status_done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Done At"
+          },
+          "status_in_progress_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status In Progress At"
+          },
+          "status_pending_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Pending At"
           },
           "updated_at": {
             "format": "date-time",
@@ -11018,6 +13476,23 @@
               }
             ],
             "title": "Inspection Scheduled At"
+          },
+          "markup_percent": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Markup Percent"
           },
           "mileage_km": {
             "anyOf": [
@@ -12457,6 +14932,11 @@
             ],
             "title": "Body"
           },
+          "category": {
+            "default": "other",
+            "title": "Category",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -12524,6 +15004,16 @@
               }
             ],
             "title": "Avatar Url"
+          },
+          "cabinet_autoservice_enabled": {
+            "default": false,
+            "title": "Cabinet Autoservice Enabled",
+            "type": "boolean"
+          },
+          "cabinet_seller_enabled": {
+            "default": false,
+            "title": "Cabinet Seller Enabled",
+            "type": "boolean"
           },
           "can_see_rossko_sales_report": {
             "default": false,
@@ -12594,24 +15084,34 @@
             "$ref": "#/components/schemas/NotificationPrefs",
             "default": {
               "autoservice": {
+                "caldav": true,
                 "email": true,
-                "push": true
+                "push": true,
+                "sms": false
               },
               "messages": {
+                "caldav": true,
                 "email": true,
-                "push": true
+                "push": true,
+                "sms": false
               },
               "orders": {
+                "caldav": true,
                 "email": true,
-                "push": true
+                "push": true,
+                "sms": false
               },
               "other": {
+                "caldav": true,
                 "email": true,
-                "push": true
+                "push": true,
+                "sms": false
               },
               "search": {
+                "caldav": true,
                 "email": true,
-                "push": true
+                "push": true,
+                "sms": false
               }
             }
           },
@@ -13831,6 +16331,100 @@
         ]
       }
     },
+    "/api/autoservice/calendar-sync/credentials": {
+      "get": {
+        "description": "Действующие логин/пароль — чтобы приложение могло подключить\nCalDAV на этом устройстве без повторной выдачи.",
+        "operationId": "get_calendar_sync_credentials_api_autoservice_calendar_sync_credentials_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaldavCredentialsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Calendar Sync Credentials",
+        "tags": [
+          "Autoservice CalDAV"
+        ]
+      }
+    },
+    "/api/autoservice/calendar-sync/profile-link": {
+      "post": {
+        "description": "Подписанная ссылка на iOS .mobileconfig — приложение открывает её\nв Safari, iOS предлагает установить профиль CalDAV сам.",
+        "operationId": "create_calendar_profile_link_api_autoservice_calendar_sync_profile_link_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Calendar Profile Link",
+        "tags": [
+          "Autoservice CalDAV"
+        ]
+      }
+    },
+    "/api/autoservice/calendar-sync/profile.ios": {
+      "get": {
+        "description": "Выдача .mobileconfig по одноразовому HMAC-токену (Safari не шлёт Bearer).",
+        "operationId": "download_ios_calendar_profile_api_autoservice_calendar_sync_profile_ios_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "minLength": 10,
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Ios Calendar Profile",
+        "tags": [
+          "Autoservice CalDAV"
+        ]
+      }
+    },
     "/api/autoservice/calendar-sync/regenerate": {
       "post": {
         "operationId": "regenerate_calendar_sync_password_api_autoservice_calendar_sync_regenerate_post",
@@ -13880,6 +16474,550 @@
         "summary": "Sync From Calendar",
         "tags": [
           "Autoservice CalDAV"
+        ]
+      }
+    },
+    "/api/autoservice/chats/": {
+      "get": {
+        "description": "Сотрудник: все клиентские чаты своей организации.",
+        "operationId": "list_autoservice_chats_api_autoservice_chats__get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 300,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatResponse"
+                  },
+                  "title": "Response List Autoservice Chats Api Autoservice Chats  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Autoservice Chats",
+        "tags": [
+          "Autoservice chats"
+        ]
+      }
+    },
+    "/api/autoservice/chats/clients": {
+      "get": {
+        "description": "Сотрудник: клиенты организации для выбора при создании чата.",
+        "operationId": "list_autoservice_chat_clients_api_autoservice_chats_clients_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AutoserviceChatClientBrief"
+                  },
+                  "title": "Response List Autoservice Chat Clients Api Autoservice Chats Clients Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Autoservice Chat Clients",
+        "tags": [
+          "Autoservice chats"
+        ]
+      }
+    },
+    "/api/autoservice/chats/clients/{client_id}/topics": {
+      "get": {
+        "description": "Сотрудник: записи на осмотр и заказ-наряды клиента для выбора контекста чата.",
+        "operationId": "get_autoservice_chat_client_topics_api_autoservice_chats_clients__client_id__topics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoserviceChatTopics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Autoservice Chat Client Topics",
+        "tags": [
+          "Autoservice chats"
+        ]
+      }
+    },
+    "/api/autoservice/chats/open": {
+      "post": {
+        "description": "Клиент: открыть (или создать) чат с автосервисом.",
+        "operationId": "open_my_autoservice_chat_api_autoservice_chats_open_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "organization_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 10,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Open My Autoservice Chat",
+        "tags": [
+          "Autoservice chats"
+        ]
+      }
+    },
+    "/api/autoservice/chats/open-for-client": {
+      "post": {
+        "description": "Сотрудник: открыть/создать чат с клиентом в контексте (общий / заказ-наряд / запись).",
+        "operationId": "open_autoservice_chat_for_client_api_autoservice_chats_open_for_client_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoserviceChatOpenForClientIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Open Autoservice Chat For Client",
+        "tags": [
+          "Autoservice chats"
+        ]
+      }
+    },
+    "/api/autoservice/chats/{chat_id}/client-profile": {
+      "get": {
+        "description": "Профиль клиента чата: карточка, авто, записи, заказ-наряды.",
+        "operationId": "get_chat_client_profile_api_autoservice_chats__chat_id__client_profile_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoserviceChatClientProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Chat Client Profile",
+        "tags": [
+          "Autoservice chats"
+        ]
+      }
+    },
+    "/api/autoservice/chats/{chat_id}/participants": {
+      "get": {
+        "description": "Участники autoservice-чата (staff-сторона).",
+        "operationId": "list_chat_participants_staff_api_autoservice_chats__chat_id__participants_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ManageableUserItem"
+                  },
+                  "title": "Response List Chat Participants Staff Api Autoservice Chats  Chat Id  Participants Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Chat Participants Staff",
+        "tags": [
+          "Autoservice chats"
+        ]
+      },
+      "post": {
+        "operationId": "add_chat_staff_participant_api_autoservice_chats__chat_id__participants_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoserviceChatParticipantAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Add Chat Staff Participant",
+        "tags": [
+          "Autoservice chats"
+        ]
+      }
+    },
+    "/api/autoservice/chats/{chat_id}/participants/{user_id}": {
+      "delete": {
+        "operationId": "remove_chat_staff_participant_api_autoservice_chats__chat_id__participants__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Remove Chat Staff Participant",
+        "tags": [
+          "Autoservice chats"
+        ]
+      }
+    },
+    "/api/autoservice/chats/{chat_id}/staff-candidates": {
+      "get": {
+        "description": "Сотрудники организации для добавления в чат.",
+        "operationId": "list_chat_staff_candidates_api_autoservice_chats__chat_id__staff_candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chat_id",
+            "required": true,
+            "schema": {
+              "title": "Chat Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ManageableUserItem"
+                  },
+                  "title": "Response List Chat Staff Candidates Api Autoservice Chats  Chat Id  Staff Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Chat Staff Candidates",
+        "tags": [
+          "Autoservice chats"
         ]
       }
     },
@@ -14444,6 +17582,225 @@
         ]
       }
     },
+    "/api/autoservice/clients/{client_id}/parties": {
+      "get": {
+        "operationId": "list_client_parties_api_autoservice_clients__client_id__parties_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AutoserviceClientPartyView"
+                  },
+                  "title": "Response List Client Parties Api Autoservice Clients  Client Id  Parties Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Client Parties",
+        "tags": [
+          "Autoservice client parties"
+        ]
+      },
+      "post": {
+        "operationId": "create_client_party_api_autoservice_clients__client_id__parties_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoserviceClientPartyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoserviceClientPartyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Client Party",
+        "tags": [
+          "Autoservice client parties"
+        ]
+      }
+    },
+    "/api/autoservice/clients/{client_id}/parties/{party_id}": {
+      "delete": {
+        "operationId": "delete_client_party_api_autoservice_clients__client_id__parties__party_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "title": "Party Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Client Party",
+        "tags": [
+          "Autoservice client parties"
+        ]
+      },
+      "patch": {
+        "operationId": "update_client_party_api_autoservice_clients__client_id__parties__party_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "title": "Client Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "party_id",
+            "required": true,
+            "schema": {
+              "title": "Party Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoserviceClientPartyUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoserviceClientPartyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Client Party",
+        "tags": [
+          "Autoservice client parties"
+        ]
+      }
+    },
     "/api/autoservice/contractors": {
       "get": {
         "operationId": "list_contractors_api_autoservice_contractors_get",
@@ -14749,6 +18106,18 @@
     "/api/autoservice/dashboard/summary": {
       "get": {
         "operationId": "get_autoservice_dashboard_summary_api_autoservice_dashboard_summary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "personal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Personal",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14759,6 +18128,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -16460,6 +19839,92 @@
         ]
       }
     },
+    "/api/autoservice/inspection-bookings/me/{booking_id}": {
+      "delete": {
+        "description": "Клиент удаляет свою заявку — только пока сервис её не подтвердил.\nПодтверждённая запись удаляться не может: для неё есть отмена.",
+        "operationId": "delete_my_inspection_booking_api_autoservice_inspection_bookings_me__booking_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "booking_id",
+            "required": true,
+            "schema": {
+              "title": "Booking Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete My Inspection Booking",
+        "tags": [
+          "Autoservice inspections"
+        ]
+      },
+      "get": {
+        "operationId": "get_my_inspection_booking_api_autoservice_inspection_bookings_me__booking_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "booking_id",
+            "required": true,
+            "schema": {
+              "title": "Booking Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionBookingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get My Inspection Booking",
+        "tags": [
+          "Autoservice inspections"
+        ]
+      }
+    },
     "/api/autoservice/inspection-bookings/me/{booking_id}/cancel": {
       "post": {
         "operationId": "cancel_my_inspection_booking_api_autoservice_inspection_bookings_me__booking_id__cancel_post",
@@ -16661,6 +20126,51 @@
           "Autoservice inspections"
         ]
       },
+      "get": {
+        "operationId": "get_inspection_booking_api_autoservice_inspection_bookings__booking_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "booking_id",
+            "required": true,
+            "schema": {
+              "title": "Booking Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectionBookingView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Inspection Booking",
+        "tags": [
+          "Autoservice inspections"
+        ]
+      },
       "patch": {
         "operationId": "patch_inspection_booking_api_autoservice_inspection_bookings__booking_id__patch",
         "parameters": [
@@ -16762,6 +20272,121 @@
         "summary": "Send Inspection Booking Sms",
         "tags": [
           "Autoservice inspections"
+        ]
+      }
+    },
+    "/api/autoservice/invoice-bot-chats": {
+      "get": {
+        "description": "Известные чаты клиентов с ботом — для прямой отправки счёта без диплинка.",
+        "operationId": "list_invoice_bot_chats_api_autoservice_invoice_bot_chats_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": "telegram",
+              "title": "Channel",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Invoice Bot Chats",
+        "tags": [
+          "Autoservice invoice shares"
+        ]
+      }
+    },
+    "/api/autoservice/invoice-email-config": {
+      "get": {
+        "description": "Доступность отправки счетов по email для текущей организации.\n\nОтдельный лёгкий endpoint: у сотрудника может не быть доступа\nк /autoservice/settings, но кнопка «Поделиться» должна корректно\nблокироваться/разблокироваться.",
+        "operationId": "get_invoice_email_config_api_autoservice_invoice_email_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Invoice Email Config",
+        "tags": [
+          "Autoservice invoice emails"
+        ]
+      },
+      "put": {
+        "description": "Сохранение почты переадресации прямо из модалки отправки счёта.\n\nПрава как у отправки счетов (orders), а не как у общих настроек\nавтосервиса: сотрудник, выставляющий счета, должен иметь возможность\nуказать почту, не запрашивая доступ к /autoservice/settings.",
+        "operationId": "put_invoice_email_config_api_autoservice_invoice_email_config_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceEmailConfigUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Invoice Email Config",
+        "tags": [
+          "Autoservice invoice emails"
         ]
       }
     },
@@ -18211,6 +21836,229 @@
         ]
       }
     },
+    "/api/autoservice/repair-orders/{order_id}/invoice/send-bot": {
+      "post": {
+        "description": "Отправить PDF счёта напрямую в чат клиента с ботом (Telegram).\n\nРаботает только для чатов, которые уже писали боту (клиент однажды\nнажал Start) — иначе Telegram запрещает боту писать первым.",
+        "operationId": "send_invoice_to_bot_chat_api_autoservice_repair_orders__order_id__invoice_send_bot_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_send_invoice_to_bot_chat_api_autoservice_repair_orders__order_id__invoice_send_bot_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Send Invoice To Bot Chat",
+        "tags": [
+          "Autoservice invoice shares"
+        ]
+      }
+    },
+    "/api/autoservice/repair-orders/{order_id}/invoice/send-email": {
+      "post": {
+        "operationId": "send_invoice_email_endpoint_api_autoservice_repair_orders__order_id__invoice_send_email_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_send_invoice_email_endpoint_api_autoservice_repair_orders__order_id__invoice_send_email_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Send Invoice Email Endpoint",
+        "tags": [
+          "Autoservice invoice emails"
+        ]
+      }
+    },
+    "/api/autoservice/repair-orders/{order_id}/invoice/send-sms": {
+      "post": {
+        "description": "Отправить SMS со ссылкой на PDF счёта через настроенный SMS-шлюз.",
+        "operationId": "send_invoice_sms_api_autoservice_repair_orders__order_id__invoice_send_sms_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_send_invoice_sms_api_autoservice_repair_orders__order_id__invoice_send_sms_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Send Invoice Sms",
+        "tags": [
+          "Autoservice invoice shares"
+        ]
+      }
+    },
+    "/api/autoservice/repair-orders/{order_id}/invoice/share-link": {
+      "post": {
+        "description": "Создать диплинк бота (Telegram/MAX) для выдачи PDF счёта клиенту.",
+        "operationId": "create_invoice_share_link_api_autoservice_repair_orders__order_id__invoice_share_link_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_invoice_share_link_api_autoservice_repair_orders__order_id__invoice_share_link_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Invoice Share Link",
+        "tags": [
+          "Autoservice invoice shares"
+        ]
+      }
+    },
     "/api/autoservice/repair-orders/{order_id}/payments": {
       "get": {
         "operationId": "get_repair_order_payments_api_autoservice_repair_orders__order_id__payments_get",
@@ -18385,7 +22233,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RepairOrderStaffView"
+                  "$ref": "#/components/schemas/RepairOrderPurchaseImportView"
                 }
               }
             },
@@ -18535,6 +22383,72 @@
         ]
       }
     },
+    "/api/autoservice/repair-orders/{order_id}/shop-parts/{part_id}/return": {
+      "post": {
+        "operationId": "return_repair_order_shop_part_endpoint_api_autoservice_repair_orders__order_id__shop_parts__part_id__return_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "title": "Order Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "part_id",
+            "required": true,
+            "schema": {
+              "title": "Part Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairOrderShopPartReturnIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairOrderStaffView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Return Repair Order Shop Part Endpoint",
+        "tags": [
+          "Autoservice repair orders"
+        ]
+      }
+    },
     "/api/autoservice/repair-orders/{order_id}/status": {
       "patch": {
         "operationId": "patch_repair_order_status_api_autoservice_repair_orders__order_id__status_patch",
@@ -18621,9 +22535,19 @@
             "name": "status",
             "required": false,
             "schema": {
-              "default": "all",
-              "title": "Status",
-              "type": "string"
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "explode": true,
+              "title": "Status"
             }
           },
           {
@@ -18631,9 +22555,39 @@
             "name": "payment",
             "required": false,
             "schema": {
-              "default": "all",
-              "title": "Payment",
-              "type": "string"
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "explode": true,
+              "title": "Payment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "work_zone_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "explode": true,
+              "title": "Work Zone Id"
             }
           },
           {
@@ -18715,9 +22669,19 @@
             "name": "status",
             "required": false,
             "schema": {
-              "default": "all",
-              "title": "Status",
-              "type": "string"
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "explode": true,
+              "title": "Status"
             }
           },
           {
@@ -18725,9 +22689,39 @@
             "name": "payment",
             "required": false,
             "schema": {
-              "default": "all",
-              "title": "Payment",
-              "type": "string"
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "explode": true,
+              "title": "Payment"
+            }
+          },
+          {
+            "in": "query",
+            "name": "work_zone_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "explode": true,
+              "title": "Work Zone Id"
             }
           },
           {
@@ -19521,6 +23515,298 @@
         "summary": "Update Autoservice Settings",
         "tags": [
           "Autoservice settings"
+        ]
+      }
+    },
+    "/api/autoservice/upd-documents": {
+      "get": {
+        "operationId": "list_upd_documents_api_autoservice_upd_documents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Year"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repair_order_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repair Order Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AutoserviceUpdDocumentView"
+                  },
+                  "title": "Response List Upd Documents Api Autoservice Upd Documents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Upd Documents",
+        "tags": [
+          "Autoservice UPD documents"
+        ]
+      },
+      "post": {
+        "operationId": "create_upd_document_api_autoservice_upd_documents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoserviceUpdDocumentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoserviceUpdDocumentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Upd Document",
+        "tags": [
+          "Autoservice UPD documents"
+        ]
+      }
+    },
+    "/api/autoservice/upd-documents/next-number": {
+      "get": {
+        "operationId": "next_upd_number_api_autoservice_upd_documents_next_number_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Next Upd Number",
+        "tags": [
+          "Autoservice UPD documents"
+        ]
+      }
+    },
+    "/api/autoservice/upd-documents/{upd_id}": {
+      "delete": {
+        "operationId": "delete_upd_document_api_autoservice_upd_documents__upd_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upd_id",
+            "required": true,
+            "schema": {
+              "title": "Upd Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Upd Document",
+        "tags": [
+          "Autoservice UPD documents"
+        ]
+      },
+      "get": {
+        "operationId": "get_upd_document_api_autoservice_upd_documents__upd_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upd_id",
+            "required": true,
+            "schema": {
+              "title": "Upd Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoserviceUpdDocumentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Upd Document",
+        "tags": [
+          "Autoservice UPD documents"
+        ]
+      },
+      "patch": {
+        "operationId": "update_upd_document_api_autoservice_upd_documents__upd_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "upd_id",
+            "required": true,
+            "schema": {
+              "title": "Upd Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoserviceUpdDocumentUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoserviceUpdDocumentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Upd Document",
+        "tags": [
+          "Autoservice UPD documents"
         ]
       }
     },
@@ -21588,6 +25874,18 @@
     "/api/mobile/meta": {
       "get": {
         "operationId": "get_mobile_meta_api_mobile_meta_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "app",
+            "required": false,
+            "schema": {
+              "default": "autoservice",
+              "title": "App",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -21598,6 +25896,56 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Mobile Meta",
+        "tags": [
+          "Mobile"
+        ]
+      }
+    },
+    "/api/notifications/expo-push/register": {
+      "post": {
+        "description": "Сохранить Expo push-токен мобильного приложения пользователя.",
+        "operationId": "register_expo_push_token_api_notifications_expo_push_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpoPushTokenRegister"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -21605,9 +25953,54 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Get Mobile Meta",
+        "summary": "Register Expo Push Token",
         "tags": [
-          "Mobile"
+          "notifications"
+        ]
+      }
+    },
+    "/api/notifications/expo-push/unregister": {
+      "post": {
+        "description": "Деактивировать push-токен (logout/удаление приложения).",
+        "operationId": "unregister_expo_push_token_api_notifications_expo_push_unregister_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpoPushTokenUnregister"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Unregister Expo Push Token",
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -21634,6 +26027,38 @@
               "default": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "categories",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Categories"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Scope"
             }
           }
         ],

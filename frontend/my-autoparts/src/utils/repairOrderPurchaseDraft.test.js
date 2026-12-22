@@ -3,6 +3,7 @@ import {
   clearRepairOrderPurchaseDraft,
   clearLinkedRepairOrder,
   groupPurchaseSelections,
+  importPurchaseGroupsToRepairOrder,
   linkedRepairOrderFromItems,
   mapPurchaseItemsToShopParts,
   purchaseItemsAlreadyOnRepairOrder,
@@ -39,12 +40,43 @@ describe('repairOrderPurchaseDraft', () => {
   });
 
   it('builds import payload', () => {
-    expect(buildPurchaseImportPayload({ orderType: 'used', itemIds: [3, 4] })).toEqual({
-      order_type: 'used',
-      item_ids: [3, 4],
+    expect(buildPurchaseImportPayload([{ orderType: 'used', itemIds: [3, 4] }])).toEqual({
+      items: [
+        { item_type: 'used', item_id: 3 },
+        { item_type: 'used', item_id: 4 },
+      ],
       markup_percent: 0,
-      item_price_overrides: {},
     });
+  });
+
+  it('builds multi-group payload with per-item overrides', () => {
+    expect(buildPurchaseImportPayload(
+      [
+        { orderType: 'new', itemIds: [1, 2] },
+        { orderType: 'used', itemIds: [5] },
+      ],
+      10,
+      { 5: 999 },
+    )).toEqual({
+      items: [
+        { item_type: 'new', item_id: 1 },
+        { item_type: 'new', item_id: 2 },
+        { item_type: 'used', item_id: 5, client_unit_price_override: 999 },
+      ],
+      markup_percent: 10,
+    });
+  });
+
+  it('sends a single request for all groups', async () => {
+    const apiRequest = vi.fn().mockResolvedValue({ id: 7 });
+    await importPurchaseGroupsToRepairOrder(apiRequest, 7, [
+      { orderType: 'new', itemIds: [1] },
+      { orderType: 'used', itemIds: [5] },
+    ]);
+    expect(apiRequest).toHaveBeenCalledTimes(1);
+    const [url, options] = apiRequest.mock.calls[0];
+    expect(url).toBe('/autoservice/repair-orders/7/purchase-items');
+    expect(JSON.parse(options.body).items).toHaveLength(2);
   });
 
   it('groups selections by order type', () => {

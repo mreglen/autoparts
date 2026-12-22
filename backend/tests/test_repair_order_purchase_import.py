@@ -50,38 +50,150 @@ class ShopPartImportedFlagTests(unittest.TestCase):
 
 
 class AppendPurchaseItemsTests(unittest.TestCase):
-    def test_raises_when_items_missing(self):
+    def _mocks(self):
         db = MagicMock()
-        query = db.query.return_value.join.return_value.filter.return_value
-        query.all.return_value = []
-        order = MagicMock(shop_parts=[])
+        order = MagicMock(id=2, shop_parts=[])
+        user = MagicMock(id=5, email=None, phone=None)
+        return db, order, user
+
+    def test_raises_when_items_missing(self):
+        db, order, user = self._mocks()
         payload = RepairOrderPurchaseImportIn(order_type="new", item_ids=[1])
 
-        with self.assertRaises(Exception):
-            append_purchase_items_to_repair_order(
-                db,
-                order=order,
-                org_id="ORG1",
-                user=MagicMock(id=5, email=None, phone=None),
-                payload=payload,
-            )
+        with patch(
+            "app.services.repair_order_purchase_import.fetch_new_purchase_lines",
+            return_value=({}, {1}),
+        ):
+            with self.assertRaises(Exception):
+                append_purchase_items_to_repair_order(
+                    db,
+                    order=order,
+                    org_id="ORG1",
+                    user=user,
+                    payload=payload,
+                )
 
     def test_does_not_detach_when_items_missing(self):
-        db = MagicMock()
-        query = db.query.return_value.join.return_value.filter.return_value
-        query.all.return_value = []
-        order = MagicMock(id=2, shop_parts=[])
+        db, order, user = self._mocks()
         payload = RepairOrderPurchaseImportIn(order_type="new", item_ids=[1])
 
+        with patch(
+            "app.services.repair_order_purchase_import.fetch_new_purchase_lines",
+            return_value=({}, {1}),
+        ):
+            with self.assertRaises(Exception):
+                append_purchase_items_to_repair_order(
+                    db,
+                    order=order,
+                    org_id="ORG1",
+                    user=user,
+                    payload=payload,
+                )
+        db.delete.assert_not_called()
+
+    def test_items_format_raises_on_missing(self):
+        db, order, user = self._mocks()
+        payload = RepairOrderPurchaseImportIn(
+            items=[{"item_type": "new", "item_id": 1}],
+        )
+
+        with patch(
+            "app.services.repair_order_purchase_import.fetch_new_purchase_lines",
+            return_value=({}, {1}),
+        ), patch(
+            "app.services.repair_order_purchase_import.fetch_used_purchase_lines",
+            return_value=({}, set()),
+        ):
+            with self.assertRaises(Exception):
+                append_purchase_items_to_repair_order(
+                    db,
+                    order=order,
+                    org_id="ORG1",
+                    user=user,
+                    payload=payload,
+                )
+        db.delete.assert_not_called()
+
+    def test_missing_in_second_group_aborts_all(self):
+        db, order, user = self._mocks()
+        payload = RepairOrderPurchaseImportIn(
+            items=[
+                {"item_type": "new", "item_id": 1},
+                {"item_type": "used", "item_id": 9},
+            ],
+        )
+        with patch(
+            "app.services.repair_order_purchase_import.fetch_new_purchase_lines",
+            return_value=({}, set()),
+        ), patch(
+            "app.services.repair_order_purchase_import.fetch_used_purchase_lines",
+            return_value=({}, {9}),
+        ):
+            with self.assertRaises(Exception):
+                append_purchase_items_to_repair_order(
+                    db,
+                    order=order,
+                    org_id="ORG1",
+                    user=user,
+                    payload=payload,
+                )
+        db.delete.assert_not_called()
+
+    def test_rejects_both_formats_at_once(self):
         with self.assertRaises(Exception):
-            append_purchase_items_to_repair_order(
+            RepairOrderPurchaseImportIn(
+                order_type="new",
+                item_ids=[1],
+                items=[{"item_type": "new", "item_id": 2}],
+            )
+
+    def test_rejected_used_line_produces_warning(self):
+        from app.services.purchase_order_items import PurchaseLine
+
+        db, order, user = self._mocks()
+        line = PurchaseLine(
+            cart_item_type="used",
+            cart_item_id=9,
+            order_id=7,
+            brand="B",
+            article="A",
+            name="Деталь",
+            quantity=2,
+            unit_price=Decimal("10.00"),
+            status_code="rejected",
+            order_status_code="rejected",
+        )
+        payload = RepairOrderPurchaseImportIn(
+            items=[{"item_type": "used", "item_id": 9}],
+        )
+        stock_item = MagicMock(id=3)
+        receipt = MagicMock(id=4)
+        with patch(
+            "app.services.repair_order_purchase_import.fetch_new_purchase_lines",
+            return_value=({}, set()),
+        ), patch(
+            "app.services.repair_order_purchase_import.fetch_used_purchase_lines",
+            return_value=({9: line}, set()),
+        ), patch(
+            "app.services.repair_order_purchase_import.ReceiptDocumentBatch",
+        ) as batch_cls, patch(
+            "app.services.repair_order_purchase_import.reserve_autoservice_item_for_repair",
+        ):
+            batch_cls.return_value.add_purchase.return_value = (
+                stock_item,
+                receipt,
+                True,
+            )
+            added, warnings = append_purchase_items_to_repair_order(
                 db,
                 order=order,
                 org_id="ORG1",
-                user=MagicMock(id=5, email=None, phone=None),
+                user=user,
                 payload=payload,
             )
-        db.delete.assert_not_called()
+        self.assertEqual(added, 1)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("отменён", warnings[0])
 
 
 class DetachPurchaseItemsTests(unittest.TestCase):

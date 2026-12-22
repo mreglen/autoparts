@@ -2,7 +2,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 ACTIVE_STATUSES = ("pending", "in_progress", "done")
@@ -145,11 +145,41 @@ class RepairOrderShopPartReturnIn(BaseModel):
     photo_urls: list[str] = Field(default_factory=list, max_length=5)
 
 
+class RepairOrderPurchaseImportItemIn(BaseModel):
+    item_type: Literal["new", "used"]
+    item_id: int
+    # ge=0 не ставим: отрицательное значение проверяется в сервисе как 400.
+    client_unit_price_override: Optional[Decimal] = None
+
+
 class RepairOrderPurchaseImportIn(BaseModel):
-    order_type: Literal["new", "used"]
-    item_ids: list[int] = Field(min_length=1)
-    markup_percent: Decimal = Field(default=Decimal("0"), ge=0, le=500)
+    items: Optional[list[RepairOrderPurchaseImportItemIn]] = None
+    # legacy-формат: один тип позиций за запрос.
+    order_type: Optional[Literal["new", "used"]] = None
+    item_ids: Optional[list[int]] = None
     item_price_overrides: dict[int, Decimal] = Field(default_factory=dict)
+    markup_percent: Decimal = Field(default=Decimal("0"), ge=0, le=500)
+
+    @model_validator(mode="after")
+    def _check_shape(self):
+        if self.items:
+            if self.order_type is not None or self.item_ids:
+                raise ValueError("Укажите либо items, либо order_type + item_ids")
+        elif not (self.order_type and self.item_ids):
+            raise ValueError("Укажите items либо order_type + item_ids")
+        return self
+
+    def normalized_items(self) -> list[RepairOrderPurchaseImportItemIn]:
+        if self.items:
+            return self.items
+        return [
+            RepairOrderPurchaseImportItemIn(
+                item_type=self.order_type,
+                item_id=item_id,
+                client_unit_price_override=self.item_price_overrides.get(item_id),
+            )
+            for item_id in (self.item_ids or [])
+        ]
 
 
 class RepairOrderCartImportItemIn(BaseModel):
@@ -342,6 +372,10 @@ class RepairOrderStaffView(BaseModel):
     paid_amount: Decimal = Decimal("0.00")
     remaining_amount: Decimal = Decimal("0.00")
     is_paid: bool = False
+
+
+class RepairOrderPurchaseImportView(RepairOrderStaffView):
+    import_warnings: list[str] = Field(default_factory=list)
 
 
 class RepairOrderListPage(BaseModel):

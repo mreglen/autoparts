@@ -93,20 +93,28 @@ export function persistPurchaseDraftGroups(groups) {
   saveRepairOrderPurchaseDraft({ groups });
 }
 
-export function buildPurchaseImportPayload({
-  orderType,
-  itemIds,
+export function buildPurchaseImportPayload(
+  groups,
   markupPercent = 0,
   itemPriceOverrides = {},
-}) {
+) {
+  const items = [];
+  (groups || []).forEach((group) => {
+    (group.itemIds || []).forEach((itemId) => {
+      const entry = {
+        item_type: group.orderType,
+        item_id: Number(itemId),
+      };
+      const override = itemPriceOverrides[itemId];
+      if (override !== undefined && override !== null && override !== '') {
+        entry.client_unit_price_override = Number(override);
+      }
+      items.push(entry);
+    });
+  });
   return {
-    order_type: orderType,
-    item_ids: itemIds,
+    items,
     markup_percent: Number(markupPercent) || 0,
-    item_price_overrides: Object.fromEntries(
-      Object.entries(itemPriceOverrides)
-        .filter(([itemId]) => itemIds.includes(Number(itemId))),
-    ),
   };
 }
 
@@ -187,19 +195,12 @@ export async function importPurchaseGroupsToRepairOrder(
   markupPercent = 0,
   itemPriceOverrides = {},
 ) {
-  let lastUpdated = null;
-  for (const group of groups) {
-    if (!group.itemIds?.length) continue;
-    lastUpdated = await apiRequest(`/autoservice/repair-orders/${orderId}/purchase-items`, {
-      method: 'POST',
-      body: JSON.stringify(buildPurchaseImportPayload({
-        ...group,
-        markupPercent,
-        itemPriceOverrides,
-      })),
-    });
-  }
-  return lastUpdated;
+  const payload = buildPurchaseImportPayload(groups, markupPercent, itemPriceOverrides);
+  if (!payload.items.length) return null;
+  return apiRequest(`/autoservice/repair-orders/${orderId}/purchase-items`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function importPurchaseGroupsToAutoserviceWarehouse(apiRequest, groups) {

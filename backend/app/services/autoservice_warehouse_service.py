@@ -24,7 +24,10 @@ from app.models.product import Product
 from app.models.repair_order import RepairOrder, RepairOrderShopPart
 from app.models.user import User
 from app.schemas.autoservice_warehouse import PurchaseWarehouseImportGroup
-from app.utils.purchase_buyer_access import fetch_used_purchase_items_for_buyer
+from app.services.purchase_order_items import (
+    fetch_new_purchase_lines,
+    fetch_used_purchase_lines,
+)
 from app.utils.autoservice_warehouse_supplier import (
     ROSSKO_SUPPLIER_LABEL,
     is_admin_marketplace_rossko_new_order,
@@ -548,51 +551,6 @@ class ReceiptDocumentBatch:
         return created_docs
 
 
-def receipt_purchase_line(
-    db: Session,
-    *,
-    org_id: str,
-    user_id: int,
-    cart_item_type: str,
-    cart_item_id: int,
-    brand: str,
-    article: str,
-    name: str,
-    quantity: int,
-    unit_price: Decimal,
-    repair_order_id: int | None = None,
-) -> tuple[AutoserviceWarehouseItem, AutoserviceWarehouseReceipt, bool]:
-    """Create receipt from purchase line. Returns (item, receipt, created)."""
-    source_order_type = "new" if cart_item_type == "new" else "used"
-    source_order_id = _purchase_order_id_for_cart_item(
-        db,
-        order_type=source_order_type,
-        cart_item_id=cart_item_id,
-    )
-    if source_order_id is None:
-        raise HTTPException(status_code=400, detail="Строка заказа покупки не найдена")
-
-    batch = ReceiptDocumentBatch(
-        db,
-        org_id=org_id,
-        user_id=user_id,
-        repair_order_id=repair_order_id,
-    )
-    result = batch.add_purchase(
-        cart_item_type=cart_item_type,
-        cart_item_id=cart_item_id,
-        brand=brand,
-        article=article,
-        name=name,
-        quantity=quantity,
-        unit_price=unit_price,
-        source_order_type=source_order_type,
-        source_order_id=source_order_id,
-    )
-    batch.flush()
-    return result
-
-
 def receipt_manual_line(
     db: Session,
     *,
@@ -680,76 +638,33 @@ def import_purchase_groups_to_warehouse(
 
     for group in groups:
         if group.order_type == "new":
-            rows = (
-                db.query(GarageNewOrderItem)
-                .join(GarageNewOrder, GarageNewOrderItem.order_id == GarageNewOrder.id)
-                .filter(
-                    GarageNewOrder.user_id == user.id,
-                    GarageNewOrderItem.id.in_(group.item_ids),
-                )
-                .all()
+            lines, missing = fetch_new_purchase_lines(
+                db, user=user, item_ids=group.item_ids
             )
-            not_found += len(set(group.item_ids) - {row.id for row in rows})
-            for row in rows:
-                brand = _normalize_brand(row.brand)
-                article = _normalize_article(row.partnumber)
-                name = (row.name or "").strip() or article or brand or "Запчасть"
-                qty = int(row.quantity or 1)
-                price = _money(row.price or 0)
-                _, _, created = batch.add_purchase(
-                    cart_item_type="new",
-                    cart_item_id=row.id,
-                    brand=brand,
-                    article=article,
-                    name=name,
-                    quantity=qty,
-                    unit_price=price,
-                    source_order_type="new",
-                    source_order_id=row.order_id,
-                )
-                if created:
-                    added += 1
-                else:
-                    skipped += 1
         else:
-            rows = fetch_used_purchase_items_for_buyer(
-                db,
-                user=user,
-                item_ids=group.item_ids,
+            lines, missing = fetch_used_purchase_lines(
+                db, user=user, item_ids=group.item_ids
             )
-            not_found += len(set(group.item_ids) - {row.id for row in rows})
-            for row in rows:
-                product = row.product
-                brand = _normalize_brand(row.brand or (product.brand if product else ""))
-                article = _normalize_article(
-                    row.partnumber
-                    or (product.article if product else "")
-                    or (product.internal_code if product else "")
-                )
-                name = (
-                    (row.name or "").strip()
-                    or (product.name if product else "")
-                    or article
-                    or brand
-                    or "Б/У запчасть"
-                )
-                qty = int(row.quantity or 1)
-                price = _money(row.price or 0)
-                _, _, created = batch.add_purchase(
-                    cart_item_type="used",
-                    cart_item_id=row.id,
-                    brand=brand,
-                    article=article,
-                    name=name,
-                    quantity=qty,
-                    unit_price=price,
-                    source_order_type="used",
-                    source_order_id=row.order_id,
-                )
-                if created:
-                    added += 1
-                else:
-                    skipped += 1
+        not_found += len(missing)
+        for item_id in group.item_ids:
+            line = lines.get(item_id)
+            if line is None:
+                continue
+            _, _, created = batch.add_purchase(
+                cart_item_type=line.cart_item_type,
+                cart_item_id=line.cart_item_id,
+                brand=line.brand,
+                article=line.article,
+                name=line.name,
+                quantity=line.quantity,
+                unit_price=line.unit_price,
+                source_order_type=line.cart_item_type,
+                source_order_id=line.order_id,
+            )
+            if created:
+                added += 1
+            else:
+                skipped += 1
 
     batch.flush()
     return added, skipped, not_found

@@ -1099,6 +1099,7 @@ export default function AutoserviceOrderFormPage() {
   const [shopPartReturnForm, setShopPartReturnForm] = useState(null);
   const [returningShopPartId, setReturningShopPartId] = useState(null);
   const [successNotice, setSuccessNotice] = useState('');
+  const [importWarningNotice, setImportWarningNotice] = useState('');
   const [fieldDetailModal, setFieldDetailModal] = useState(null);
   const [lineDeleteConfirm, setLineDeleteConfirm] = useState(null);
   const plannerPrefillRef = useRef(location.state);
@@ -2165,6 +2166,9 @@ export default function AutoserviceOrderFormPage() {
         applyFormState(mapOrderToFormState(updated));
         saveLinkedRepairOrder(updated);
         pauseAutoSave();
+        if (updated?.import_warnings?.length) {
+          setImportWarningNotice(updated.import_warnings.join(' '));
+        }
       } catch (err) {
         setError(err?.message || 'Не удалось импортировать позиции из заказов');
       }
@@ -2467,6 +2471,9 @@ export default function AutoserviceOrderFormPage() {
               effectiveMarkupPercent,
               itemPriceOverrides,
             );
+            if (updated?.import_warnings?.length) {
+              setImportWarningNotice(updated.import_warnings.join(' '));
+            }
             saved = updated || created;
           }
           if (cartItemsToImport.length) {
@@ -2729,6 +2736,7 @@ export default function AutoserviceOrderFormPage() {
       <Toast message={error} variant="error" onClose={() => setError('')} />
       <Toast message={discountNotice} variant="success" onClose={() => setDiscountNotice('')} />
       <Toast message={successNotice} variant="success" onClose={() => setSuccessNotice('')} />
+      <Toast message={importWarningNotice} variant="warning" onClose={() => setImportWarningNotice('')} />
 
       {isClosedOrder ? (
         <p

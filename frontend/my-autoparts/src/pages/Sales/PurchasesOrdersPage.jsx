@@ -425,10 +425,16 @@ export default function PurchasesOrdersPage() {
     setSelectedItemKeys(new Set());
     setPickerGroups([]);
     setRepairPickerOpen(false);
+    const importWarnings = Array.isArray(order?.import_warnings)
+      ? order.import_warnings.filter(Boolean)
+      : [];
+    const baseMessage = order?.order_number
+      ? `Позиции добавлены в заказ-наряд №${order.order_number}.`
+      : 'Позиции добавлены в заказ-наряд.';
     setWarehouseMessage(
-      order?.order_number
-        ? `Позиции добавлены в заказ-наряд №${order.order_number}.`
-        : 'Позиции добавлены в заказ-наряд.',
+      importWarnings.length
+        ? `${baseMessage} Внимание: ${importWarnings.join(' ')}`
+        : baseMessage,
     );
     fetchAll(true);
   };

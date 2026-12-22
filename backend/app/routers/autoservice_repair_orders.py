@@ -57,6 +57,7 @@ from app.schemas.repair_order import (
     RepairOrderDeliveryIn,
     RepairOrderDeliveryView,
     RepairOrderPurchaseImportIn,
+    RepairOrderPurchaseImportView,
     RepairOrderCartImportIn,
     RepairOrderCreate,
     RepairOrderWorkZoneBrief,
@@ -2364,7 +2365,7 @@ def import_repair_order_cart_items(
 
 @router.post(
     "/autoservice/repair-orders/{order_id}/purchase-items",
-    response_model=RepairOrderStaffView,
+    response_model=RepairOrderPurchaseImportView,
 )
 def import_repair_order_purchase_items(
     order_id: int,
@@ -2374,7 +2375,7 @@ def import_repair_order_purchase_items(
 ):
     org_id = _require_full_orders(db, current_user)
     row = _get_org_order_or_404(db, org_id, order_id)
-    append_purchase_items_to_repair_order(
+    added, warnings = append_purchase_items_to_repair_order(
         db,
         order=row,
         org_id=org_id,
@@ -2383,17 +2384,23 @@ def import_repair_order_purchase_items(
     )
     db.commit()
     row = _get_org_order_or_404(db, org_id, order_id)
+    group_counts = {"new": 0, "used": 0}
+    for item in payload.normalized_items():
+        group_counts[item.item_type] += 1
     log_autoservice(
         db,
         event_type="repair_order_parts_imported",
-        summary=f"В заказ-наряд {repair_order_label(row)} добавлены запчасти из закупки ({len(payload.item_ids)} поз.)",
+        summary=f"В заказ-наряд {repair_order_label(row)} добавлены запчасти из закупки ({added} поз.)",
         user=current_user,
         organization_id=org_id,
         entity_type="repair_order",
         entity_id=order_id,
-        details={"source": "purchase", "order_type": payload.order_type, "count": len(payload.item_ids), "markup_percent": str(payload.markup_percent)},
+        details={"source": "purchase", "count": added, "groups": group_counts, "markup_percent": str(payload.markup_percent)},
     )
-    return _to_staff_view(db, row)
+    return RepairOrderPurchaseImportView(
+        **_to_staff_view(db, row).model_dump(),
+        import_warnings=warnings,
+    )
 
 
 @router.post(
