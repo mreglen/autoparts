@@ -203,8 +203,6 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
   const [shareOpen, setShareOpen] = useState(false);
   const [shareConfig, setShareConfig] = useState({
     forwarding_configured: false,
-    telegram_configured: false,
-    max_configured: false,
     sms_configured: false,
   });
   const [shareToast, setShareToast] = useState('');
@@ -697,8 +695,6 @@ export default function RepairOrderInvoicePrintPage({ orderId: orderIdProp = nul
         orderId={orderId}
         renderPdf={() => renderPrintSheetPdfBlob({ element: sheetRef.current, orientation: 'portrait' })}
         forwardingConfigured={Boolean(shareConfig.forwarding_configured)}
-        telegramConfigured={Boolean(shareConfig.telegram_configured)}
-        maxConfigured={Boolean(shareConfig.max_configured)}
         smsConfigured={Boolean(shareConfig.sms_configured)}
         onSent={(message) => setShareToast(message)}
       />
