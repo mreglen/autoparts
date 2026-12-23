@@ -471,6 +471,18 @@ systemctl restart kroan.service
 - Перед деплоем убедиться, что нужные изменения закоммичены и запушены.
 - Git: коммиты с чистым сообщением, фокус на «почему», а не «что». Не обновлять `git config`.
 
+### 9.1 Nginx / сервер-харденинг (аудит 23.12.2026)
+
+- **Правило `add_header`:** любой `add_header` внутри location ОТМЕНЯЕТ наследование всех server-level `add_header` (HSTS/nosniff/XFO теряются молча). Поэтому в каждый location со своим `add_header` (Cache-Control, X-Cache-Status) обязателен `include /etc/nginx/snippets/svoygarage-security-headers.conf;` — исходник `docs/nginx/svoygarage-security-headers.conf`, копируется при `update --nginx`. Новый location с `add_header` без этого include = регрессия.
+- **Uploads:** в `/server/uploads/` и `/uploads/` стоит `if ($uri ~* \.(svg|html?|xml|xhtml|js|mjs|php\d?|phtml|shtml|wasm)$) { return 403; }` — защита от stored XSS через загруженные файлы (SVG исполняет скрипты в origin сайта). При добавлении новых разрешённых типов в backend-upload'ы не забывать этот список.
+- **IP-vhost `195.24.65.251:443`** — полностью `return 444` (проксировал API без лимитов/заголовков; по логам ходили только сканеры). Легитимные клиенты — только по домену. `/sub/` (Marzban Happ) живёт на домене и на порту 2086 — на IP умер, это ок.
+- **`:80`**: `default` site = ACME webroot (`/.well-known/acme-challenge/` → `/var/www/html`) + `return 444`; для `svoygarage.ru` — ACME + 301 на https. Certbot renew (webroot) не сломан — acme-location есть в обоих блоках.
+- **PostgreSQL** слушает только `localhost` (приложение ходит через pgbouncer :6432); pg_hba: local peer + `host all all 127.0.0.1/32` + `::1/128` scram-sha-256. Правило `0.0.0.0/0 md5` убрано — раньше БД была открыта всем с паролем, держалась только на UFW.
+- **UFW:** открыты только 22/80/443/2086 (nginx+ssh+marzban-sub) и 8443/2053/2083 (xray VLESS). Postgres 5432/pgbouncer 6432/redis 6379/radicale 5232/backend 8080 — localhost-only по `ss -tlnp`.
+- **OS-updates:** `unattended-upgrades` включён (security auto-install). Ручной `apt upgrade` от 23.12.2026 обновил ~310 пакетов; `reboot-required` по libc6/apparmor/dbus.
+- Снапшот конфигов до харденинга: `/root/sec-backup-*` на сервере + `svoygarage.bak.sec-hardening-20261223` в sites-available.
+- Полный отчёт и план: `docs/ops/security-audit-2026-12-23.md`.
+
 ## 10. Ссылки и ключевые файлы
 
 - `README.md` — быстрый старт

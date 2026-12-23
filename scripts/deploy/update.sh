@@ -794,6 +794,9 @@ apply_nginx_configs() {
   if [[ -f "$ROOT/docs/nginx/http-ddos-limits.conf" ]]; then
     cp "$ROOT/docs/nginx/http-ddos-limits.conf" /etc/nginx/snippets/svoygarage-ddos-limits.conf
   fi
+  if [[ -f "$ROOT/docs/nginx/svoygarage-security-headers.conf" ]]; then
+    cp "$ROOT/docs/nginx/svoygarage-security-headers.conf" /etc/nginx/snippets/svoygarage-security-headers.conf
+  fi
   ensure_brotli_snippet
   nginx -t
   systemctl reload nginx
