@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { BookUser, Check, ChevronDown } from "lucide-react-native";
 
@@ -13,11 +13,9 @@ import { fetchClientsPage, type ClientPageRow } from "../api/directory";
 import { fetchWorkZones } from "../api/orders";
 import { fetchClientVehicles, type FormVehicle } from "../api/orderForm";
 import {
-  contactDisplayName,
   filterContactSuggestions,
   flattenContactSuggestions,
   phoneDigits,
-  pickContactPhone,
   samePhone,
   suggestSubtitle,
   type ContactLike,
@@ -98,18 +96,16 @@ export function BookingFormScreen({ navigation, route }: Props) {
   const [suggest, setSuggest] = useState<ClientPageRow[]>([]);
   const [contactSuggest, setContactSuggest] = useState<ContactSuggestion[]>([]);
   const [suggestFor, setSuggestFor] = useState<"name" | "phone" | null>(null);
-  const [contactBusy, setContactBusy] = useState(false);
   // Клиент из справочника, найденный по номеру импортированного контакта.
   const [existingClient, setExistingClient] = useState<ClientPageRow | null>(
     null,
   );
-  const [contactPermDenied, setContactPermDenied] = useState(false);
   // Идемпотентность: ключ живёт с экземпляром формы — ретраи сети/двойной тап
   // не создают дубли; ref-гард — от второго вызова до применения setBusy.
   const requestIdRef = useRef(newRequestId());
   const busyRef = useRef(false);
-  // Адресная книга: кэшируем плоский список контактов один раз — разрешение
-  // спрашиваем при первом вводе в поле клиента, дальше фильтруем локально.
+  // Адресная книга: разрешение и загрузка — при открытии формы (диалог
+  // доступа не перебивает ввод), результат кэшируется на жизнь экрана.
   const contactsRef = useRef<ContactSuggestion[] | null>(null);
   const contactsDeniedRef = useRef(false);
   const contactsPromiseRef = useRef<Promise<ContactSuggestion[]> | null>(null);
@@ -171,6 +167,12 @@ export function BookingFormScreen({ navigation, route }: Props) {
     }
     return contactsPromiseRef.current;
   }, []);
+
+  // Прогрев при открытии формы: системный диалог доступа (если нужен) идёт
+  // до начала ввода и не перебивает печать; к первым символам кэш тёплый.
+  useEffect(() => {
+    void ensureContacts();
+  }, [ensureContacts]);
 
   // Подсказки: справочник клиентов + совпадения из контактов телефона.
   useEffect(() => {
@@ -259,54 +261,6 @@ export function BookingFormScreen({ navigation, route }: Props) {
     setVehicleId(v?.id ?? null);
     setMake(v?.make ?? "");
     setModel(v?.model ?? "");
-  };
-
-  const pickFromContacts = async () => {
-    if (!Contacts || contactBusy) return;
-    setContactBusy(true);
-    try {
-      const perm = await Contacts.requestPermissionsAsync();
-      // iOS 18+: «ограниченный» доступ — пикер всё равно можно показать.
-      if (!perm.granted && perm.accessPrivileges !== "limited") {
-        setContactPermDenied(true);
-        return;
-      }
-      const picked = await Contacts.Contact.presentPicker();
-      if (!picked) return;
-      const contact: ContactLike = await picked.getDetails([
-        Contacts.ContactField.FULL_NAME,
-        Contacts.ContactField.GIVEN_NAME,
-        Contacts.ContactField.FAMILY_NAME,
-        Contacts.ContactField.PHONES,
-      ]);
-      const contactPhone = pickContactPhone(contact);
-      if (!contactPhone) {
-        show("У контакта нет номера телефона", "error");
-        return;
-      }
-      resetClientLink();
-      const contactName = contactDisplayName(contact);
-      if (contactName) setName(contactName);
-      setPhone(contactPhone);
-      // Уже есть такой клиент в базе? Предложим использовать существующего.
-      try {
-        const r = await fetchClientsPage({
-          q: phoneDigits(contactPhone),
-          limit: 10,
-        });
-        const found = (r.data.items ?? []).find((c) =>
-          samePhone(c.phone, contactPhone),
-        );
-        if (found) setExistingClient(found);
-      } catch {
-        /* проверка дубля не критична */
-      }
-    } catch (e) {
-      console.warn("[booking] contact picker failed:", e);
-      show("Не удалось открыть контакты", "error");
-    } finally {
-      setContactBusy(false);
-    }
   };
 
   const submit = async () => {
@@ -466,22 +420,6 @@ export function BookingFormScreen({ navigation, route }: Props) {
         }
       />
       <View className="mt-4 gap-3.5">
-        {Contacts ? (
-          <Pressable
-            onPress={() => void pickFromContacts()}
-            disabled={contactBusy}
-            className="flex-row items-center gap-2 self-start rounded-xl px-3 py-2"
-            style={{ backgroundColor: colors.surfaceSubtle }}
-          >
-            <BookUser size={16} color={colors.brand} />
-            <Text
-              className="text-sm font-medium"
-              style={{ color: colors.brand }}
-            >
-              {contactBusy ? "Открываю контакты…" : "Из контактов телефона"}
-            </Text>
-          </Pressable>
-        ) : null}
         <View>
           <TextField
             label="Имя клиента *"
@@ -669,18 +607,6 @@ export function BookingFormScreen({ navigation, route }: Props) {
           if (c) applyClient(c);
         }}
         onCancel={() => setExistingClient(null)}
-      />
-
-      <ConfirmDialog
-        visible={contactPermDenied}
-        title="Нет доступа к контактам"
-        message="Разрешите доступ к контактам в настройках телефона, чтобы подставлять клиента из адресной книги."
-        confirmLabel="Открыть настройки"
-        onConfirm={() => {
-          setContactPermDenied(false);
-          void Linking.openSettings();
-        }}
-        onCancel={() => setContactPermDenied(false)}
       />
 
       <Sheet
