@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { Platform, ScrollView, View } from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Car } from "lucide-react-native";
+import { Car, Eye, EyeOff } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { describeError } from "../api/errors";
@@ -13,8 +13,9 @@ import {
   useKeyboardReveal,
   useToast,
 } from "../components/ui";
+import { radius } from "../theme/tokens";
 import { useTheme } from "../theme/useTheme";
-import { AppText as Text } from "@sg/shared/components/ui";
+import { AppText as Text, AppTextInput } from "@sg/shared/components/ui";
 
 const NOTICE_TEXT = {
   rights: "Права сотрудника изменились — войдите заново",
@@ -28,9 +29,11 @@ export function LoginScreen() {
   const [login, setLogin] = useState("");
   const [loginEdited, setLoginEdited] = useState(false);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const { scrollRef, onScroll: trackScroll, reveal } = useKeyboardReveal();
+  const passwordRef = useRef<ComponentRef<typeof TextInput> | null>(null);
 
   // Сохранённый логин подставляем, пока пользователь не начал вводить сам.
   const effectiveLogin = loginEdited ? login : login || lastLogin;
@@ -53,103 +56,103 @@ export function LoginScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      <LinearGradient
-        colors={["#0b4fb3", "#3b93f7"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={{ height: 318 }}
-      >
-        {/* Световые блики из макета */}
-        <View
-          style={{
-            position: "absolute",
-            left: -120,
-            top: 130,
-            width: 260,
-            height: 260,
-            borderRadius: 130,
-            backgroundColor: "rgba(255,255,255,0.18)",
-          }}
-        />
-        <View
-          style={{
-            position: "absolute",
-            right: -70,
-            top: -70,
-            width: 210,
-            height: 210,
-            borderRadius: 105,
-            backgroundColor: "rgba(156,200,255,0.35)",
-          }}
-        />
-        <SafeAreaView
-          className="flex-1 items-center justify-center"
-          edges={["top", "left", "right"]}
+      <FieldNavProvider onReveal={reveal}>
+        {/* Градиент и карточка — внутри ОДНОГО ScrollView: нахлёст карточки
+            на шапку остаётся в границах родителя, тапы доходят везде
+            (ранее карточка с -margin вылезала за пределы ScrollView —
+            верхняя её часть была мёртвая для касаний). */}
+        <ScrollView
+          ref={scrollRef}
+          className="flex-1"
+          contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          scrollEventThrottle={16}
+          onScroll={trackScroll}
         >
-          <View
-            className="items-center justify-center"
-            style={{
-              width: 104,
-              height: 104,
-              borderRadius: 52,
-              backgroundColor: "rgba(255,255,255,0.16)",
-            }}
+          <LinearGradient
+            colors={["#0b4fb3", "#3b93f7"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={{ height: 300 }}
           >
-            <Car size={56} color="#ffffff" />
-          </View>
-          <Text
-            className="mt-5"
-            style={{
-              color: "#d8ecff",
-              fontSize: 13,
-              lineHeight: 18,
-              fontWeight: "800",
-              letterSpacing: 2,
-            }}
-          >
-            СВОЙ ГАРАЖ
-          </Text>
-          <Text
-            className="mt-1.5 text-center"
-            style={{
-              color: "#ffffff",
-              fontSize: 30,
-              lineHeight: 35,
-              fontWeight: "800",
-            }}
-          >
-            {"Вся работа сервиса\nв одном потоке"}
-          </Text>
-          <View
-            className="mt-3"
-            style={{
-              width: 64,
-              height: 5,
-              borderRadius: 3,
-              backgroundColor: colors.accent,
-            }}
-          />
-        </SafeAreaView>
-      </LinearGradient>
+            {/* Световые блики из макета */}
+            <View
+              style={{
+                position: "absolute",
+                left: -120,
+                top: 130,
+                width: 260,
+                height: 260,
+                borderRadius: 130,
+                backgroundColor: "rgba(255,255,255,0.18)",
+              }}
+            />
+            <View
+              style={{
+                position: "absolute",
+                right: -70,
+                top: -70,
+                width: 210,
+                height: 210,
+                borderRadius: 105,
+                backgroundColor: "rgba(156,200,255,0.35)",
+              }}
+            />
+            <SafeAreaView
+              className="flex-1 items-center justify-center"
+              edges={["top", "left", "right"]}
+            >
+              <View
+                className="items-center justify-center"
+                style={{
+                  width: 96,
+                  height: 96,
+                  borderRadius: 48,
+                  backgroundColor: "rgba(255,255,255,0.16)",
+                }}
+              >
+                <Car size={52} color="#ffffff" />
+              </View>
+              <Text
+                className="mt-4"
+                style={{
+                  color: "#d8ecff",
+                  fontSize: 13,
+                  lineHeight: 18,
+                  fontWeight: "800",
+                  letterSpacing: 2,
+                }}
+              >
+                СВОЙ ГАРАЖ
+              </Text>
+              <Text
+                className="mt-1.5 text-center"
+                style={{
+                  color: "#ffffff",
+                  fontSize: 28,
+                  lineHeight: 33,
+                  fontWeight: "800",
+                }}
+              >
+                {"Вся работа сервиса\nв одном потоке"}
+              </Text>
+              <View
+                className="mt-3"
+                style={{
+                  width: 64,
+                  height: 5,
+                  borderRadius: 3,
+                  backgroundColor: colors.accent,
+                }}
+              />
+            </SafeAreaView>
+          </LinearGradient>
 
-      {/* Без KeyboardAvoidingView: сжатие вьюпорта под клавиатуру давало
-          заметный скачок карточки. Поля и так подняты высоко, а если поле
-          окажется перекрыто — досроллим через reveal. */}
-      <View className="flex-1">
-        <FieldNavProvider onReveal={reveal}>
-          <ScrollView
-            ref={scrollRef}
-            className="flex-1"
-            contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32 }}
-            keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets={Platform.OS === "android"}
-            scrollEventThrottle={16}
-            onScroll={trackScroll}
-          >
+          <View className="px-6" style={{ marginTop: -56 }}>
             <View
               className="px-6 py-6"
               style={{
-                marginTop: -64,
                 backgroundColor: colors.surface,
                 borderWidth: 1,
                 borderColor: colors.line,
@@ -200,18 +203,75 @@ export function LoginScreen() {
                   autoCapitalize="none"
                   autoCorrect={false}
                   keyboardType="email-address"
+                  autoComplete="username"
+                  textContentType="username"
+                  returnKeyType="next"
+                  blurOnSubmit={false}
+                  onSubmitEditing={() => passwordRef.current?.focus()}
                   editable={!busy}
                 />
-                <TextField
-                  label="Пароль"
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Введите пароль"
-                  secureTextEntry
-                  editable={!busy}
-                  onSubmitEditing={submit}
-                  returnKeyType="go"
-                />
+                <View>
+                  <Text
+                    className="mb-1.5"
+                    style={{
+                      color: colors.inkMuted,
+                      fontSize: 12,
+                      fontWeight: "500",
+                    }}
+                  >
+                    Пароль
+                  </Text>
+                  <View
+                    className="flex-row items-center"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderWidth: 1,
+                      borderColor: colors.line,
+                      borderRadius: radius.input,
+                      minHeight: 48,
+                    }}
+                  >
+                    <AppTextInput
+                      ref={passwordRef}
+                      className="flex-1 pl-3.5"
+                      value={password}
+                      onChangeText={setPassword}
+                      placeholder="Введите пароль"
+                      placeholderTextColor={colors.inkMuted}
+                      secureTextEntry={!showPassword}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="password"
+                      textContentType="password"
+                      returnKeyType="go"
+                      onSubmitEditing={() => void submit()}
+                      editable={!busy}
+                      style={{
+                        color: colors.ink,
+                        fontSize: 14,
+                        lineHeight: 18,
+                        paddingVertical: 0,
+                        textAlignVertical: "center",
+                      }}
+                    />
+                    <Pressable
+                      onPress={() => setShowPassword((v) => !v)}
+                      disabled={busy}
+                      hitSlop={10}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        showPassword ? "Скрыть пароль" : "Показать пароль"
+                      }
+                      className="px-3.5"
+                    >
+                      {showPassword ? (
+                        <EyeOff size={20} color={colors.inkMuted} />
+                      ) : (
+                        <Eye size={20} color={colors.inkMuted} />
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
               </View>
 
               {error ? (
@@ -231,7 +291,7 @@ export function LoginScreen() {
               <View className="mt-5">
                 <Button
                   title={busy ? "Вход…" : "Войти"}
-                  onPress={submit}
+                  onPress={() => void submit()}
                   loading={busy}
                   style={{ minHeight: 52 }}
                 />
@@ -256,9 +316,9 @@ export function LoginScreen() {
                 </Text>
               </View>
             </View>
-          </ScrollView>
-        </FieldNavProvider>
-      </View>
+          </View>
+        </ScrollView>
+      </FieldNavProvider>
     </View>
   );
 }
