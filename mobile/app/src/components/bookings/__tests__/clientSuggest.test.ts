@@ -2,6 +2,8 @@ import { describe, expect, it } from "@jest/globals";
 
 import {
   contactDisplayName,
+  filterContactSuggestions,
+  flattenContactSuggestions,
   phoneDigits,
   pickContactPhone,
   samePhone,
@@ -36,9 +38,9 @@ describe("samePhone", () => {
 
 describe("contactDisplayName", () => {
   it("firstName + lastName", () => {
-    expect(
-      contactDisplayName({ firstName: "Иван", lastName: "Петров" }),
-    ).toBe("Иван Петров");
+    expect(contactDisplayName({ firstName: "Иван", lastName: "Петров" })).toBe(
+      "Иван Петров",
+    );
   });
   it("только firstName", () => {
     expect(contactDisplayName({ firstName: "Иван" })).toBe("Иван");
@@ -56,9 +58,9 @@ describe("contactDisplayName", () => {
     expect(contactDisplayName({ fullName: "Иван Петров" })).toBe("Иван Петров");
   });
   it("legacy-поля приоритетнее новых", () => {
-    expect(
-      contactDisplayName({ firstName: "Иван", givenName: "Пётр" }),
-    ).toBe("Иван");
+    expect(contactDisplayName({ firstName: "Иван", givenName: "Пётр" })).toBe(
+      "Иван",
+    );
   });
   it("пустой контакт → null", () => {
     expect(contactDisplayName({})).toBeNull();
@@ -109,5 +111,74 @@ describe("suggestSubtitle", () => {
   });
   it("без данных → пустая строка", () => {
     expect(suggestSubtitle({ id: 1, name: "Иван" })).toBe("");
+  });
+});
+
+describe("flattenContactSuggestions", () => {
+  it("разворачивает контакт в строку на каждый номер", () => {
+    expect(
+      flattenContactSuggestions([
+        {
+          givenName: "Иван",
+          familyName: "Петров",
+          phones: [
+            { number: "+7 900 111-22-33" },
+            { number: "+7 900 444-55-66" },
+          ],
+        },
+      ]),
+    ).toEqual([
+      { name: "Иван Петров", phone: "+7 900 111-22-33" },
+      { name: "Иван Петров", phone: "+7 900 444-55-66" },
+    ]);
+  });
+  it("пропускает короткие/пустые номера и дедупит", () => {
+    expect(
+      flattenContactSuggestions([
+        { name: "А", phones: [{ number: "12" }, { number: "" }] },
+        { name: "Б", phoneNumbers: [{ number: "+79001112233" }] },
+        { name: "Б", phoneNumbers: [{ number: "8 900 111-22-33" }] },
+        null,
+        {},
+      ]),
+    ).toEqual([{ name: "Б", phone: "+79001112233" }]);
+  });
+  it("без имени → name null, телефон остаётся", () => {
+    expect(
+      flattenContactSuggestions([{ phones: [{ number: "+7 900 111-22-33" }] }]),
+    ).toEqual([{ name: null, phone: "+7 900 111-22-33" }]);
+  });
+});
+
+describe("filterContactSuggestions", () => {
+  const all = [
+    { name: "Иван Петров", phone: "+7 900 111-22-33" },
+    { name: "Пётр Сидоров", phone: "+7 900 444-55-66" },
+    { name: null, phone: "+7 900 777-88-99" },
+  ];
+  it("name: по имени без учёта регистра", () => {
+    expect(filterContactSuggestions(all, "name", "петр")).toEqual([
+      { name: "Иван Петров", phone: "+7 900 111-22-33" },
+    ]);
+    expect(filterContactSuggestions(all, "name", "СИДОР")).toEqual([
+      { name: "Пётр Сидоров", phone: "+7 900 444-55-66" },
+    ]);
+  });
+  it("name: по цифрам номера", () => {
+    expect(filterContactSuggestions(all, "name", "444")).toEqual([
+      { name: "Пётр Сидоров", phone: "+7 900 444-55-66" },
+    ]);
+  });
+  it("phone: по цифрам, имя игнорируется", () => {
+    expect(filterContactSuggestions(all, "phone", "900 777")).toEqual([
+      { name: null, phone: "+7 900 777-88-99" },
+    ]);
+    expect(filterContactSuggestions(all, "phone", "Петров")).toEqual([]);
+  });
+  it("короткий ввод не совпадает по номеру", () => {
+    expect(filterContactSuggestions(all, "phone", "44")).toEqual([]);
+  });
+  it("limit отрезает хвост", () => {
+    expect(filterContactSuggestions(all, "name", "900", 2)).toHaveLength(2);
   });
 });

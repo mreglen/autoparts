@@ -94,6 +94,13 @@ export const APP_CACHE_POLICIES: CachePolicy[] = [
     ttlMs: HOUR,
     offlineReadable: true,
   },
+  // --- Персональная зарплата исполнителя ---
+  {
+    entity: "my-payroll",
+    pathPrefix: "/autoservice/my/payroll",
+    ttlMs: 15 * MIN,
+    offlineReadable: true,
+  },
   // --- Справочники ---
   {
     entity: "clients",

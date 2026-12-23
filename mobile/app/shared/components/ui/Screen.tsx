@@ -57,8 +57,10 @@ export function Screen({
         contentContainerStyle,
       ]}
       keyboardShouldPersistTaps="handled"
-      // iOS: под клавиатуру добавляется inset — нижние поля можно выкрутить наверх.
-      automaticallyAdjustKeyboardInsets
+      // Android: inset даёт досроллить нижние поля над клавиатуру. На iOS не
+      // включаем — viewport уже сжимает KeyboardAvoidingView, двойная
+      // компенсация давала заметный скачок контента при открытии клавиатуры.
+      automaticallyAdjustKeyboardInsets={Platform.OS === "android"}
       scrollEventThrottle={16}
       onScroll={(e) => {
         trackScroll(e);

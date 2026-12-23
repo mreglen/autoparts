@@ -179,7 +179,7 @@ export function Sheet({ visible, title, onClose, children }: SheetProps) {
               ref={scrollRef}
               style={{ flexGrow: 0 }}
               keyboardShouldPersistTaps="handled"
-              automaticallyAdjustKeyboardInsets
+              automaticallyAdjustKeyboardInsets={Platform.OS === "android"}
               scrollEventThrottle={16}
               onScroll={trackScroll}
             >

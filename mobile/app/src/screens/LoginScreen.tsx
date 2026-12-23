@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Car } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -57,7 +57,7 @@ export function LoginScreen() {
         colors={["#0b4fb3", "#3b93f7"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0, y: 1 }}
-        style={{ height: 374 }}
+        style={{ height: 318 }}
       >
         {/* Световые блики из макета */}
         <View
@@ -132,24 +132,24 @@ export function LoginScreen() {
         </SafeAreaView>
       </LinearGradient>
 
-      <KeyboardAvoidingView
-        className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+      {/* Без KeyboardAvoidingView: сжатие вьюпорта под клавиатуру давало
+          заметный скачок карточки. Поля и так подняты высоко, а если поле
+          окажется перекрыто — досроллим через reveal. */}
+      <View className="flex-1">
         <FieldNavProvider onReveal={reveal}>
           <ScrollView
             ref={scrollRef}
             className="flex-1"
             contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 32 }}
             keyboardShouldPersistTaps="handled"
-            automaticallyAdjustKeyboardInsets
+            automaticallyAdjustKeyboardInsets={Platform.OS === "android"}
             scrollEventThrottle={16}
             onScroll={trackScroll}
           >
             <View
               className="px-6 py-6"
               style={{
-                marginTop: -48,
+                marginTop: -64,
                 backgroundColor: colors.surface,
                 borderWidth: 1,
                 borderColor: colors.line,
@@ -258,7 +258,7 @@ export function LoginScreen() {
             </View>
           </ScrollView>
         </FieldNavProvider>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   );
 }

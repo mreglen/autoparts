@@ -49,6 +49,7 @@ const linkingConfig: LinkingConfig = {
     Reports: "reports",
     Clients: "clients",
     Employees: "employees",
+    MyPayroll: "my-payroll",
     Contractors: "contractors",
     ExpenseArticles: "expense-articles",
     Settings: "settings",

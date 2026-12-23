@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 import {
   CheckCircle2,
   ChevronRight,
   MessageCircle,
+  Pencil,
   Phone,
   Wrench,
   XCircle,
 } from "lucide-react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import {
@@ -95,10 +97,12 @@ export function BookingDetailScreen({ route, navigation }: Props) {
     }
   }, [id]);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- загрузка карточки по id
-    void load();
-  }, [load]);
+  // По фокусу (в т.ч. при возврате из редактирования) — перезагрузка записи.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   const runAction = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
@@ -367,6 +371,29 @@ export function BookingDetailScreen({ route, navigation }: Props) {
         onClose={() => setActionSheet(false)}
       >
         <View className="gap-2">
+          {/* Редактируются только записи, созданные самим автосервисом;
+              заявки клиента/с сайта — только смена статуса. */}
+          {booking.source === "staff" ? (
+            <Pressable
+              onPress={() => {
+                setActionSheet(false);
+                navigation.navigate("BookingNew", { booking });
+              }}
+              className="flex-row items-center gap-3 px-3.5"
+              style={{
+                minHeight: 50,
+                backgroundColor: colors.surfaceSubtle,
+                borderRadius: 14,
+              }}
+            >
+              <Pencil size={18} color={colors.brand} />
+              <Text
+                style={{ color: colors.ink, fontSize: 14, fontWeight: "600" }}
+              >
+                Редактировать
+              </Text>
+            </Pressable>
+          ) : null}
           {canOrders ? (
             <Pressable
               onPress={() => {

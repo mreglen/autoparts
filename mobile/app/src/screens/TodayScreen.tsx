@@ -318,7 +318,6 @@ function QuickCreateButton({
   );
 }
 
-
 export function TodayScreen() {
   const { colors } = useTheme();
   const navigation = useNavigation<any>();
@@ -496,7 +495,6 @@ export function TodayScreen() {
     return actions;
   }, [canOrders, canInspections, canClients, colors.brand]);
 
-
   const handleItemPress = (item: TodayItem) => {
     if (item.kind === "inspection") {
       navigation.navigate("BookingDetail", { id: item.id });
@@ -624,38 +622,54 @@ export function TodayScreen() {
             ) : null}
 
             {payroll ? (
-              <View
-                className="mt-3 flex-row items-center rounded-2xl px-3 py-2.5"
-                style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
+              <PressableScale
+                onPress={() =>
+                  navigation.navigate("MyPayroll", {
+                    year: payroll.year,
+                    month: payroll.month,
+                  })
+                }
+                accessibilityRole="button"
+                accessibilityLabel="Зарплата месяца, открыть заказ-наряды"
               >
-                <Coins size={18} color="#ffffff" />
-                <View className="ml-2.5 min-w-0 flex-1">
-                  <Text
-                    style={{
-                      color: "#ffffff",
-                      fontSize: 13.5,
-                      lineHeight: 17,
-                      fontWeight: "800",
-                    }}
-                  >
-                    Зарплата месяца · {formatMoney(payroll.total)}
-                  </Text>
-                  <Text
-                    style={{ color: "#d8ecff", fontSize: 10.5, lineHeight: 13 }}
-                  >
-                    {payroll.completed_orders}{" "}
-                    {plural(
-                      payroll.completed_orders,
-                      "закрытый заказ",
-                      "закрытых заказа",
-                      "закрытых заказов",
-                    )}{" "}
-                    за{" "}
-                    {MONTH_NAMES[payroll.month - 1]?.toLowerCase() ??
-                      payroll.month}
-                  </Text>
+                <View
+                  className="mt-3 flex-row items-center rounded-2xl px-3 py-2.5"
+                  style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
+                >
+                  <Coins size={18} color="#ffffff" />
+                  <View className="ml-2.5 min-w-0 flex-1">
+                    <Text
+                      style={{
+                        color: "#ffffff",
+                        fontSize: 13.5,
+                        lineHeight: 17,
+                        fontWeight: "800",
+                      }}
+                    >
+                      Зарплата месяца · {formatMoney(payroll.total)}
+                    </Text>
+                    <Text
+                      style={{
+                        color: "#d8ecff",
+                        fontSize: 10.5,
+                        lineHeight: 13,
+                      }}
+                    >
+                      {payroll.completed_orders}{" "}
+                      {plural(
+                        payroll.completed_orders,
+                        "закрытый заказ",
+                        "закрытых заказа",
+                        "закрытых заказов",
+                      )}{" "}
+                      за{" "}
+                      {MONTH_NAMES[payroll.month - 1]?.toLowerCase() ??
+                        payroll.month}
+                    </Text>
+                  </View>
+                  <ChevronRight size={18} color="#d8ecff" />
                 </View>
-              </View>
+              </PressableScale>
             ) : null}
           </HeroCard>
 

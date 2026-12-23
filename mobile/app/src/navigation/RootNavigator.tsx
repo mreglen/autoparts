@@ -67,6 +67,7 @@ import { ReportsScreen } from "../screens/ReportsScreen";
 import { ClientsScreen } from "../screens/ClientsScreen";
 import { ClientDetailScreen } from "../screens/ClientDetailScreen";
 import { EmployeesScreen } from "../screens/EmployeesScreen";
+import { MyPayrollScreen } from "../screens/MyPayrollScreen";
 import { EmployeeDetailScreen } from "../screens/EmployeeDetailScreen";
 import { ContractorDetailScreen } from "../screens/ContractorDetailScreen";
 import { ContractorsScreen } from "../screens/ContractorsScreen";
@@ -160,6 +161,11 @@ const EmployeeDetailAccessScreen = withSectionAccess(
   EmployeeDetailScreen,
   "service-employees",
   "Сотрудник",
+);
+const MyPayrollAccessScreen = withSectionAccess(
+  MyPayrollScreen,
+  "payroll",
+  "Зарплата",
 );
 const ContractorsAccessScreen = withSectionAccess(
   ContractorsScreen,
@@ -563,6 +569,11 @@ export function RootNavigator() {
                 name="EmployeeDetail"
                 component={EmployeeDetailAccessScreen}
                 options={{ title: "Сотрудник" }}
+              />
+              <Stack.Screen
+                name="MyPayroll"
+                component={MyPayrollAccessScreen}
+                options={{ title: "Зарплата" }}
               />
               <Stack.Screen
                 name="Contractors"

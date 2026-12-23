@@ -21,6 +21,7 @@ import {
   Pressable,
   ScrollView,
   TextInput,
+  useWindowDimensions,
   View,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -29,19 +30,27 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
 
 // Панель навигации по полям, как у iOS: стрелки «предыдущее/следующее поле»
 // и галочка «свернуть клавиатуру». На iOS — нативный InputAccessoryView над
-// клавиатурой; на Android нативного аналога нет — панель плавает у нижнего
-// края окна (adjustResize сжимает его над клавиатурой), а внутри RN Modal —
-// на высоте клавиатуры, т.к. окно диалога не сжимается.
+// клавиатурой (по одному на КАЖДОЕ поле: с RN 0.76 общий inputAccessoryViewID
+// для нескольких инпутов работает только на первом — rn#47865). На Android
+// нативного аналога нет — панель плавает у нижнего края окна (adjustResize
+// сжимает его над клавиатурой); та же плавающая панель используется внутри
+// RN Modal (окно диалога не сжимается и iOS-accessory там не показывается).
 
 type TextInputInstance = ComponentRef<typeof TextInput>;
 type InputRef = RefObject<TextInputInstance | null>;
 
+interface FieldHandle {
+  setFocusable(focusable: boolean): void;
+  unregister(): void;
+}
+
 interface FieldNavCtx {
-  /** iOS: nativeID для связки TextInput ↔ InputAccessoryView. */
-  accessoryId?: string;
-  register(input: InputRef, focusable: boolean): () => void;
+  register(input: InputRef, focusable: boolean): FieldHandle;
   notifyFocus(input: InputRef): void;
   notifyBlur(input: InputRef): void;
+  /** iOS (вне модальных окон): JSX панели — поле рендерит его внутри своего
+   *  InputAccessoryView. */
+  barContent?: ReactNode;
 }
 
 export const FieldNavContext = createContext<FieldNavCtx | null>(null);
@@ -56,7 +65,7 @@ let nextFieldId = 0;
 
 // Высота панели с отступами: столько места оставляем над клавиатурой при
 // автоскролле, чтобы поле не пряталось под панелью.
-const BAR_HEIGHT = 56;
+export const BAR_HEIGHT = 56;
 const REVEAL_GAP = 8;
 
 const ICON_ON = "#ffffff";
@@ -66,8 +75,9 @@ export interface FieldNavProviderProps {
   children: ReactNode;
   /** Сдвинуть контент на dy, чтобы поле оказалось над клавиатурой (см. useKeyboardReveal). */
   onReveal?: (dy: number) => void;
-  /** Панель внутри RN Modal (шторка): окно диалога на Android не сжимается —
-   *  бар поднимаем на высоту клавиатуры. */
+  /** Панель внутри RN Modal (шторка): окно диалога не сжимается —
+   *  бар поднимаем на высоту клавиатуры. На iOS в модалке нативный
+   *  accessory не показывается — используем плавающую панель как на Android. */
   modal?: boolean;
 }
 
@@ -76,23 +86,37 @@ export function FieldNavProvider({
   onReveal,
   modal = false,
 }: FieldNavProviderProps) {
-  const accessoryId = `sg-fieldnav-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const fieldsRef = useRef<Field[]>([]);
   const focusedRef = useRef<number | null>(null);
   const kbHeightRef = useRef(0);
+  // Верх клавиатуры в координатах экрана (endCoordinates.screenY) — надёжнее,
+  // чем высота: на Android с edge-to-edge окно не ресайзится и высота ≠ офсету.
+  const kbScreenYRef = useRef(0);
+  const lastKbRef = useRef({ height: 0, screenY: 0 });
   const [focusedId, setFocusedId] = useState<number | null>(null);
   const [kbHeight, setKbHeight] = useState(0);
+  const [kbScreenY, setKbScreenY] = useState(0);
+  // Панель показываем с момента фокуса поля, а не после keyboardDidShow —
+  // иначе она всплывала с задержкой и заметно «дёргалась». DidHide
+  // запоминаем: если клавиатуру закрыли жестом, а поле ещё сфокусировано,
+  // панель не должна висеть над пустым местом.
+  const [kbDismissed, setKbDismissed] = useState(false);
+  const { height: windowHeight } = useWindowDimensions();
 
   const revealInput = useCallback(
     (input: TextInputInstance | null) => {
       if (!input || !onReveal) return;
       const kb = kbHeightRef.current;
-      // iOS окно не сжимается — верх клавиатуры = низ окна минус её высота;
-      // Android окно уже сжато — клавиатура начинается у его нижнего края
-      // (внутри Modal окно тоже не сжато — вычитаем высоту как на iOS).
-      const shrunk = Platform.OS === "android" && !modal;
-      const occludedBottom =
-        Dimensions.get("window").height - (shrunk ? 0 : kb) - BAR_HEIGHT;
+      // Низ видимой области: при ресайзе окна (Android ≤14 / iOS) это низ окна,
+      // при edge-to-edge оверлее — верх клавиатуры; iOS screenY уже включает
+      // высоту нативного accessory-бара.
+      const winH = Dimensions.get("window").height;
+      const visibleBottom =
+        kb > 0 ? Math.min(winH, kbScreenYRef.current || winH) : winH;
+      // Плавающая панель (Android/Modal) висит над клавиатурой поверх контента —
+      // поле не должно попадать под неё.
+      const barInset = Platform.OS === "ios" && !modal ? 0 : BAR_HEIGHT;
+      const occludedBottom = visibleBottom - (kb > 0 ? barInset : 0);
       input.measureInWindow((_x, y, _w, h) => {
         const over = y + h + REVEAL_GAP - occludedBottom;
         if (over > 0) onReveal(over);
@@ -107,13 +131,25 @@ export function FieldNavProvider({
   }, [revealInput]);
 
   useEffect(() => {
-    const onShow = (e: { endCoordinates: { height: number } }) => {
+    const onShow = (e: {
+      endCoordinates: { height: number; screenY: number };
+    }) => {
       kbHeightRef.current = e.endCoordinates.height;
+      kbScreenYRef.current = e.endCoordinates.screenY;
+      lastKbRef.current = {
+        height: e.endCoordinates.height,
+        screenY: e.endCoordinates.screenY,
+      };
       setKbHeight(e.endCoordinates.height);
+      setKbScreenY(e.endCoordinates.screenY);
+      setKbDismissed(false);
     };
     const onHide = () => {
       kbHeightRef.current = 0;
+      kbScreenYRef.current = 0;
       setKbHeight(0);
+      setKbScreenY(0);
+      setKbDismissed(true);
     };
     const subs = [
       Keyboard.addListener(
@@ -133,14 +169,26 @@ export function FieldNavProvider({
     return () => subs.forEach((s) => s.remove());
   }, [revealFocused]);
 
-  const register = useCallback((ref: InputRef, focusable: boolean) => {
-    const entry: Field = { id: ++nextFieldId, ref, focusable };
-    fieldsRef.current.push(entry);
-    return () => {
-      fieldsRef.current = fieldsRef.current.filter((f) => f.id !== entry.id);
-      if (focusedRef.current === entry.id) focusedRef.current = null;
-    };
-  }, []);
+  const register = useCallback(
+    (input: InputRef, focusable: boolean): FieldHandle => {
+      const entry: Field = { id: ++nextFieldId, ref: input, focusable };
+      fieldsRef.current.push(entry);
+      return {
+        // Обновление на месте, без перерегистрации: порядок полей в панели
+        // остаётся стабильным при переключении editable.
+        setFocusable: (f) => {
+          entry.focusable = f;
+        },
+        unregister: () => {
+          fieldsRef.current = fieldsRef.current.filter(
+            (f) => f.id !== entry.id,
+          );
+          if (focusedRef.current === entry.id) focusedRef.current = null;
+        },
+      };
+    },
+    [],
+  );
 
   const notifyFocus = useCallback(
     (input: InputRef) => {
@@ -148,6 +196,7 @@ export function FieldNavProvider({
       if (!entry) return;
       focusedRef.current = entry.id;
       setFocusedId(entry.id);
+      setKbDismissed(false);
       if (kbHeightRef.current > 0) {
         requestAnimationFrame(() => revealInput(input.current));
       }
@@ -157,7 +206,10 @@ export function FieldNavProvider({
 
   const notifyBlur = useCallback((input: InputRef) => {
     const entry = fieldsRef.current.find((f) => f.ref === input);
-    if (entry && focusedRef.current === entry.id) focusedRef.current = null;
+    if (entry && focusedRef.current === entry.id) {
+      focusedRef.current = null;
+      setFocusedId(null);
+    }
   }, []);
 
   const step = useCallback((delta: 1 | -1) => {
@@ -168,16 +220,6 @@ export function FieldNavProvider({
       i < 0 ? fields[delta > 0 ? 0 : fields.length - 1] : fields[i + delta];
     next?.ref.current?.focus();
   }, []);
-
-  const ctx = useMemo<FieldNavCtx>(
-    () => ({
-      accessoryId: Platform.OS === "ios" ? accessoryId : undefined,
-      register,
-      notifyFocus,
-      notifyBlur,
-    }),
-    [accessoryId, register, notifyFocus, notifyBlur],
-  );
 
   const focusables = fieldsRef.current.filter((f) => f.focusable);
   const fi = focusables.findIndex((f) => f.id === focusedId);
@@ -231,24 +273,51 @@ export function FieldNavProvider({
     </View>
   );
 
+  const ctx = useMemo<FieldNavCtx>(
+    () => ({
+      register,
+      notifyFocus,
+      notifyBlur,
+      // На iOS панель нативная — у каждого поля своя; в модалке она не
+      // показывается — там плавающий бар, barContent полям не нужен.
+      barContent: Platform.OS === "ios" && !modal ? bar : undefined,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- bar собирается из canPrev/canNext
+    [register, notifyFocus, notifyBlur, modal, canPrev, canNext],
+  );
+
+  // Плавающая панель: Android — всегда (нативного accessory нет), iOS — только
+  // внутри Modal. Показываем и до keyboardDidShow (по факту фокуса, по последней
+  // известной геометрии) — плавный подъём вместо внезапного появления.
+  const showFloatingBar =
+    focusables.length > 0 &&
+    (kbHeight > 0 || (focusedId != null && !kbDismissed));
+  // Отступ от низа окна до верха клавиатуры. При adjustResize окно уже сжато
+  // до верха клавиатуры → офсет 0; при edge-to-edge оверлее и в Modal окно
+  // полное → офсет = высоте перекрытия. До keyboardDidShow берём прошлую
+  // геометрию клавиатуры.
+  const kbTopY =
+    kbHeight > 0
+      ? kbScreenY
+      : focusedId != null && !kbDismissed
+        ? lastKbRef.current.screenY
+        : 0;
+  const barOffset = kbTopY > 0 ? Math.max(0, windowHeight - kbTopY) : 0;
+
   return (
     <FieldNavContext.Provider value={ctx}>
       {children}
-      {Platform.OS === "ios" ? (
-        <InputAccessoryView
-          nativeID={accessoryId}
-          backgroundColor="transparent"
-        >
-          {bar}
-        </InputAccessoryView>
-      ) : kbHeight > 0 && focusables.length > 0 ? (
+      {(Platform.OS === "android" || modal) && showFloatingBar ? (
+        // Панель висит ровно над клавиатурой и поверх контента — она может
+        // накрывать прижатые к низу элементы, для них это компенсируется
+        // своими средствами (KAV в чате, инсеты скролла в формах).
         <View
           pointerEvents="box-none"
           style={{
             position: "absolute",
             left: 0,
             right: 0,
-            bottom: modal ? kbHeight : 0,
+            bottom: barOffset,
           }}
         >
           {bar}
@@ -275,15 +344,31 @@ export function useKeyboardReveal() {
   return { scrollRef, onScroll, reveal };
 }
 
-/** Подключение поля к панели: регистрация в провайдере, accessory id (iOS)
- *  и уведомления о фокусе. Без провайдера выше — пустые no-op. */
+/** Подключение поля к панели: регистрация в провайдере, собственный
+ *  InputAccessoryView (iOS) и уведомления о фокусе. Без провайдера выше —
+ *  пустые no-op. */
 export function useFieldNavInput<T extends TextInputInstance>(
   forwardedRef: Ref<T> | undefined,
   focusable = true,
 ) {
   const ctx = useContext(FieldNavContext);
   const innerRef = useRef<T>(null);
-  useEffect(() => ctx?.register(innerRef, focusable), [ctx, focusable]);
+  const accessoryId = `sg-fieldnav-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const handleRef = useRef<FieldHandle | null>(null);
+  // ctx меняется при каждом фокусе (barContent) — регистрируемся только по
+  // стабильному register, иначе поле перемонтировалось бы в конец очереди.
+  const registerField = ctx?.register;
+  useEffect(() => {
+    handleRef.current = registerField?.(innerRef, focusable) ?? null;
+    return () => {
+      handleRef.current?.unregister();
+      handleRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- focusable обновляется через setFocusable ниже
+  }, [registerField]);
+  useEffect(() => {
+    handleRef.current?.setFocusable(focusable);
+  }, [focusable]);
   const ref = useCallback(
     (node: T | null) => {
       (innerRef as { current: T | null }).current = node;
@@ -294,9 +379,15 @@ export function useFieldNavInput<T extends TextInputInstance>(
     },
     [forwardedRef],
   );
+  const showAccessory = Platform.OS === "ios" && ctx?.barContent != null;
   return {
     ref,
-    inputAccessoryViewID: ctx?.accessoryId,
+    inputAccessoryViewID: showAccessory ? accessoryId : undefined,
+    accessoryView: showAccessory ? (
+      <InputAccessoryView nativeID={accessoryId} backgroundColor="transparent">
+        {ctx?.barContent}
+      </InputAccessoryView>
+    ) : null,
     onFocus: () => ctx?.notifyFocus(innerRef),
     onBlur: () => ctx?.notifyBlur(innerRef),
   };

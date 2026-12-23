@@ -1,6 +1,7 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
 
 import type { ClientBooking, GarageVehicle } from "../api/clientAccount";
+import type { InspectionBooking } from "../api/bookings";
 import type { FinanceExpense } from "../api/finance";
 import type { ClientPageRow } from "../api/directory";
 import type { ShopPart, UsedPartListItem } from "../api/partsShop";
@@ -31,7 +32,9 @@ export type RootStackParamList = {
   Section: SectionRouteParams;
   Search: undefined;
   BookingDetail: { id: number };
-  BookingNew: { zoneId?: number; date?: string } | undefined;
+  BookingNew:
+    | { zoneId?: number; date?: string; booking?: InspectionBooking }
+    | undefined;
   OrderDetail: { id: number };
   OrderForm:
     | { orderId?: number; draftToken?: string; bookingId?: number }
@@ -79,6 +82,7 @@ export type RootStackParamList = {
   ClientOrgsList: undefined;
   ClientOrgDetail: { orgId: string; org?: PublicOrg };
   Employees: undefined;
+  MyPayroll: { year?: number; month?: number } | undefined;
   EmployeeDetail:
     | { card?: import("../api/employees").EmployeeCard }
     | undefined;

@@ -63,21 +63,24 @@ export const AppTextInput = forwardRef<
   const fontFamily = resolveFontFamily(style, className);
   const nav = useFieldNavInput(ref, editable !== false);
   return (
-    <RNTextInput
-      ref={nav.ref}
-      className={className}
-      style={fontFamily ? [style, { fontFamily }] : style}
-      editable={editable}
-      inputAccessoryViewID={inputAccessoryViewID ?? nav.inputAccessoryViewID}
-      onFocus={(e) => {
-        nav.onFocus();
-        onFocus?.(e);
-      }}
-      onBlur={(e) => {
-        nav.onBlur();
-        onBlur?.(e);
-      }}
-      {...rest}
-    />
+    <>
+      <RNTextInput
+        ref={nav.ref}
+        className={className}
+        style={fontFamily ? [style, { fontFamily }] : style}
+        editable={editable}
+        inputAccessoryViewID={inputAccessoryViewID ?? nav.inputAccessoryViewID}
+        onFocus={(e) => {
+          nav.onFocus();
+          onFocus?.(e);
+        }}
+        onBlur={(e) => {
+          nav.onBlur();
+          onBlur?.(e);
+        }}
+        {...rest}
+      />
+      {nav.accessoryView}
+    </>
   );
 });

@@ -8,7 +8,11 @@ import {
   View,
 } from "react-native";
 import { ChevronDown, ChevronRight, Send, Tag } from "lucide-react-native";
-import { useNavigation, useRoute, type RouteProp } from "@react-navigation/native";
+import {
+  useNavigation,
+  useRoute,
+  type RouteProp,
+} from "@react-navigation/native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
@@ -19,23 +23,35 @@ import {
 } from "../api/chats";
 import { describeError } from "../api/errors";
 import { useSession } from "../auth/session";
-import { SkeletonRows, useToast } from "../components/ui";
+import { FieldNavProvider, SkeletonRows, useToast } from "../components/ui";
+import { BAR_HEIGHT } from "@sg/shared/components/ui/FieldNav";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme } from "../theme/useTheme";
 import { formatTime, parseServerDate } from "../utils/format";
-import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
+import {
+  AppText as Text,
+  AppTextInput as TextInput,
+} from "@sg/shared/components/ui";
 
 function dayLabel(value: string): string {
   const date = parseServerDate(value);
   if (!date) return "";
   const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  );
   const startOfYesterday = new Date(startOfToday);
   startOfYesterday.setDate(startOfYesterday.getDate() - 1);
   if (date >= startOfToday) return "Сегодня";
   if (date >= startOfYesterday) return "Вчера";
-  return date.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return date.toLocaleDateString("ru-RU", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
 }
 
 type Row =
@@ -46,7 +62,8 @@ export function ChatThreadScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useSession();
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, "ChatThread">>();
   const queryClient = useQueryClient();
   const { show } = useToast();
@@ -73,7 +90,9 @@ export function ChatThreadScreen() {
     if (chat.autoservice_booking_id) {
       navigation.navigate("BookingDetail", { id: chat.autoservice_booking_id });
     } else if (chat.autoservice_repair_order_id) {
-      navigation.navigate("OrderDetail", { id: chat.autoservice_repair_order_id });
+      navigation.navigate("OrderDetail", {
+        id: chat.autoservice_repair_order_id,
+      });
     }
   };
 
@@ -163,7 +182,9 @@ export function ChatThreadScreen() {
       setOptimistic((prev) =>
         prev.map((m) => (m.id === tempId ? { ...created, id: created.id } : m)),
       );
-      void queryClient.invalidateQueries({ queryKey: ["chat-messages", chatId] });
+      void queryClient.invalidateQueries({
+        queryKey: ["chat-messages", chatId],
+      });
       void queryClient.invalidateQueries({ queryKey: ["chats"] });
       void queryClient.invalidateQueries({ queryKey: ["autoservice-chats"] });
       void queryClient.invalidateQueries({ queryKey: ["user-chats"] });
@@ -205,7 +226,9 @@ export function ChatThreadScreen() {
     const message = item.item;
     const mine = message.sender_id === user?.id;
     return (
-      <View className={`mb-1.5 flex-row ${mine ? "justify-end" : "justify-start"}`}>
+      <View
+        className={`mb-1.5 flex-row ${mine ? "justify-end" : "justify-start"}`}
+      >
         <View
           className="max-w-[78%] px-3.5 py-2.5"
           style={{
@@ -251,122 +274,134 @@ export function ChatThreadScreen() {
 
   return (
     <View className="flex-1" style={{ backgroundColor: colors.background }}>
-      {/* Плашка контекста */}
-      {chat?.autoservice_context_label ? (
-        <Pressable
-          onPress={openContext}
-          className="flex-row items-center gap-2 border-b px-4 py-2"
-          style={{ backgroundColor: colors.brandSoft, borderColor: colors.line }}
-        >
-          <Tag size={14} color={colors.brand} />
-          <Text
-            className="flex-1"
-            style={{ color: colors.brand, fontSize: 12.5, fontWeight: "600" }}
-            numberOfLines={1}
-          >
-            {chat.autoservice_context_label}
-          </Text>
-          <ChevronRight size={15} color={colors.brand} />
-        </Pressable>
-      ) : null}
-
-      {messagesQuery.isLoading ? (
-        <View className="flex-1 px-4 pt-4">
-          <SkeletonRows count={8} />
-        </View>
-      ) : (
-        <>
-          <FlatList
-            ref={flatListRef}
-            data={rows}
-            keyExtractor={(item) => item.key}
-            renderItem={renderRow}
-            contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 10 }}
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            onRefresh={() => {
-              setManualRefreshing(true);
-              void messagesQuery
-                .refetch()
-                .finally(() => setManualRefreshing(false));
+      <FieldNavProvider>
+        {/* Плашка контекста */}
+        {chat?.autoservice_context_label ? (
+          <Pressable
+            onPress={openContext}
+            className="flex-row items-center gap-2 border-b px-4 py-2"
+            style={{
+              backgroundColor: colors.brandSoft,
+              borderColor: colors.line,
             }}
-            refreshing={manualRefreshing}
-            inverted
-          />
+          >
+            <Tag size={14} color={colors.brand} />
+            <Text
+              className="flex-1"
+              style={{ color: colors.brand, fontSize: 12.5, fontWeight: "600" }}
+              numberOfLines={1}
+            >
+              {chat.autoservice_context_label}
+            </Text>
+            <ChevronRight size={15} color={colors.brand} />
+          </Pressable>
+        ) : null}
 
-          {/* Кнопка «вниз» при скролле вверх */}
-          {!atBottom && (
+        {messagesQuery.isLoading ? (
+          <View className="flex-1 px-4 pt-4">
+            <SkeletonRows count={8} />
+          </View>
+        ) : (
+          <>
+            <FlatList
+              ref={flatListRef}
+              data={rows}
+              keyExtractor={(item) => item.key}
+              renderItem={renderRow}
+              contentContainerStyle={{
+                paddingHorizontal: 14,
+                paddingVertical: 10,
+              }}
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              onRefresh={() => {
+                setManualRefreshing(true);
+                void messagesQuery
+                  .refetch()
+                  .finally(() => setManualRefreshing(false));
+              }}
+              refreshing={manualRefreshing}
+              inverted
+            />
+
+            {/* Кнопка «вниз» при скролле вверх */}
+            {!atBottom && (
+              <Pressable
+                onPress={scrollToBottom}
+                className="absolute bottom-4 right-4 items-center justify-center"
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: colors.brand,
+                  elevation: 4,
+                }}
+              >
+                <ChevronDown size={22} color="#fff" />
+                {hasNewMessages && (
+                  <View
+                    className="absolute -right-1 -top-1"
+                    style={{
+                      width: 14,
+                      height: 14,
+                      borderRadius: 7,
+                      backgroundColor: colors.danger,
+                    }}
+                  />
+                )}
+              </Pressable>
+            )}
+          </>
+        )}
+        {/* На Android с edge-to-edge adjustResize не сжимает окно — поле надо
+          поднимать своим KAV: padding + офсет на высоту панели FieldNav,
+          чтобы инпут вставал над ней (как accessory на iOS). На устройствах,
+          где окно уже сжато, KAV сам смеряет overlap=0 — без двойного подъёма. */}
+        <KeyboardAvoidingView
+          behavior="padding"
+          keyboardVerticalOffset={Platform.OS === "ios" ? 90 : BAR_HEIGHT}
+        >
+          <View
+            className="flex-row items-end border-t px-3 py-2"
+            style={{
+              backgroundColor: colors.surface,
+              borderTopColor: colors.line,
+              paddingBottom: Math.max(insets.bottom, 8),
+            }}
+          >
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Сообщение…"
+              placeholderTextColor={colors.inkFaint}
+              multiline
+              className="max-h-28 flex-1 px-3.5 py-2.5"
+              style={{
+                backgroundColor: colors.surfaceSubtle,
+                borderWidth: 1,
+                borderColor: colors.line,
+                borderRadius: 20,
+                color: colors.ink,
+                fontSize: 14.5,
+              }}
+            />
             <Pressable
-              onPress={scrollToBottom}
-              className="absolute bottom-4 right-4 items-center justify-center"
+              onPress={() => void handleSend()}
+              disabled={!draft.trim() || sending}
+              className="ml-2 items-center justify-center"
               style={{
                 width: 44,
                 height: 44,
                 borderRadius: 22,
-                backgroundColor: colors.brand,
-                elevation: 4,
+                backgroundColor: draft.trim() ? colors.brand : colors.line,
               }}
+              accessibilityLabel="Отправить"
             >
-              <ChevronDown size={22} color="#fff" />
-              {hasNewMessages && (
-                <View
-                  className="absolute -right-1 -top-1"
-                  style={{
-                    width: 14,
-                    height: 14,
-                    borderRadius: 7,
-                    backgroundColor: colors.danger,
-                  }}
-                />
-              )}
+              <Send size={18} color="#fff" />
             </Pressable>
-          )}
-        </>
-      )}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
-      >
-        <View
-          className="flex-row items-end border-t px-3 py-2"
-          style={{
-            backgroundColor: colors.surface,
-            borderTopColor: colors.line,
-            paddingBottom: Math.max(insets.bottom, 8),
-          }}
-        >
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Сообщение…"
-            placeholderTextColor={colors.inkFaint}
-            multiline
-            className="max-h-28 flex-1 px-3.5 py-2.5"
-            style={{
-              backgroundColor: colors.surfaceSubtle,
-              borderWidth: 1,
-              borderColor: colors.line,
-              borderRadius: 20,
-              color: colors.ink,
-              fontSize: 14.5,
-            }}
-          />
-          <Pressable
-            onPress={() => void handleSend()}
-            disabled={!draft.trim() || sending}
-            className="ml-2 items-center justify-center"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: draft.trim() ? colors.brand : colors.line,
-            }}
-            accessibilityLabel="Отправить"
-          >
-            <Send size={18} color="#fff" />
-          </Pressable>
-        </View>
-      </KeyboardAvoidingView>
+          </View>
+        </KeyboardAvoidingView>
+      </FieldNavProvider>
     </View>
   );
 }

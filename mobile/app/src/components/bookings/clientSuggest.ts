@@ -27,7 +27,9 @@ export interface ContactLike {
 }
 
 /** Читаемое имя контакта: Имя Фамилия → name → fullName → null. */
-export function contactDisplayName(contact?: ContactLike | null): string | null {
+export function contactDisplayName(
+  contact?: ContactLike | null,
+): string | null {
   if (!contact) return null;
   const full = [
     contact.firstName ?? contact.givenName,
@@ -61,6 +63,58 @@ export interface SuggestClientRow {
   name: string;
   phone?: string | null;
   matched_vehicle_label?: string | null;
+}
+
+/** Строка подсказки из адресной книги: имя контакта + один его номер. */
+export interface ContactSuggestion {
+  name: string | null;
+  phone: string;
+}
+
+/** Контакты getAllDetails → плоский список подсказок: номер на строку,
+ *  дедуп по (имя + хвост номера). */
+export function flattenContactSuggestions(
+  rows: (ContactLike | null | undefined)[],
+): ContactSuggestion[] {
+  const seen = new Set<string>();
+  const out: ContactSuggestion[] = [];
+  for (const c of rows) {
+    const name = contactDisplayName(c);
+    const numbers = [...(c?.phoneNumbers ?? []), ...(c?.phones ?? [])];
+    for (const p of numbers) {
+      const phone = (p?.number ?? "").trim();
+      const digits = phoneDigits(phone);
+      if (digits.length < 5) continue;
+      const key = `${digits.slice(-10)}|${(name ?? "").toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ name, phone });
+    }
+  }
+  return out;
+}
+
+/** Совпадения контактов под ввод: «name» — по имени или цифрам номера,
+ *  «phone» — только по цифрам номера. */
+export function filterContactSuggestions(
+  all: ContactSuggestion[],
+  field: "name" | "phone",
+  query: string,
+  limit = 5,
+): ContactSuggestion[] {
+  const text = query.trim().toLowerCase();
+  const digits = phoneDigits(query);
+  return all
+    .filter((c) => {
+      const pd = phoneDigits(c.phone);
+      if (field === "phone") {
+        return digits.length >= 3 && pd.includes(digits);
+      }
+      const nm = (c.name ?? "").toLowerCase();
+      if (text && nm.includes(text)) return true;
+      return digits.length >= 3 && pd.includes(digits);
+    })
+    .slice(0, limit);
 }
 
 /** Вторая строка в подсказке: телефон и/или авто. Пустая строка — без подписи. */
