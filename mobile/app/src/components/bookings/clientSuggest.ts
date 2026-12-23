@@ -94,8 +94,17 @@ export function flattenContactSuggestions(
   return out;
 }
 
+/** Варианты набранных цифр для поиска по номеру: ведущие 7 и 8 РФ
+ *  взаимозаменяемы (+7… ↔ 8…), поэтому ищем обе формы. */
+export function phoneQueryVariants(digits: string): string[] {
+  if (digits.startsWith("8")) return [digits, `7${digits.slice(1)}`];
+  if (digits.startsWith("7")) return [digits, `8${digits.slice(1)}`];
+  return [digits];
+}
+
 /** Совпадения контактов под ввод: «name» — по имени или цифрам номера,
- *  «phone» — только по цифрам номера. */
+ *  «phone» — только по цифрам номера. Номер матчится подстрокой с учётом
+ *  эквивалентности ведущих 7/8. */
 export function filterContactSuggestions(
   all: ContactSuggestion[],
   field: "name" | "phone",
@@ -103,16 +112,19 @@ export function filterContactSuggestions(
   limit = 5,
 ): ContactSuggestion[] {
   const text = query.trim().toLowerCase();
-  const digits = phoneDigits(query);
+  const variants = phoneQueryVariants(phoneDigits(query)).filter(
+    (v) => v.length >= 3,
+  );
+  const matchPhone = (c: ContactSuggestion) => {
+    const pd = phoneDigits(c.phone);
+    return variants.some((v) => pd.includes(v));
+  };
   return all
     .filter((c) => {
-      const pd = phoneDigits(c.phone);
-      if (field === "phone") {
-        return digits.length >= 3 && pd.includes(digits);
-      }
+      if (field === "phone") return matchPhone(c);
       const nm = (c.name ?? "").toLowerCase();
       if (text && nm.includes(text)) return true;
-      return digits.length >= 3 && pd.includes(digits);
+      return matchPhone(c);
     })
     .slice(0, limit);
 }

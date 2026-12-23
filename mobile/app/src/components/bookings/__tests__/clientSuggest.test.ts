@@ -5,6 +5,7 @@ import {
   filterContactSuggestions,
   flattenContactSuggestions,
   phoneDigits,
+  phoneQueryVariants,
   pickContactPhone,
   samePhone,
   suggestSubtitle,
@@ -180,5 +181,34 @@ describe("filterContactSuggestions", () => {
   });
   it("limit отрезает хвост", () => {
     expect(filterContactSuggestions(all, "name", "900", 2)).toHaveLength(2);
+  });
+  it("ведущие 7 и 8 эквивалентны в обе стороны", () => {
+    const rows = [
+      { name: "Плюс", phone: "+7 900 111-22-33" },
+      { name: "Восьмёрка", phone: "8 900 444-55-66" },
+    ];
+    // контакт с +7, запрос с 8
+    expect(filterContactSuggestions(rows, "phone", "89001112233")).toEqual([
+      { name: "Плюс", phone: "+7 900 111-22-33" },
+    ]);
+    // контакт с 8, запрос с +7
+    expect(filterContactSuggestions(rows, "phone", "+7 900 444")).toEqual([
+      { name: "Восьмёрка", phone: "8 900 444-55-66" },
+    ]);
+    // частичный ввод с «чужим» префиксом
+    expect(filterContactSuggestions(rows, "phone", "8900")).toHaveLength(2);
+  });
+});
+
+describe("phoneQueryVariants", () => {
+  it("ведущая 8 → вариант с 7", () => {
+    expect(phoneQueryVariants("8900")).toEqual(["8900", "7900"]);
+  });
+  it("ведущая 7 → вариант с 8", () => {
+    expect(phoneQueryVariants("7900111")).toEqual(["7900111", "8900111"]);
+  });
+  it("прочие цифры — без вариантов", () => {
+    expect(phoneQueryVariants("900")).toEqual(["900"]);
+    expect(phoneQueryVariants("")).toEqual([""]);
   });
 });
