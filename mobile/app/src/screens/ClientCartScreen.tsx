@@ -46,6 +46,7 @@ import {
   SkeletonRows,
   useToast,
 } from "../components/ui";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import { useTheme } from "../theme/useTheme";
 import { AppText as Text, AppTextInput as TextInput } from "@sg/shared/components/ui";
 import {
@@ -501,7 +502,7 @@ export function ClientCartScreen() {
       setUsedCheckoutOpen(false);
       show("Заказ оформлен — продавец подтвердит его", "success");
       await refreshCart();
-      navigation.navigate("ClientPurchases");
+      runAfterModalClose(() => navigation.navigate("ClientPurchases"));
     } catch (e) {
       setUcError(describeError(e));
     } finally {

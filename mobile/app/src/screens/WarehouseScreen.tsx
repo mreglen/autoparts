@@ -40,6 +40,7 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import { useTheme } from "../theme/useTheme";
 import { radius } from "../theme/tokens";
 import { formatDayMonth, formatMoney } from "../utils/format";
@@ -628,9 +629,11 @@ export function WarehouseScreen() {
                         key={r.repair_order_id}
                         onPress={() => {
                           setDetail(null);
-                          navigation.navigate("OrderDetail", {
-                            id: r.repair_order_id,
-                          });
+                          runAfterModalClose(() =>
+                            navigation.navigate("OrderDetail", {
+                              id: r.repair_order_id,
+                            }),
+                          );
                         }}
                         className="mb-1.5 flex-row items-center justify-between px-3 py-2.5"
                         style={{

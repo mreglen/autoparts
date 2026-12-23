@@ -37,6 +37,7 @@ import {
   useToast,
 } from "../components/ui";
 import { NotificationsBell } from "../components/NotificationsBell";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import type { RootStackParamList } from "../navigation/types";
 import { useTheme, type ThemeMode } from "../theme/useTheme";
 import { AppText as Text } from "@sg/shared/components/ui";
@@ -375,7 +376,7 @@ export function MoreScreen() {
         destructive
         onConfirm={() => {
           setConfirmOut(false);
-          void doSignOut();
+          runAfterModalClose(() => void doSignOut());
         }}
         onCancel={() => setConfirmOut(false)}
       />

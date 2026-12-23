@@ -30,6 +30,7 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import { useTheme, type ThemeMode } from "../theme/useTheme";
 
 const THEME_LABEL: Record<ThemeMode, string> = {
@@ -204,7 +205,7 @@ export function ClientMoreScreen() {
         destructive
         onConfirm={() => {
           setConfirmOut(false);
-          void doSignOut();
+          runAfterModalClose(() => void doSignOut());
         }}
         onCancel={() => setConfirmOut(false)}
       />

@@ -37,6 +37,7 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import { useTheme } from "../theme/useTheme";
 import {
   formatWallClockTime,
@@ -564,7 +565,7 @@ export function PlannerScreen() {
                 key={`${item.kind}-${item.id}-${item.order_id ?? "b"}`}
                 onPress={() => {
                   setZoneSheet(null);
-                  openItem(item);
+                  runAfterModalClose(() => openItem(item));
                 }}
                 className="flex-row items-center gap-2.5 px-3 py-2.5"
                 style={{
@@ -635,10 +636,12 @@ export function PlannerScreen() {
             onPress={() => {
               const zoneId = zoneSheet?.id ?? undefined;
               setZoneSheet(null);
-              navigation.navigate("BookingNew", {
-                zoneId,
-                date: selectedDateIso,
-              });
+              runAfterModalClose(() =>
+                navigation.navigate("BookingNew", {
+                  zoneId,
+                  date: selectedDateIso,
+                }),
+              );
             }}
           />
         </View>

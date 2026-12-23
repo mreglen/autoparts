@@ -58,6 +58,7 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import { pageFiltersKey } from "../storage/keys";
 import { usePersistedState } from "../storage/usePersistedState";
 import { useTheme } from "../theme/useTheme";
@@ -1142,9 +1143,11 @@ export function FinanceScreen() {
                   title="Редактировать"
                   onPress={() => {
                     setExpenseDetail(null);
-                    navigation.navigate("ExpenseForm", {
-                      expense: expenseDetail,
-                    });
+                    runAfterModalClose(() =>
+                      navigation.navigate("ExpenseForm", {
+                        expense: expenseDetail,
+                      }),
+                    );
                   }}
                 />
                 <Button

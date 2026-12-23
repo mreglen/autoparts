@@ -28,6 +28,9 @@ import {
 } from "react-native";
 import { Check, ChevronDown, ChevronUp } from "lucide-react-native";
 
+import { useTheme } from "../../theme/useTheme";
+import { AppText as Text } from "./AppText";
+
 // Панель навигации по полям, как у iOS: стрелки «предыдущее/следующее поле»
 // и галочка «свернуть клавиатуру». На iOS — нативный InputAccessoryView над
 // клавиатурой (по одному на КАЖДОЕ поле: с RN 0.76 общий inputAccessoryViewID
@@ -102,6 +105,7 @@ export function FieldNavProvider({
   // панель не должна висеть над пустым местом.
   const [kbDismissed, setKbDismissed] = useState(false);
   const { height: windowHeight } = useWindowDimensions();
+  const { isDark } = useTheme();
 
   const revealInput = useCallback(
     (input: TextInputInstance | null) => {
@@ -273,6 +277,56 @@ export function FieldNavProvider({
     </View>
   );
 
+  // iOS: панель в стиле встроенной системной — полоса во всю ширину на
+  // фоне accessory-хрома: стрелки ‹ › слева, «Готово» жирным справа.
+  const iosLabel = isDark ? "#f5f5f7" : "#1c1c1e";
+  const iosDisabled = isDark ? "rgba(245,245,247,0.3)" : "rgba(60,60,67,0.3)";
+  const iosBar = (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: 8,
+        height: 44,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <Pressable
+          onPress={() => step(-1)}
+          disabled={!canPrev}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Предыдущее поле"
+          style={{ padding: 8 }}
+        >
+          <ChevronUp size={22} color={canPrev ? iosLabel : iosDisabled} />
+        </Pressable>
+        <Pressable
+          onPress={() => step(1)}
+          disabled={!canNext}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Следующее поле"
+          style={{ padding: 8 }}
+        >
+          <ChevronDown size={22} color={canNext ? iosLabel : iosDisabled} />
+        </Pressable>
+      </View>
+      <View style={{ flex: 1 }} />
+      <Pressable
+        onPress={() => Keyboard.dismiss()}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Готово"
+        style={{ paddingVertical: 8, paddingHorizontal: 10 }}
+      >
+        <Text style={{ fontSize: 16, fontWeight: "700", color: iosLabel }}>
+          Готово
+        </Text>
+      </Pressable>
+    </View>
+  );
+
   const ctx = useMemo<FieldNavCtx>(
     () => ({
       register,
@@ -280,10 +334,10 @@ export function FieldNavProvider({
       notifyBlur,
       // На iOS панель нативная — у каждого поля своя; в модалке она не
       // показывается — там плавающий бар, barContent полям не нужен.
-      barContent: Platform.OS === "ios" && !modal ? bar : undefined,
+      barContent: Platform.OS === "ios" && !modal ? iosBar : undefined,
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- bar собирается из canPrev/canNext
-    [register, notifyFocus, notifyBlur, modal, canPrev, canNext],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- iosBar собирается из canPrev/canNext/iosLabel
+    [register, notifyFocus, notifyBlur, modal, canPrev, canNext, iosLabel, iosDisabled],
   );
 
   // Плавающая панель: Android — всегда (нативного accessory нет), iOS — только

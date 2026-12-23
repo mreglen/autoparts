@@ -501,9 +501,23 @@ export function RootNavigator() {
     },
   };
 
+  // Ключ по auth-ветке: при смене ветки стек пересоздаётся ЦЕЛИКОМ, а не
+  // инкрементальным diff'ом ~40 экранов в одном UINavigationController.
+  // Иначе на iOS 26+ react-native-screens ломает хит-тест новой ветки
+  // (логин после выхода отрисован, но мёртв для касаний; issues #5079/#4861).
+  const stackKey =
+    status !== "signedIn"
+      ? "auth"
+      : user?.mustChangePassword
+        ? "change-password"
+        : user && !canUseApp(user, "autoservice")
+          ? "wrong-app"
+          : "app";
+
   return (
     <NavigationContainer ref={navigationRef} linking={linking} theme={navTheme}>
       <Stack.Navigator
+        key={stackKey}
         screenOptions={{
           headerShown: true,
           headerStyle: { backgroundColor: colors.surface },

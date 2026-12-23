@@ -39,6 +39,7 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import { useTheme } from "../theme/useTheme";
 import { radius } from "../theme/tokens";
 import { formatDayMonth } from "../utils/format";
@@ -377,7 +378,9 @@ export function BookingDetailScreen({ route, navigation }: Props) {
             <Pressable
               onPress={() => {
                 setActionSheet(false);
-                navigation.navigate("BookingNew", { booking });
+                runAfterModalClose(() =>
+                  navigation.navigate("BookingNew", { booking }),
+                );
               }}
               className="flex-row items-center gap-3 px-3.5"
               style={{
@@ -398,7 +401,9 @@ export function BookingDetailScreen({ route, navigation }: Props) {
             <Pressable
               onPress={() => {
                 setActionSheet(false);
-                navigation.navigate("OrderForm", { bookingId: id });
+                runAfterModalClose(() =>
+                  navigation.navigate("OrderForm", { bookingId: id }),
+                );
               }}
               className="flex-row items-center gap-3 px-3.5"
               style={{

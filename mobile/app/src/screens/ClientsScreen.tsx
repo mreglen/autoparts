@@ -32,6 +32,7 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import { formatClientPhone } from "../utils/format";
 import { useTheme } from "../theme/useTheme";
 import { AppText as Text } from "@sg/shared/components/ui";
@@ -148,14 +149,16 @@ export function ClientsScreen({ navigation }: Props) {
       });
       setCreateOpen(false);
       void load(true);
-      navigation.navigate("ClientDetail", {
-        client: {
-          id: created.id,
-          name: created.name,
-          phone: created.phone ?? null,
-          discount_percent: created.discount_percent ?? 0,
-        },
-      });
+      runAfterModalClose(() =>
+        navigation.navigate("ClientDetail", {
+          client: {
+            id: created.id,
+            name: created.name,
+            phone: created.phone ?? null,
+            discount_percent: created.discount_percent ?? 0,
+          },
+        }),
+      );
     } catch (e) {
       show(describeError(e), "error");
     } finally {

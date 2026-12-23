@@ -21,6 +21,7 @@ import {
   useToast,
 } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import { invalidateEntities } from "../offline";
 import { useTheme } from "../theme/useTheme";
 import { clientBookingStatusLabel, formatDayMonth } from "../utils/format";
@@ -91,7 +92,7 @@ export function ClientBookingDetailScreen({ route, navigation }: Props) {
         await invalidateEntities(["bookings"]);
         setConfirm(null);
         show("Заявка удалена", "success");
-        navigation.goBack();
+        runAfterModalClose(() => navigation.goBack());
         return;
       }
       const updated = await cancelClientInspectionBooking(booking.id);

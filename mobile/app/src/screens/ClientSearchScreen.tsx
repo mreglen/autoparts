@@ -26,6 +26,7 @@ import { useAppRole } from "../auth/roles";
 import { describeError } from "../api/errors";
 import { Button, Chip, Screen, ScreenHeader, SectionHeader, Sheet } from "../components/ui";
 import type { RootStackParamList } from "../navigation/types";
+import { runAfterModalClose } from "../navigation/afterModalClose";
 import { useTheme } from "../theme/useTheme";
 import { listImageChain } from "../utils/media";
 import {
@@ -345,7 +346,7 @@ export function ClientSearchScreen() {
     if (!vin) return;
     setVinSheetOpen(false);
     setVinInput("");
-    navigation.navigate("ClientVin", { vin });
+    runAfterModalClose(() => navigation.navigate("ClientVin", { vin }));
   };
 
   const listData = useMemo<ListItem[]>(() => {
